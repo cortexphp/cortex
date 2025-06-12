@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Prompts\Templates;
+
+use Closure;
+use Cortex\Pipeline;
+use Cortex\Facades\LLM;
+use Cortex\Contracts\Pipeable;
+use Cortex\Support\Traits\CanPipe;
+use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Exceptions\PromptException;
+use Cortex\JsonSchema\Enums\SchemaType;
+use Cortex\Prompts\Data\PromptMetadata;
+use Cortex\Exceptions\PipelineException;
+use Cortex\JsonSchema\Types\UnionSchema;
+use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Data\StructuredOutputConfig;
+use Cortex\LLM\Contracts\LLM as LLMContract;
+use Cortex\Prompts\Contracts\PromptTemplate;
+
+abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
+{
+    use CanPipe;
+
+    public ?PromptMetadata $metadata = null;
+
+    public function handlePipeable(mixed $payload, Closure $next): mixed
+    {
+        $variables = $this->variables();
+
+        // If there is only one variable, and the input is a string,
+        // we can assume the user is passing the value directly.
+        if (is_string($payload) && $variables->containsOneItem()) {
+            return $next($this->format([
+                $variables->first() => $payload,
+            ]));
+        }
+
+        if (! is_array($payload) && $payload !== null) {
+            throw new PipelineException('A prompt template must be passed null or an array of variables.');
+        }
+
+        return $next($this->format($payload));
+    }
+
+    /**
+     * Get the default input schema for the prompt template.
+     */
+    public function defaultInputSchema(): ObjectSchema
+    {
+        $properties = $this->variables()
+            ->map(fn(string $variable): UnionSchema => SchemaFactory::union([
+                SchemaType::String,
+                SchemaType::Number,
+                SchemaType::Boolean,
+                SchemaType::Integer,
+            ], $variable)->required())
+            ->values()
+            ->toArray();
+
+        return SchemaFactory::object()->properties(...$properties);
+    }
+
+    /**
+     * Convenience method to pipe the prompt template to an LLM.
+     */
+    public function llm(
+        LLMContract|string|null $provider = null,
+        Closure|string|null $model = null,
+    ): Pipeline {
+        if ($provider === null && $this->metadata === null) {
+            throw new PromptException('No LLM driver provided.');
+        }
+
+        if ($provider instanceof LLMContract) {
+            $llm = $provider;
+        } elseif ($provider === null) {
+            $llm = $this->metadata->provider !== null
+                ? LLM::provider($this->metadata->provider)
+                : LLM::provider($provider);
+        } else {
+            $llm = LLM::provider($provider);
+        }
+
+        if (is_string($model)) {
+            $llm->withModel($model);
+        } elseif ($model instanceof Closure) {
+            /** @var \Cortex\LLM\Contracts\LLM $llm */
+            $llm = $model($llm);
+        } elseif ($this->metadata?->model !== null) {
+            $llm->withModel($this->metadata->model);
+        }
+
+        if (is_array($this->metadata?->parameters) && $this->metadata->parameters !== []) {
+            $llm->withParameters($this->metadata->parameters);
+        }
+
+        if (is_array($this->metadata?->tools) && $this->metadata->tools !== []) {
+            $llm->withTools($this->metadata->tools);
+        }
+
+        if ($this->metadata?->structuredOutput !== null) {
+            if ($this->metadata->structuredOutput instanceof StructuredOutputConfig) {
+                $llm->withStructuredOutput(
+                    $this->metadata->structuredOutput->schema,
+                    $this->metadata->structuredOutput->name,
+                    $this->metadata->structuredOutput->description,
+                    $this->metadata->structuredOutput->strict,
+                );
+            } else {
+                $llm->withStructuredOutput($this->metadata->structuredOutput);
+            }
+        }
+
+        return $this->pipe($llm);
+    }
+}

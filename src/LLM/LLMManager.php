@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\LLM;
+
+use OpenAI;
+use Override;
+use Anthropic;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
+use Cortex\LLM\Contracts\LLM;
+use InvalidArgumentException;
+use Illuminate\Support\Manager;
+use Cortex\LLM\Drivers\OpenAIChat;
+use Cortex\LLM\Drivers\AnthropicChat;
+use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\Support\IlluminateEventDispatcherBridge;
+
+class LLMManager extends Manager
+{
+    public function getDefaultDriver(): string
+    {
+        return $this->config->get('cortex.llm.default');
+    }
+
+    /**
+     * Get the LLM provider for the optionally given name.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function provider(?string $name = null): LLM
+    {
+        return $this->driver($name);
+    }
+
+    /**
+     * @param string $driver This is actually the name of the LLM provider.
+     *
+     * @throws \InvalidArgumentException
+     */
+    #[Override]
+    protected function createDriver($driver): LLM // @pest-ignore-type
+    {
+        $name = $driver;
+        $config = $this->config->get('cortex.llm.' . $name, []);
+        $driver = $config['driver'];
+
+        if (isset($this->customCreators[$driver])) {
+            return $this->callCustomCreator($config);
+        }
+
+        $method = 'create' . Str::studly($driver) . 'Driver';
+
+        if (method_exists($this, $method)) {
+            return $this->{$method}($config, $name);
+        }
+
+        throw new InvalidArgumentException(sprintf('Driver [%s] not supported.', $driver));
+    }
+
+    /**
+     * Create an OpenAI LLM driver instance.
+     *
+     * @param array<string, mixed> $config
+     */
+    public function createOpenAIDriver(array $config, string $name): OpenAIChat|CacheDecorator
+    {
+        $client = OpenAI::factory()->withApiKey(Arr::get($config, 'options.api_key', ''));
+
+        if ($organization = Arr::get($config, 'options.organization')) {
+            $client->withOrganization($organization);
+        }
+
+        if ($baseUri = Arr::get($config, 'options.base_uri')) {
+            $client->withBaseUri($baseUri);
+        }
+
+        if (! isset($config['default_model'])) {
+            throw new InvalidArgumentException('default_model is required.');
+        }
+
+        $driver = new OpenAIChat(
+            $client->make(),
+            $config['default_model'],
+            $this->getModelProviderFromConfig($config, $name),
+        );
+
+        $driver->withParameters(Arr::get($config, 'default_parameters', []));
+        $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
+
+        return $this->getCacheDecorator($driver) ?? $driver;
+    }
+
+    /**
+     * Create an Anthropic LLM driver instance.
+     *
+     * @param array<string, mixed> $config
+     */
+    public function createAnthropicDriver(array $config, string $name): AnthropicChat|CacheDecorator
+    {
+        $client = Anthropic::factory()
+            ->withApiKey(Arr::get($config, 'options.api_key', ''))
+            ->withHttpHeader('anthropic-version', Arr::get($config, 'options.version', '2023-06-01'));
+
+        foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
+            $client->withHttpHeader($key, $value);
+        }
+
+        if ($baseUri = Arr::get($config, 'options.base_uri')) {
+            $client->withBaseUri($baseUri);
+        }
+
+        if (! isset($config['default_model'])) {
+            throw new InvalidArgumentException('default_model is required.');
+        }
+
+        $driver = new AnthropicChat(
+            $client->make(),
+            $config['default_model'],
+            $this->getModelProviderFromConfig($config, $name),
+        );
+
+        $driver->withParameters(
+            array_filter(Arr::get($config, 'default_parameters', []), fn(mixed $value): bool => $value !== null),
+        );
+        $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
+
+        return $this->getCacheDecorator($driver) ?? $driver;
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @throws \InvalidArgumentException
+     */
+    protected function getModelProviderFromConfig(array $config, string $name): ModelProvider
+    {
+        $modelProvider = $config['model_provider']
+            ?? ModelProvider::tryFrom($name)
+            ?? ModelProvider::Custom;
+
+        if (! $modelProvider instanceof ModelProvider) {
+            throw new InvalidArgumentException('model_provider is required.');
+        }
+
+        return $modelProvider;
+    }
+
+    protected function getCacheDecorator(LLM $llm): ?CacheDecorator
+    {
+        if ($this->config->get('cortex.cache.enabled')) {
+            return new CacheDecorator(
+                $llm,
+                $this->container->make('cache')->store(),
+                $this->config->get('cortex.cache.ttl'),
+            );
+        }
+
+        return null;
+    }
+}

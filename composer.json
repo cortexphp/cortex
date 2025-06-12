@@ -1,0 +1,90 @@
+{
+    "name": "cortexphp/cortex",
+    "description": "AI Framework for Laravel",
+    "keywords": [
+        "cortex",
+        "ai"
+    ],
+    "homepage": "https://github.com/cortexphp/cortex",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Sean Tymon",
+            "email": "tymon148@gmail.com",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "adhocore/json-fixer": "^1.0",
+        "cortexphp/json-schema": "^0.5",
+        "cortexphp/model-info": "^0.3",
+        "illuminate/collections": "^11.23",
+        "mozex/anthropic-php": "^1.1",
+        "openai-php/client": "^0.13",
+        "psr-discovery/cache-implementations": "^1.2",
+        "psr-discovery/event-dispatcher-implementations": "^1.1",
+        "react/async": "^4.3",
+        "spatie/laravel-package-tools": "^1.17"
+    },
+    "require-dev": {
+        "guzzlehttp/guzzle": "^7.9",
+        "hkulekci/qdrant": "^0.5.8",
+        "league/event": "^3.0",
+        "mockery/mockery": "^1.6",
+        "orchestra/testbench": "^9.8",
+        "pestphp/pest": "^3.0",
+        "pestphp/pest-plugin-type-coverage": "^3.4",
+        "phpstan/phpstan": "^2.0",
+        "rector/rector": "^2.0",
+        "symplify/easy-coding-standard": "^12.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Cortex\\": "src/"
+        },
+        "files": [
+            "src/Support/helpers.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Cortex\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "ecs": "ecs check --fix",
+        "rector": "rector process",
+        "stan": "phpstan analyse",
+        "type-coverage": "pest --type-coverage --min=100",
+        "format": [
+            "@rector",
+            "@ecs"
+        ],
+        "check": [
+            "@format",
+            "@test",
+            "@stan",
+            "@type-coverage"
+        ]
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true
+        }
+    },
+    "extra" : {
+        "laravel" : {
+            "providers" : [
+                "Cortex\\CortexServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\LLM\Data\Messages;
+
+use Cortex\LLM\Contracts\Message;
+use Cortex\LLM\Enums\MessageRole;
+use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Concerns\MessageHelpers;
+
+readonly class DeveloperMessage implements Message
+{
+    use MessageHelpers;
+
+    public MessageRole $role;
+
+    /**
+     * @param string|\Cortex\LLM\Contracts\Content[] $content
+     */
+    public function __construct(
+        public string|array $content,
+        public ?string $name = null,
+    ) {
+        $this->role = MessageRole::Developer;
+    }
+
+    /**
+     * @return string|\Cortex\LLM\Contracts\Content[]
+     */
+    public function content(): string|array
+    {
+        return $this->content;
+    }
+
+    public function text(): string
+    {
+        if (is_array($this->content)) {
+            foreach ($this->content as $content) {
+                if ($content instanceof TextContent) {
+                    return $content->text;
+                }
+            }
+        }
+
+        return is_string($this->content)
+            ? $this->content
+            : null;
+    }
+
+    public function role(): MessageRole
+    {
+        return $this->role;
+    }
+
+    public function toArray(): array
+    {
+        $data = [
+            'role' => $this->role->value,
+            'content' => $this->content,
+        ];
+
+        if ($this->name !== null) {
+            $data['name'] = $this->name;
+        }
+
+        return $data;
+    }
+
+    public function cloneWithContent(mixed $content): self
+    {
+        return new self($content, $this->name);
+    }
+}

@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Prompts\Builders;
+
+use Cortex\Contracts\Pipeable;
+use Cortex\Prompts\Contracts\PromptBuilder;
+use Cortex\Prompts\Contracts\PromptTemplate;
+use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\Prompts\Templates\ChatPromptTemplate;
+use Cortex\Prompts\Builders\Concerns\BuildsPrompts;
+
+class ChatPromptBuilder implements PromptBuilder
+{
+    use BuildsPrompts;
+
+    /**
+     * @var \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string
+     */
+    protected MessageCollection|array|string $messages = [];
+
+    public function build(): PromptTemplate&Pipeable
+    {
+        return new ChatPromptTemplate(
+            $this->messages,
+            $this->initialVariables,
+            $this->metadata,
+            $this->inputSchema,
+            $this->strict,
+        );
+    }
+
+    /**
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string $messages
+     */
+    public function messages(MessageCollection|array|string $messages): self
+    {
+        $this->messages = $messages;
+
+        return $this;
+    }
+
+    /**
+     * Convenience method to build and then format the prompt.
+     *
+     * @param array<string, mixed>|null $variables
+     */
+    public function format(?array $variables = null): MessageCollection
+    {
+        return $this->build()->format($variables);
+    }
+}

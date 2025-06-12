@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\LLM\Contracts;
+
+use Closure;
+use Cortex\Contracts\Pipeable;
+use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ToolChoice;
+use Cortex\ModelInfo\Data\ModelInfo;
+use Cortex\LLM\Data\ChatStreamResult;
+use Cortex\ModelInfo\Enums\ModelFeature;
+use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Data\StructuredOutputConfig;
+use Cortex\Tasks\Enums\StructuredOutputMode;
+use Cortex\LLM\Data\Messages\MessageCollection;
+
+interface LLM extends Pipeable
+{
+    /**
+     * Invoke the LLM with the given messages.
+     *
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Contracts\Message|array<int, \Cortex\LLM\Contracts\Message>|string $messages
+     * @param array<string, mixed> $additionalParameters
+     *
+     * @return \Cortex\LLM\Data\ChatResult|\Cortex\LLM\Data\ChatStreamResult<\Cortex\LLM\Data\ChatGenerationChunk>
+     */
+    public function invoke(
+        MessageCollection|Message|array|string $messages,
+        array $additionalParameters = [],
+    ): ChatResult|ChatStreamResult;
+
+    /**
+     * Specify the tools to use for the LLM.
+     *
+     * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string> $tools
+     */
+    public function withTools(array $tools, ToolChoice|string $toolChoice = ToolChoice::Auto): static;
+
+    /**
+     * Add a tool to the LLM.
+     */
+    public function addTool(Tool|Closure|string $tool, ToolChoice|string $toolChoice = ToolChoice::Auto): static;
+
+    /**
+     * Specify the structured output that the LLM should adhere to.
+     *
+     * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema $output
+     */
+    public function withStructuredOutput(
+        ObjectSchema|string $output,
+        ?string $name = null,
+        ?string $description = null,
+        bool $strict = true,
+        StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
+    ): static;
+
+    /**
+     * Specify the structured output configuration for the LLM.
+     */
+    public function withStructuredOutputConfig(
+        ObjectSchema|StructuredOutputConfig $schema,
+        ?string $name = null,
+        ?string $description = null,
+        bool $strict = true,
+    ): static;
+
+    /**
+     * Specify that the LLM should output in JSON format.
+     */
+    public function forceJsonOutput(): static;
+
+    /**
+     * Determine if the LLM supports a specific feature.
+     */
+    public function supportsFeature(ModelFeature $feature): bool;
+
+    /**
+     * Specify the model to use for the LLM.
+     */
+    public function withModel(string $model): static;
+
+    /**
+     * Specify the temperature to use for the LLM.
+     */
+    public function withTemperature(float $temperature): static;
+
+    /**
+     * Specify the max tokens to use for the LLM.
+     */
+    public function withMaxTokens(int $maxTokens): static;
+
+    /**
+     * Specify whether to stream the LLM output.
+     */
+    public function withStreaming(bool $streaming = true): static;
+
+    /**
+     * Specify whether to cache the LLM output.
+     */
+    public function withCaching(bool $useCache = true): static;
+
+    /**
+     * Specify additional parameters to pass to the LLM.
+     *
+     * @param array<string, mixed> $parameters
+     */
+    public function withParameters(array $parameters): static;
+
+    /**
+     * Explicitly set the model features.
+     */
+    public function withFeatures(ModelFeature ...$features): static;
+
+    /**
+     * Add a feature to the LLM.
+     */
+    public function addFeature(ModelFeature $feature): static;
+
+    /**
+     * Explicitly set the model info.
+     */
+    public function withModelInfo(ModelInfo $modelInfo): static;
+
+    /**
+     * Determine whether the LLM is streaming.
+     */
+    public function isStreaming(): bool;
+
+    /**
+     * Determine whether the LLM response should be cached.
+     */
+    public function shouldCache(): bool;
+
+    /**
+     * Get the features for the LLM.
+     *
+     * @return array<int, \Cortex\ModelInfo\Enums\ModelFeature>
+     */
+    public function getFeatures(): array;
+
+    /**
+     * Get the model info for the LLM.
+     */
+    public function getModelInfo(): ?ModelInfo;
+}

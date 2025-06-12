@@ -1,0 +1,12 @@
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"role":"assistant"},"index":0,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":"I"},"index":1,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":" am"},"index":2,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":" doing"},"index":3,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":" well,"},"index":4,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":" thank"},"index":5,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":" you"},"index":6,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":" for"},"index":7,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":" asking"},"index":8,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{"content":"!"},"index":9,"finish_reason":null}]}
+data: {"id":"chatcmpl-6yo21W6LVo8Tw2yBf7aGf2g17IeIl","object":"chat.completion.chunk","created":1679432086,"model":"gpt-4o","choices":[{"delta":{},"index":10,"finish_reason":"stop"}]}
+data: [DONE]

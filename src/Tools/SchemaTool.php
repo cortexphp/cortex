@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Tools;
+
+use Cortex\LLM\Data\ToolCall;
+use Cortex\Exceptions\GenericException;
+use Cortex\JsonSchema\Contracts\Schema;
+
+class SchemaTool extends AbstractTool
+{
+    public function __construct(
+        protected Schema $schema,
+        protected ?string $name = null,
+        protected ?string $description = null,
+    ) {}
+
+    public function name(): string
+    {
+        return $this->name
+            ?? $this->schema->getTitle()
+            ?? 'schema_output';
+    }
+
+    public function description(): string
+    {
+        return $this->description
+            ?? $this->schema->getDescription()
+            ?? '';
+    }
+
+    public function schema(): Schema
+    {
+        return $this->schema;
+    }
+
+    /**
+     * @param ToolCall|array<int, mixed> $toolCall
+     */
+    public function invoke(ToolCall|array $toolCall): mixed
+    {
+        throw new GenericException(
+            'The Schema tool does not support invocation. It is only used for structured output.',
+        );
+    }
+}
