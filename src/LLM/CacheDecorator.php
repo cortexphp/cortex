@@ -121,6 +121,13 @@ class CacheDecorator implements LLM
         return $this->llm->supportsFeature($feature);
     }
 
+    public function ignoreFeatures(bool $ignoreModelFeatures = true): static
+    {
+        $this->llm = $this->llm->ignoreFeatures($ignoreModelFeatures);
+
+        return $this;
+    }
+
     public function withModel(string $model): static
     {
         $this->llm = $this->llm->withModel($model);

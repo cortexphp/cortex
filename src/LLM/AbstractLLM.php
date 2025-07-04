@@ -14,6 +14,7 @@ use Cortex\LLM\Contracts\Tool;
 use Cortex\LLM\Data\ToolConfig;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\LLM\Contracts\Message;
+use Cortex\LLM\Enums\MessageRole;
 use Cortex\Contracts\OutputParser;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Exceptions\LLMException;
@@ -26,6 +27,7 @@ use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\OutputParsers\EnumOutputParser;
+use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\OutputParsers\ClassOutputParser;
 use Cortex\Support\Traits\DispatchesEvents;
@@ -60,10 +62,14 @@ abstract class AbstractLLM implements LLM
 
     protected ?ModelInfo $modelInfo = null;
 
+    protected bool $shouldApplyFormatInstructions = false;
+
     /**
      * @var array<\Cortex\ModelInfo\Enums\ModelFeature>
      */
     protected array $features = [];
+
+    protected bool $ignoreModelFeatures = false;
 
     public function __construct(
         protected string $model,
@@ -164,15 +170,28 @@ abstract class AbstractLLM implements LLM
 
         $this->withOutputParser($outputParser);
 
-        if ($outputMode === StructuredOutputMode::Tool || ! $this->supportsFeature(ModelFeature::StructuredOutput)) {
-            $this->addTool(new SchemaTool($schema, $name, $description), ToolChoice::Required);
-        } elseif ($outputMode === StructuredOutputMode::Auto) {
-            $this->withStructuredOutputConfig($schema, $name, $description, $strict);
-        } else {
-            $this->forceJsonOutput();
+        if ($outputMode === StructuredOutputMode::Tool) {
+            $this->supportsFeatureOrFail(ModelFeature::ToolCalling);
+
+            return $this->withTools([new SchemaTool($schema, $name, $description)], ToolChoice::Required);
         }
 
-        return $this;
+        if ($outputMode === StructuredOutputMode::Auto) {
+            if ($this->supportsFeature(ModelFeature::StructuredOutput)) {
+                return $this->withStructuredOutputConfig(
+                    $schema,
+                    $name,
+                    $description,
+                    $strict,
+                );
+            }
+
+            if ($this->supportsFeature(ModelFeature::ToolCalling)) {
+                return $this->withTools([new SchemaTool($schema, $name, $description)], ToolChoice::Required);
+            }
+        }
+
+        return $this->forceJsonOutput()->shouldApplyFormatInstructions(true);
     }
 
     public function forceJsonOutput(): static
@@ -264,6 +283,10 @@ abstract class AbstractLLM implements LLM
      */
     public function supportsFeature(ModelFeature $feature): bool
     {
+        if ($this->ignoreModelFeatures) {
+            return true;
+        }
+
         return in_array($feature, $this->features, true);
     }
 
@@ -308,10 +331,6 @@ abstract class AbstractLLM implements LLM
         return $this;
     }
 
-    /**
-     * Explicitly set the features for the LLM.
-     * This will override the values from the ModelInfo instance.
-     */
     public function withFeatures(ModelFeature ...$features): static
     {
         $this->features = $features;
@@ -319,14 +338,50 @@ abstract class AbstractLLM implements LLM
         return $this;
     }
 
-    /**
-     * Add a feature to the LLM.
-     */
     public function addFeature(ModelFeature $feature): static
     {
         $this->features[] = $feature;
 
         return $this;
+    }
+
+    public function ignoreFeatures(bool $ignoreModelFeatures = true): static
+    {
+        $this->ignoreModelFeatures = $ignoreModelFeatures;
+
+        return $this;
+    }
+
+    /**
+     * Set whether the output parser format instructions should be applied to the messages.
+     */
+    public function shouldApplyFormatInstructions(bool $applyFormatInstructions = true): static
+    {
+        $this->shouldApplyFormatInstructions = $applyFormatInstructions;
+
+        return $this;
+    }
+
+    /**
+     * Apply the given format instructions to the messages.
+     */
+    protected static function applyFormatInstructions(
+        MessageCollection $messages,
+        string $formatInstructions,
+    ): MessageCollection {
+        if (! $messages->hasMessageByRole(MessageRole::System)) {
+            $messages->prepend(new SystemMessage($formatInstructions));
+        } else {
+            $messages = $messages->map(function (Message $message) use ($formatInstructions): Message {
+                if ($message->role() === MessageRole::System) {
+                    return $message->cloneWithContent($message->text() . "\n\n" . $formatInstructions);
+                }
+
+                return $message;
+            });
+        }
+
+        return $messages;
     }
 
     /**

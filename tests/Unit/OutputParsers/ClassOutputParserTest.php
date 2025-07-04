@@ -68,7 +68,6 @@ test('it ignores extra properties when strict mode is enabled', function (): voi
 
     expect($result)->toBeObject();
     expect($result->foo)->toBe('bar');
-
     expect($result)->not->toHaveProperty('bar');
 });
 

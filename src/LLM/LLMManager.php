@@ -76,6 +76,14 @@ class LLMManager extends Manager
             $client->withBaseUri($baseUri);
         }
 
+        foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
+            $client->withHttpHeader($key, $value);
+        }
+
+        foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
+            $client->withQueryParam($key, $value);
+        }
+
         if (! isset($config['default_model'])) {
             throw new InvalidArgumentException('default_model is required.');
         }
@@ -105,6 +113,10 @@ class LLMManager extends Manager
 
         foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
             $client->withHttpHeader($key, $value);
+        }
+
+        foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
+            $client->withQueryParam($key, $value);
         }
 
         if ($baseUri = Arr::get($config, 'options.base_uri')) {
@@ -152,7 +164,7 @@ class LLMManager extends Manager
         if ($this->config->get('cortex.cache.enabled')) {
             return new CacheDecorator(
                 $llm,
-                $this->container->make('cache')->store(),
+                $this->container->make('cache')->store($this->config->get('cortex.cache.store')),
                 $this->config->get('cortex.cache.ttl'),
             );
         }

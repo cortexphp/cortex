@@ -11,7 +11,7 @@ abstract readonly class AbstractContent implements Content
     /**
      * Get the variables that the content expects.
      *
-     * @return array<int, string>
+     * @return array<array-key, string>
      */
     public function variables(): array
     {

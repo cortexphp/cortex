@@ -24,6 +24,7 @@ abstract class TestCase extends BaseTestCase
             $config->set('cortex.llm.groq.options.api_key', env('GROQ_API_KEY'));
             $config->set('cortex.llm.xai.options.api_key', env('XAI_API_KEY'));
             $config->set('cortex.llm.anthropic.options.api_key', env('ANTHROPIC_API_KEY'));
+            $config->set('cortex.llm.github.options.api_key', env('GITHUB_API_KEY'));
             // $config->set('cache.default', 'file');
         });
     }

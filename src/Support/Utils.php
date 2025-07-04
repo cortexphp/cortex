@@ -10,6 +10,7 @@ use Cortex\Tools\ClosureTool;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\LLM\Contracts\Message;
 use Illuminate\Support\Collection;
+use Cortex\Exceptions\ContentException;
 use Cortex\Exceptions\GenericException;
 use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -82,5 +83,89 @@ class Utils
         };
 
         return $messages->ensure([Message::class, MessagePlaceholder::class]);
+    }
+
+    /**
+     * Determine if the given string is a URL.
+     */
+    public static function isUrl(string $value): bool
+    {
+        return filter_var($value, FILTER_VALIDATE_URL) !== false;
+    }
+
+    /**
+     * Determine if the given string is a data URL.
+     */
+    public static function isDataUrl(string $value): bool
+    {
+        if (str_starts_with($value, 'data:')) {
+            return true;
+        }
+
+        $decoded = base64_decode(
+            (string) preg_replace('/^data:.*;base64,/', '', $value),
+            true,
+        );
+
+        if ($decoded === false) {
+            return false;
+        }
+
+        return base64_encode($decoded) === $value;
+    }
+
+    /**
+     * Try to resolve the mime type of the given value.
+     *
+     * @throws \Cortex\Exceptions\ContentException
+     */
+    public static function resolveMimeType(string $value): string
+    {
+        if (self::isUrl($value)) {
+            $mimeType = mime_content_type($value);
+
+            if ($mimeType === false) {
+                throw new ContentException('Mime type could not be determined.');
+            }
+
+            return $mimeType;
+        }
+
+        if (self::isDataUrl($value)) {
+            // Try to extract mime type from data URI prefix if present
+            if (preg_match('/^data:(.*?);base64,/', $value, $matches)) {
+                $mimeType = $matches[1];
+
+                if ($mimeType !== '') {
+                    return $mimeType;
+                }
+            }
+
+            $decoded = base64_decode(
+                (string) preg_replace('/^data:.*;base64,/', '', $value),
+                true,
+            );
+
+            if ($decoded === false) {
+                throw new ContentException('Base64 data could not be decoded for mime type detection.');
+            }
+
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+
+            if ($finfo === false) {
+                throw new ContentException('Failed to open finfo for mime type detection.');
+            }
+
+            $mimeType = finfo_buffer($finfo, $decoded);
+            finfo_close($finfo);
+
+            if ($mimeType === false) {
+                throw new ContentException('Mime type could not be determined.');
+            }
+
+            return $mimeType;
+        }
+
+        throw new ContentException('Invalid content.');
     }
 }

@@ -18,8 +18,8 @@ use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 use Cortex\JsonSchema\Exceptions\SchemaException;
-use Cortex\LLM\Data\Messages\Content\FileContent;
 use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Content\ImageContent;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 
 test('it can format a chat prompt template', function (): void {
@@ -93,7 +93,7 @@ test('it can get the variables from a chat prompt template with different messsa
                     Use the image as a reference.
                     PROMPT,
             ),
-            new FileContent('{image_url}'),
+            new ImageContent('{image_url}'),
         ]),
     ]);
 
@@ -119,7 +119,7 @@ test('it can get the variables from a chat prompt template with different messsa
         "Speak in French.\n" .
         'Use the image as a reference.',
     );
-    expect($messages[1]->content()[1]->urlOrBase64)->toBe('https://example.com/image.png');
+    expect($messages[1]->content()[1]->url)->toBe('https://example.com/image.png');
 });
 
 test('it can format a chat prompt template with a placeholder', function (): void {

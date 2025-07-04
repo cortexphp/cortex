@@ -23,6 +23,7 @@ enum StructuredOutputMode: string
 
     /**
      * Use the tool mechanism to ensure the output is as per the required schema.
+     * Note: All other tools will be ignored.
      */
     case Tool = 'tool';
 }

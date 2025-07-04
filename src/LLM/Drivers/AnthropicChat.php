@@ -83,6 +83,8 @@ class AnthropicChat extends AbstractLLM
             $params['system'] = $systemMessage->text();
         }
 
+        // TODO: Apply format instructions if applicable.
+
         $this->dispatchEvent(new ChatModelStart($messages, $params));
 
         try {

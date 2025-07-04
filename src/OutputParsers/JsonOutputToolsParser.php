@@ -25,10 +25,6 @@ class JsonOutputToolsParser extends AbstractOutputParser
             throw OutputParserException::failed('Invalid input. Expected a ChatGeneration or ChatGenerationChunk, received: ' . gettype($output));
         }
 
-        if ($output instanceof ChatGenerationChunk && ! $output->isFinal) {
-            throw OutputParserException::failed('Cannot parse non-final chunk of streaming output.');
-        }
-
         if ($output->message->toolCalls === null || $output->message->toolCalls->isEmpty()) {
             throw OutputParserException::failed('Invalid input. Expected a message with tool calls.');
         }

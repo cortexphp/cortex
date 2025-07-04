@@ -174,6 +174,23 @@ return [
                 'top_p' => null,
             ],
         ],
+
+        'github' => [
+            'driver' => 'openai',
+            'options' => [
+                // 'api_key' => env('GITHUB_API_KEY', ''),
+                'base_uri' => env('GITHUB_BASE_URI', 'https://models.github.ai/inference'),
+                'headers' => [
+                    'api-key' => env('GITHUB_API_KEY', ''),
+                ],
+            ],
+            'default_model' => 'openai/gpt-4.1-mini',
+            'default_parameters' => [
+                'temperature' => null,
+                'max_tokens' => null,
+                'top_p' => null,
+            ],
+        ],
     ],
 
     /*
@@ -238,6 +255,7 @@ return [
      */
     'cache' => [
         'enabled' => env('CORTEX_CACHE_ENABLED', false),
+        'store' => env('CORTEX_CACHE_STORE', null),
         'ttl' => env('CORTEX_CACHE_TTL', 3600),
     ],
 ];

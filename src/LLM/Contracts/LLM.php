@@ -109,7 +109,8 @@ interface LLM extends Pipeable
     public function withParameters(array $parameters): static;
 
     /**
-     * Explicitly set the model features.
+     * Explicitly set the features for the LLM.
+     * This will override the values from the ModelInfo instance.
      */
     public function withFeatures(ModelFeature ...$features): static;
 
@@ -117,6 +118,11 @@ interface LLM extends Pipeable
      * Add a feature to the LLM.
      */
     public function addFeature(ModelFeature $feature): static;
+
+    /**
+     * Ignore the model feature checks.
+     */
+    public function ignoreFeatures(bool $ignoreModelFeatures = true): static;
 
     /**
      * Explicitly set the model info.

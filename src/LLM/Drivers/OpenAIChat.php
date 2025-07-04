@@ -43,6 +43,8 @@ use OpenAI\Responses\Chat\CreateResponseChoice;
 use Cortex\LLM\Data\Messages\Content\FileContent;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Chat\CreateResponseToolCall;
+use Cortex\LLM\Data\Messages\Content\AudioContent;
+use Cortex\LLM\Data\Messages\Content\ImageContent;
 use OpenAI\Testing\Responses\Fixtures\Chat\CreateResponseFixture;
 
 class OpenAIChat extends AbstractLLM
@@ -65,9 +67,13 @@ class OpenAIChat extends AbstractLLM
             throw new LLMException('You must provide at least one message to the LLM.');
         }
 
+        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
+            $messages = static::applyFormatInstructions($messages, $formatInstructions);
+        }
+
         $params = $this->buildParams([
             ...$additionalParameters,
-            'messages' => static::mapMessagesForInput($messages),
+            'messages' => $this->mapMessagesForInput($messages),
         ]);
 
         $this->dispatchEvent(new ChatModelStart($messages, $params));
@@ -279,7 +285,7 @@ class OpenAIChat extends AbstractLLM
      *
      * @return array<int, array<string, mixed>>
      */
-    protected static function mapMessagesForInput(MessageCollection $messages): array
+    protected function mapMessagesForInput(MessageCollection $messages): array
     {
         return $messages
             ->map(function (Message $message) {
@@ -310,15 +316,39 @@ class OpenAIChat extends AbstractLLM
 
                 if (isset($formattedMessage['content']) && is_array($formattedMessage['content'])) {
                     $formattedMessage['content'] = array_map(function (mixed $content) {
+                        if ($content instanceof ImageContent) {
+                            $this->supportsFeatureOrFail(ModelFeature::Vision);
+
+                            return [
+                                'type' => 'image_url',
+                                'image_url' => [
+                                    'url' => $content->url,
+                                ],
+                            ];
+                        }
+
+                        if ($content instanceof AudioContent) {
+                            $this->supportsFeatureOrFail(ModelFeature::AudioInput);
+
+                            return [
+                                'type' => 'input_audio',
+                                'input_audio' => [
+                                    'data' => $content->base64Data,
+                                    'format' => $content->format,
+                                ],
+                            ];
+                        }
+
                         return match (true) {
                             $content instanceof TextContent => [
                                 'type' => 'text',
                                 'text' => $content->text,
                             ],
-                            $content instanceof FileContent && $content->isImage() => [
-                                'type' => 'image_url',
-                                'image_url' => [
-                                    'url' => $content->urlOrBase64,
+                            $content instanceof FileContent => [
+                                'type' => 'file',
+                                'file' => [
+                                    'filename' => $content->fileName,
+                                    'file_data' => $content->toDataUrl()->toString(),
                                 ],
                             ],
                             default => $content,

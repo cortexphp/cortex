@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Cortex\Cortex;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\Facades\Image;
@@ -12,17 +13,22 @@ use Cortex\Memory\ChatMemory;
 use Cortex\Facades\Embeddings;
 use Cortex\Facades\VectorStore;
 use Cortex\Tasks\Enums\TaskType;
+use Cortex\Events\ChatModelStart;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Memory\ChatSummaryMemory;
+use Illuminate\Support\Facades\Event;
+use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\StringSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\OutputParsers\XmlTagOutputParser;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\DeveloperMessage;
 use Cortex\LLM\Data\Messages\Content\FileContent;
 use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Content\AudioContent;
 
 use function Cortex\Support\llm;
 use function Cortex\Support\task;
@@ -35,12 +41,15 @@ test('vision', function (): void {
     // dd($llm->getModelInfo());
 
     $imageUrl = 'https://fastly.picsum.photos/id/998/536/354.jpg?hmac=cNFC6nFRlL4sRw1cTQAwmISZD2dkM-nvceFSIqTVKOA';
-    $base64Image = base64_encode(file_get_contents($imageUrl));
+    // $base64Image = base64_encode(file_get_contents($imageUrl));
+
+    // $dataUrl = DataUrl::create(file_get_contents($imageUrl), 'image/jpeg', base64Encode: true);
 
     $prompt = prompt([
         new UserMessage([
             new TextContent('What is in this image?'),
-            new FileContent('{base64_image}', 'image/jpeg'),
+            new FileContent('data:{mime_type};base64,{base64_data}'),
+            // new FileContent('{base64_image}', 'image/jpeg'),
             // new FileContent('https://fastly.picsum.photos/id/237/200/300.jpg?hmac=TmmQSbShHz9CdQm0NkEjx1Dyh_Y984R9LpNrpvH2D_U', 'image/jpeg'),
         ]),
     ]);
@@ -56,11 +65,36 @@ test('vision', function (): void {
 
     /** @var \Cortex\LLM\Data\ChatStreamResult $result */
     $result = $describeImage->stream([
-        'base64_image' => $base64Image,
+        'mime_type' => 'image/jpeg',
+        'base64_data' => base64_encode(file_get_contents($imageUrl)),
     ]);
 
     foreach ($result as $chunk) {
         dump($chunk->parsedOutput);
+    }
+
+    dd('done');
+})->skip();
+
+test('audio', function (): void {
+    $audioUrl = 'https://cdn.openai.com/API/docs/audio/alloy.wav';
+    $audioData = file_get_contents($audioUrl);
+    $base64Data = base64_encode($audioData);
+
+    $prompt = prompt([
+        new UserMessage([
+            new TextContent('What is in this recording?'),
+            new AudioContent($base64Data, 'wav'),
+        ]),
+    ]);
+
+    $analyseAudio = $prompt->llm(
+        'openai',
+        fn(LLMContract $llm): \Cortex\LLM\Contracts\LLM => $llm->withModel('gpt-4o-audio-preview')->ignoreFeatures(),
+    );
+
+    foreach ($analyseAudio->stream() as $chunk) {
+        dump($chunk->contentSoFar);
     }
 
     dd('done');
@@ -75,29 +109,46 @@ test('image playground', function (): void {
 })->skip();
 
 test('piping tasks with structured output', function (): void {
-    // Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
-    //     dump($event->parameters);
-    // });
+    Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
+        dump($event->parameters);
+    });
 
     // Event::listen(ChatModelEnd::class, function (ChatModelEnd $event): void {
     //     dump($event->result->generation->message->toArray());
     // });
 
-    $generateStoryIdea = task('generate_story_idea', TaskType::Structured)
-        ->llm('ollama', 'qwen2.5:14b')
-        ->system('You are an expert story ideator.')
-        ->user('Generate a story idea about {topic}. Only answer in a single sentence.')
-        ->properties(new StringSchema('story_idea'));
+    // $generateStoryIdea = task('generate_story_idea', TaskType::Structured)
+    //     // ->llm('ollama', 'qwen2.5:14b')
+    //     ->llm('github')
+    //     ->system('You are an expert story ideator.')
+    //     ->user('Generate a story idea about {topic}. Only answer in a single sentence.')
+    //     ->properties(new StringSchema('story_idea'));
+
+    $generateStoryIdea = Cortex::prompt([
+        new SystemMessage('You are an expert story ideator.'),
+        new UserMessage('Generate a story idea about {topic}. Only answer in a single sentence.'),
+    ])
+        ->llm('github', function (LLMContract $llm): LLMContract {
+            return $llm->withFeatures(ModelFeature::ToolCalling, ModelFeature::StructuredOutput, ModelFeature::JsonOutput)
+                // ->withModel('xai/grok-3-mini')
+                // ->withModel('mistral-small3.1')
+                ->withStructuredOutput(
+                    output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
+                    outputMode: StructuredOutputMode::Auto,
+                );
+        });
 
     // dd($generateStoryIdea->invoke([
     //     'topic' => 'a dragon',
     // ]));
 
-    // foreach ($generateStoryIdea->stream(['topic' => 'laravel']) as $chunk) {
-    //     dump($chunk);
-    // }
+    foreach ($generateStoryIdea->stream([
+        'topic' => 'a dragon',
+    ]) as $chunk) {
+        dump($chunk->parsedOutput);
+    }
 
-    // dd('done');
+    dd('done');
 
     $writeStoryAboutIdea = task('write_story', TaskType::Structured)
         ->llm('ollama', 'qwen2.5:14b')

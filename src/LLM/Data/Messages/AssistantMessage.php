@@ -11,6 +11,7 @@ use Cortex\LLM\Data\ResponseMetadata;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Data\Messages\Concerns\MessageHelpers;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 
 readonly class AssistantMessage implements Message
 {
@@ -51,6 +52,22 @@ readonly class AssistantMessage implements Message
         return is_string($this->content)
             ? $this->content
             : null;
+    }
+
+    /**
+     * Get the reasoning content of the message.
+     */
+    public function reasoning(): ?string
+    {
+        if (is_array($this->content)) {
+            foreach ($this->content as $content) {
+                if ($content instanceof ReasoningContent) {
+                    return $content->reasoning;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -41,7 +41,7 @@ class ChatPromptTemplate extends AbstractPromptTemplate
     {
         $variables = array_merge($this->initialVariables, $variables ?? []);
 
-        if ($this->strict) {
+        if ($this->strict && $variables !== []) {
             $inputSchema = $this->inputSchema ?? $this->defaultInputSchema();
             $inputSchema->validate($variables);
         }
