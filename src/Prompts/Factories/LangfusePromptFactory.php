@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Prompts\Factories;
+
+use Closure;
+use JsonException;
+use SensitiveParameter;
+use Cortex\LLM\Contracts\Message;
+use Psr\Http\Client\ClientInterface;
+use Cortex\Exceptions\PromptException;
+use Cortex\Prompts\Data\PromptMetadata;
+use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Prompts\Contracts\PromptFactory;
+use Cortex\Prompts\Contracts\PromptTemplate;
+use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\Prompts\Builders\ChatPromptBuilder;
+use Cortex\Prompts\Builders\TextPromptBuilder;
+use Cortex\LLM\Data\Messages\MessagePlaceholder;
+use Cortex\Support\Traits\DiscoversPsrImplementations;
+
+/**
+ * @link https://langfuse.com/docs/prompts/get-started
+ *
+ * @phpstan-type LangfuseChatMessage array{
+ *     type: 'chatmessage',
+ *     role: string,
+ *     content: string
+ * }
+ * @phpstan-type LangfusePlaceholderMessage array{
+ *     type: 'placeholder',
+ *     name: string
+ * }
+ * @phpstan-type LangfuseMessageWithPlaceholders LangfuseChatMessage|LangfusePlaceholderMessage
+ * @phpstan-type LangfuseChatPrompt array{
+ *     type: 'chat',
+ *     prompt: array<LangfuseMessageWithPlaceholders>,
+ *     name: string,
+ *     version: int,
+ *     config: mixed,
+ *     labels: array<string>,
+ *     tags: array<string>,
+ *     commitMessage?: string|null,
+ *     resolutionGraph?: object|null
+ * }
+ * @phpstan-type LangfuseTextPrompt array{
+ *     type: 'text',
+ *     prompt: string,
+ *     name: string,
+ *     version: int,
+ *     config: mixed,
+ *     labels: array<string>,
+ *     tags: array<string>,
+ *     commitMessage?: string|null,
+ *     resolutionGraph?: object|null
+ * }
+ * @phpstan-type LangfusePromptResponse LangfuseChatPrompt|LangfuseTextPrompt
+ */
+class LangfusePromptFactory implements PromptFactory
+{
+    use DiscoversPsrImplementations;
+
+    public function __construct(
+        protected string $name,
+        #[SensitiveParameter]
+        protected string $username,
+        #[SensitiveParameter]
+        protected string $password,
+        protected ?int $version = null,
+        protected ?string $label = null,
+        protected string $baseUrl = 'https://cloud.langfuse.com',
+        protected ?ClientInterface $httpClient = null,
+        protected ?Closure $metadataResolver = null,
+    ) {}
+
+    public function create(): PromptTemplate
+    {
+        $data = $this->getResponseContent();
+
+        $builder = match ($data['type']) {
+            'chat' => $this->buildChatPrompt($data),
+            'text' => $this->buildTextPrompt($data), // @phpstan-ignore match.alwaysTrue
+            default => throw new PromptException('Unsupported prompt type: ' . $data['type']),
+        };
+
+        $metadataResolver = $this->metadataResolver ?? static::defaultMetadataResolver();
+
+        $builder->setMetadata($metadataResolver($data['config']));
+
+        return $builder->build();
+    }
+
+    /**
+     * @param \Closure(array<string, mixed>): \Cortex\Prompts\Data\PromptMetadata $resolver
+     */
+    public function resolveMetadataUsing(Closure $resolver): self
+    {
+        $this->metadataResolver = $resolver;
+
+        return $this;
+    }
+
+    /**
+     * @param LangfuseChatPrompt $data
+     */
+    protected function buildChatPrompt(array $data): ChatPromptBuilder
+    {
+        $builder = new ChatPromptBuilder();
+        $messages = array_map(function (array $message): Message|MessagePlaceholder {
+            return match ($message['type']) {
+                'chatmessage' => match ($message['role']) {
+                    'user' => new UserMessage($message['content']),
+                    'assistant' => new AssistantMessage($message['content']),
+                    'system' => new SystemMessage($message['content']),
+                    default => throw new PromptException('Unsupported message role: ' . $message['role']),
+                },
+                'placeholder' => new MessagePlaceholder($message['name']), // @phpstan-ignore match.alwaysTrue
+                default => throw new PromptException('Unsupported message type: ' . $message['type']),
+            };
+        }, $data['prompt']);
+
+        return $builder->messages($messages);
+    }
+
+    /**
+     * @param LangfuseTextPrompt $data
+     */
+    protected function buildTextPrompt(array $data): TextPromptBuilder
+    {
+        $builder = new TextPromptBuilder();
+
+        return $builder->text($data['prompt']);
+    }
+
+    /**
+     * @return LangfusePromptResponse
+     */
+    protected function getResponseContent(): array
+    {
+        $params = [];
+
+        if ($this->version !== null && $this->version !== 0) {
+            $params['version'] = $this->version;
+        }
+
+        if ($this->label !== null && $this->label !== '' && $this->label !== '0') {
+            $params['label'] = $this->label;
+        }
+
+        $uri = sprintf('%s/api/public/v2/prompts/%s', $this->baseUrl, $this->name);
+
+        if ($params !== []) {
+            $uri .= '?' . http_build_query($params);
+        }
+
+        $client = $this->httpClient ?? $this->discoverHttpClient();
+
+        $response = $client->sendRequest(
+            $this->discoverHttpRequestFactory()
+                ->createRequest('GET', $uri)
+                ->withHeader(
+                    'Authorization',
+                    sprintf('Basic %s', base64_encode($this->username . ':' . $this->password)),
+                ),
+        );
+
+        try {
+            return json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new PromptException('Invalid JSON response from Langfuse: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * @return \Closure(array<string, mixed>): \Cortex\Prompts\Data\PromptMetadata
+     */
+    protected static function defaultMetadataResolver(): Closure
+    {
+        return fn(array $config): PromptMetadata => new PromptMetadata(
+            $config['provider'] ?? null,
+            $config['model'] ?? null,
+            $config['parameters'] ?? [],
+            $config['tools'] ?? [],
+            $config['structuredOutput'] ?? null,
+            $config['additional'] ?? [],
+        );
+    }
+}

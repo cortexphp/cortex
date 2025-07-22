@@ -51,14 +51,22 @@ trait BuildsPrompts
         StructuredOutputConfig|ObjectSchema|string|null $structuredOutput = null,
         array $additional = [],
     ): self {
-        $this->metadata = new PromptMetadata(
+        return $this->setMetadata(new PromptMetadata(
             $provider,
             $model,
             $parameters,
             $tools,
             $structuredOutput,
             $additional,
-        );
+        ));
+    }
+
+    /**
+     * Set the metadata for the prompt.
+     */
+    public function setMetadata(PromptMetadata $metadata): self
+    {
+        $this->metadata = $metadata;
 
         return $this;
     }

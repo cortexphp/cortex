@@ -20,7 +20,7 @@ class ChatPromptTemplate extends AbstractPromptTemplate
     public MessageCollection $messages;
 
     /**
-     * @param MessageCollection|non-empty-array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
+     * @param MessageCollection|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      * @param array<string, mixed> $initialVariables
      */
     public function __construct(
