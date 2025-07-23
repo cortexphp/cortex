@@ -9,7 +9,9 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
 use Cortex\Embeddings\EmbeddingsManager;
+use Cortex\Prompts\PromptFactoryManager;
 use Cortex\Embeddings\Contracts\Embeddings;
+use Cortex\Prompts\Contracts\PromptFactory;
 use Illuminate\Contracts\Container\Container;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -29,6 +31,10 @@ class CortexServiceProvider extends PackageServiceProvider
         $this->app->singleton('cortex.embeddings', fn(Container $app): EmbeddingsManager => new EmbeddingsManager($app));
         $this->app->alias('cortex.embeddings', EmbeddingsManager::class);
         $this->app->bind(Embeddings::class, fn(Container $app) => $app->make('cortex.embeddings')->driver());
+
+        $this->app->singleton('cortex.prompt_factory', fn(Container $app): PromptFactoryManager => new PromptFactoryManager($app));
+        $this->app->alias('cortex.prompt_factory', PromptFactoryManager::class);
+        $this->app->bind(PromptFactory::class, fn(Container $app) => $app->make('cortex.prompt_factory')->driver());
 
         $this->app->singleton('cortex.model_info_factory', function (Container $app): ModelInfoFactory {
             $providers = [];

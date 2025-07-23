@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Cortex\Cortex;
+use Cortex\Prompts\Prompt;
 use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Prompts\Enums\PromptType;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 
@@ -18,10 +20,44 @@ $result = $prompt->llm('openai')->invoke([
 
 // Or more simply
 $result = Cortex::prompt('What is the capital of {country}?')
-    ->llm('anthropic', 'claude-3-5-sonnet-20240620')
+    ->metadata(
+        provider: 'anthropic',
+        model: 'claude-3-5-sonnet-20240620',
+        structuredOutput: SchemaFactory::object()->properties(
+            SchemaFactory::string('capital'),
+        ),
+    )
+    ->llm()
     ->invoke([
         'country' => 'France',
     ]);
+
+// Get a text prompt builder
+$prompt = Cortex::prompt('What is the capital of {country}?');
+
+// Get a chat prompt builder
+$prompt = Cortex::prompt([
+    new SystemMessage('You are an expert at geography.'),
+    new UserMessage('What is the capital of {country}?'),
+]);
+
+// Get a prompt from the given factory
+$prompt = Cortex::prompt()->factory('langfuse')->make('test-prompt');
+
+// Get a chat prompt builder
+$prompt = Cortex::prompt()->builder(PromptType::Chat)->messages([
+    new SystemMessage('You are an expert at geography.'),
+    new UserMessage('What is the capital of {country}?'),
+]);
+
+// Get a text prompt builder
+$prompt = Cortex::prompt()->builder(PromptType::Text);
+
+$prompt = Prompt::factory()->make('test-prompt');
+$prompt = Prompt::builder()->messages([
+    new SystemMessage('You are an expert at geography.'),
+    new UserMessage('What is the capital of {country}?'),
+]);
 
 // Uses default llm driver
 $result = Cortex::llm()->invoke([

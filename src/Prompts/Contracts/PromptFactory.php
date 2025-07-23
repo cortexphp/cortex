@@ -6,5 +6,10 @@ namespace Cortex\Prompts\Contracts;
 
 interface PromptFactory
 {
-    public function make(string $name, array $config = []): PromptTemplate;
+    /**
+     * Make a prompt template from the given name and options.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function make(string $name, array $options = []): PromptTemplate;
 }

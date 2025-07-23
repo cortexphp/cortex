@@ -195,6 +195,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Prompt Factories
+    |--------------------------------------------------------------------------
+    |
+    | Here you may define the prompt factories.
+    |
+    | Supported drivers: "langfuse", "mcp"
+    |
+    */
+    'prompt_factory' => [
+        'default' => env('CORTEX_DEFAULT_PROMPT_FACTORY', 'langfuse'),
+
+        'langfuse' => [
+            'username' => env('LANGFUSE_USERNAME', ''),
+            'password' => env('LANGFUSE_PASSWORD', ''),
+            'base_uri' => env('LANGFUSE_BASE_URI', 'https://cloud.langfuse.com'),
+        ],
+
+        // 'mcp' => [
+        //     'base_uri' => env('MCP_BASE_URI', 'http://localhost:3000'),
+        // ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Embedding Providers
     |--------------------------------------------------------------------------
     |

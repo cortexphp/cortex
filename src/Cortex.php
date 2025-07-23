@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Cortex;
 
 use Cortex\Facades\LLM;
+use Cortex\Prompts\Prompt;
 use Cortex\Facades\Embeddings;
 use Cortex\Tasks\Enums\TaskType;
+use Cortex\Prompts\Enums\PromptType;
 use Cortex\Tasks\Builders\TextTaskBuilder;
+use Cortex\Prompts\Contracts\PromptBuilder;
 use Cortex\LLM\Contracts\LLM as LLMContract;
-use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Tasks\Builders\StructuredTaskBuilder;
 use Cortex\Embeddings\Contracts\Embeddings as EmbeddingsContract;
@@ -17,20 +19,22 @@ use Cortex\Embeddings\Contracts\Embeddings as EmbeddingsContract;
 class Cortex
 {
     /**
-     * Create a chat prompt builder.
+     * Create a prompt builder or factory.
      *
-     * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string|null $messages
+     *
+     * @return ($messages is null ? \Cortex\Prompts\Prompt : ($messages is string ? \Cortex\Prompts\Builders\TextPromptBuilder : \Cortex\Prompts\Builders\ChatPromptBuilder))
      */
     public static function prompt(
-        MessageCollection|array|string|null $messages,
-    ): ChatPromptBuilder {
-        $builder = new ChatPromptBuilder();
-
-        if ($messages !== null) {
-            $builder->messages($messages);
+        MessageCollection|array|string|null $messages = null,
+    ): Prompt|PromptBuilder {
+        if (func_num_args() === 0) {
+            return new Prompt();
         }
 
-        return $builder;
+        return is_string($messages)
+            ? Prompt::builder(PromptType::Text)->text($messages)
+            : Prompt::builder(PromptType::Chat)->messages($messages);
     }
 
     /**
@@ -47,9 +51,15 @@ class Cortex
         return $llm;
     }
 
-    public static function embeddings(?string $driver = null): EmbeddingsContract
+    public static function embeddings(?string $driver = null, ?string $model = null): EmbeddingsContract
     {
-        return Embeddings::driver($driver);
+        $embeddings = Embeddings::driver($driver);
+
+        if ($model !== null) {
+            $embeddings->withModel($model);
+        }
+
+        return $embeddings;
     }
 
     /**
