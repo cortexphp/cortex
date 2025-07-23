@@ -80,7 +80,9 @@ test('it can create a text prompt template from langfuse', function (): void {
         'name' => 'test-text-prompt',
         'version' => 2,
         'config' => [],
-        'labels' => [],
+        'labels' => [
+            'production',
+        ],
         'tags' => [],
         'prompt' => 'Write a story about {{topic}}. Make it {{length}} words long.',
     ];
@@ -89,7 +91,10 @@ test('it can create a text prompt template from langfuse', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->make('test-text-prompt');
+    $prompt = $factory->make('test-text-prompt', [
+        'version' => 2,
+        'label' => 'production',
+    ]);
 
     expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
     expect($prompt->text)->toBe('Write a story about {{topic}}. Make it {{length}} words long.');

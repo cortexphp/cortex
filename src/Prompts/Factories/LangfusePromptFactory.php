@@ -68,16 +68,17 @@ class LangfusePromptFactory implements PromptFactory
         protected string $username,
         #[SensitiveParameter]
         protected string $password,
-        protected ?int $version = null,
-        protected ?string $label = null,
         protected string $baseUrl = 'https://cloud.langfuse.com',
         protected ?ClientInterface $httpClient = null,
         protected ?Closure $metadataResolver = null,
     ) {}
 
-    public function make(string $name): PromptTemplate
+    /**
+     * @param array{version?: int, label?: string} $config
+     */
+    public function make(string $name, array $config = []): PromptTemplate
     {
-        $data = $this->getResponseContent($name);
+        $data = $this->getResponseContent($name, $config);
 
         $builder = match ($data['type']) {
             'chat' => $this->buildChatPrompt($data),
@@ -137,16 +138,16 @@ class LangfusePromptFactory implements PromptFactory
     /**
      * @return LangfusePromptResponse
      */
-    protected function getResponseContent(string $name): array
+    protected function getResponseContent(string $name, array $config = []): array
     {
         $params = [];
 
-        if ($this->version !== null) {
-            $params['version'] = $this->version;
+        if (isset($config['version'])) {
+            $params['version'] = $config['version'];
         }
 
-        if ($this->label !== null) {
-            $params['label'] = $this->label;
+        if (isset($config['label'])) {
+            $params['label'] = $config['label'];
         }
 
         $uri = sprintf('%s/api/public/v2/prompts/%s', $this->baseUrl, $name);

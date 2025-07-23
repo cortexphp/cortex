@@ -6,5 +6,5 @@ namespace Cortex\Prompts\Contracts;
 
 interface PromptFactory
 {
-    public function make(string $name): PromptTemplate;
+    public function make(string $name, array $config = []): PromptTemplate;
 }
