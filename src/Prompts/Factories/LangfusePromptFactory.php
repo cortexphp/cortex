@@ -8,6 +8,7 @@ use Closure;
 use JsonException;
 use SensitiveParameter;
 use Cortex\LLM\Contracts\Message;
+use Cortex\JsonSchema\SchemaFactory;
 use Psr\Http\Client\ClientInterface;
 use Cortex\Exceptions\PromptException;
 use Cortex\Prompts\Data\PromptMetadata;
@@ -39,7 +40,7 @@ use Cortex\Support\Traits\DiscoversPsrImplementations;
  *     prompt: array<LangfuseMessageWithPlaceholders>,
  *     name: string,
  *     version: int,
- *     config: mixed,
+ *     config: array<string, mixed>,
  *     labels: array<string>,
  *     tags: array<string>,
  *     commitMessage?: string|null,
@@ -50,7 +51,7 @@ use Cortex\Support\Traits\DiscoversPsrImplementations;
  *     prompt: string,
  *     name: string,
  *     version: int,
- *     config: mixed,
+ *     config: array<string, mixed>,
  *     labels: array<string>,
  *     tags: array<string>,
  *     commitMessage?: string|null,
@@ -63,7 +64,6 @@ class LangfusePromptFactory implements PromptFactory
     use DiscoversPsrImplementations;
 
     public function __construct(
-        protected string $name,
         #[SensitiveParameter]
         protected string $username,
         #[SensitiveParameter]
@@ -75,9 +75,9 @@ class LangfusePromptFactory implements PromptFactory
         protected ?Closure $metadataResolver = null,
     ) {}
 
-    public function create(): PromptTemplate
+    public function create(string $id): PromptTemplate
     {
-        $data = $this->getResponseContent();
+        $data = $this->getResponseContent($id);
 
         $builder = match ($data['type']) {
             'chat' => $this->buildChatPrompt($data),
@@ -137,19 +137,19 @@ class LangfusePromptFactory implements PromptFactory
     /**
      * @return LangfusePromptResponse
      */
-    protected function getResponseContent(): array
+    protected function getResponseContent(string $id): array
     {
         $params = [];
 
-        if ($this->version !== null && $this->version !== 0) {
+        if ($this->version !== null) {
             $params['version'] = $this->version;
         }
 
-        if ($this->label !== null && $this->label !== '' && $this->label !== '0') {
+        if ($this->label !== null) {
             $params['label'] = $this->label;
         }
 
-        $uri = sprintf('%s/api/public/v2/prompts/%s', $this->baseUrl, $this->name);
+        $uri = sprintf('%s/api/public/v2/prompts/%s', $this->baseUrl, $id);
 
         if ($params !== []) {
             $uri .= '?' . http_build_query($params);
@@ -178,13 +178,21 @@ class LangfusePromptFactory implements PromptFactory
      */
     protected static function defaultMetadataResolver(): Closure
     {
-        return fn(array $config): PromptMetadata => new PromptMetadata(
-            $config['provider'] ?? null,
-            $config['model'] ?? null,
-            $config['parameters'] ?? [],
-            $config['tools'] ?? [],
-            $config['structuredOutput'] ?? null,
-            $config['additional'] ?? [],
-        );
+        return function (array $config): PromptMetadata {
+            $structuredOutput = $config['structuredOutput'] ?? null;
+
+            if (is_string($structuredOutput) || is_array($structuredOutput)) {
+                $structuredOutput = SchemaFactory::fromJson($structuredOutput);
+            }
+
+            return new PromptMetadata(
+                $config['provider'] ?? null,
+                $config['model'] ?? null,
+                $config['parameters'] ?? [],
+                $config['tools'] ?? [],
+                $structuredOutput,
+                $config['additional'] ?? [],
+            );
+        };
     }
 }

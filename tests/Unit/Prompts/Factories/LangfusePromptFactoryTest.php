@@ -10,6 +10,7 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Handler\MockHandler;
 use Cortex\Exceptions\PromptException;
 use Cortex\Prompts\Data\PromptMetadata;
+use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Contracts\PromptTemplate;
@@ -20,11 +21,9 @@ use Cortex\Prompts\Templates\TextPromptTemplate;
 use Cortex\Prompts\Factories\LangfusePromptFactory;
 
 function createLangfuseFactory(
-    string $name,
     array $responses,
 ): LangfusePromptFactory {
     return new LangfusePromptFactory(
-        name: $name,
         username: 'username',
         password: 'password',
         httpClient: new Client([
@@ -59,11 +58,11 @@ test('it can create a chat prompt template from langfuse', function (): void {
         ],
     ];
 
-    $factory = createLangfuseFactory('test-chat-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-chat-prompt');
 
     expect($prompt)->toBeInstanceOf(ChatPromptTemplate::class);
     expect($prompt->messages)->toHaveCount(3);
@@ -86,11 +85,11 @@ test('it can create a text prompt template from langfuse', function (): void {
         'prompt' => 'Write a story about {{topic}}. Make it {{length}} words long.',
     ];
 
-    $factory = createLangfuseFactory('test-text-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-text-prompt');
 
     expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
     expect($prompt->text)->toBe('Write a story about {{topic}}. Make it {{length}} words long.');
@@ -118,11 +117,11 @@ test('it handles assistant messages in chat prompts', function (): void {
         ],
     ];
 
-    $factory = createLangfuseFactory('test-assistant-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-assistant-prompt');
 
     expect($prompt->messages[0])->toBeInstanceOf(UserMessage::class);
     expect($prompt->messages[1])->toBeInstanceOf(AssistantMessage::class);
@@ -140,11 +139,11 @@ test('it throws exception for unsupported prompt type', function (): void {
         'prompt' => 'Some content',
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create())
+    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
         ->toThrow(PromptException::class, 'Unsupported prompt type: unsupported');
 });
 
@@ -165,11 +164,11 @@ test('it throws exception for unsupported message role', function (): void {
         ],
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create())
+    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
         ->toThrow(PromptException::class, 'Unsupported message role: unknown');
 });
 
@@ -189,11 +188,11 @@ test('it throws exception for unsupported message type', function (): void {
         ],
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create())
+    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
         ->toThrow(PromptException::class, 'Unsupported message type: unknown');
 });
 
@@ -208,30 +207,30 @@ test('it builds correct url with version and label parameters', function (): voi
         'prompt' => 'Test prompt',
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-prompt');
 
     expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
 });
 
 test('it handles http errors that return invalid json', function (): void {
-    $factory = createLangfuseFactory('nonexistent-prompt', [
+    $factory = createLangfuseFactory([
         new Response(404, body: 'Prompt not found'),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create())
+    expect(fn(): PromptTemplate => $factory->create('nonexistent-prompt'))
         ->toThrow(PromptException::class, 'Invalid JSON response from Langfuse: Syntax error');
 });
 
 test('it handles malformed json response', function (): void {
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: 'invalid json {'),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create())
+    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
         ->toThrow(PromptException::class, 'Invalid JSON response from Langfuse: Syntax error');
 });
 
@@ -248,7 +247,15 @@ test('it sets metadata from config using default resolver', function (): void {
                 'max_tokens' => 100,
             ],
             'tools' => ['calculator', 'search'],
-            'structuredOutput' => 'json',
+            'structuredOutput' => [
+                'type' => 'object',
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                    ],
+                ],
+                'required' => ['name'],
+            ],
             'additional' => [
                 'custom_field' => 'custom_value',
             ],
@@ -258,12 +265,12 @@ test('it sets metadata from config using default resolver', function (): void {
         'prompt' => 'Test prompt with metadata',
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
     /** @var \Cortex\Prompts\Templates\TextPromptTemplate $prompt */
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-prompt');
 
     expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
     expect($prompt->metadata)->not()->toBeNull();
@@ -274,7 +281,8 @@ test('it sets metadata from config using default resolver', function (): void {
         'max_tokens' => 100,
     ]);
     expect($prompt->metadata->tools)->toBe(['calculator', 'search']);
-    expect($prompt->metadata->structuredOutput)->toBe('json');
+    expect($prompt->metadata->structuredOutput)->toBeInstanceOf(ObjectSchema::class);
+    expect($prompt->metadata->structuredOutput->getPropertyKeys())->toBe(['name']);
     expect($prompt->metadata->additional)->toBe([
         'custom_field' => 'custom_value',
     ]);
@@ -297,11 +305,11 @@ test('it sets metadata from empty config using default resolver', function (): v
         ],
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-prompt');
 
     expect($prompt)->toBeInstanceOf(ChatPromptTemplate::class);
     expect($prompt->metadata)->not()->toBeNull();
@@ -330,11 +338,11 @@ test('it sets metadata from partial config using default resolver', function ():
         'prompt' => 'Test prompt',
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-prompt');
 
     expect($prompt->metadata)->not()->toBeNull();
     expect($prompt->metadata->provider)->toBe('anthropic');
@@ -362,7 +370,7 @@ test('it uses custom metadata resolver when provided', function (): void {
         'prompt' => 'Test prompt',
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
@@ -382,7 +390,7 @@ test('it uses custom metadata resolver when provided', function (): void {
         );
     });
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-prompt');
 
     expect($prompt->metadata)->not()->toBeNull();
     expect($prompt->metadata->provider)->toBe('custom-provider');
@@ -398,7 +406,7 @@ test('it uses custom metadata resolver when provided', function (): void {
 });
 
 test('it returns same factory instance when setting custom metadata resolver', function (): void {
-    $factory = createLangfuseFactory('test-prompt', []);
+    $factory = createLangfuseFactory([]);
 
     $resolver = fn(array $config): PromptMetadata => new PromptMetadata();
     $result = $factory->resolveMetadataUsing($resolver);
@@ -426,11 +434,11 @@ test('it sets metadata on chat prompt template', function (): void {
         ],
     ];
 
-    $factory = createLangfuseFactory('test-prompt', [
+    $factory = createLangfuseFactory([
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create();
+    $prompt = $factory->create('test-prompt');
 
     expect($prompt)->toBeInstanceOf(ChatPromptTemplate::class);
     expect($prompt->metadata)->not()->toBeNull();
