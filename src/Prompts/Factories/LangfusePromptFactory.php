@@ -75,9 +75,9 @@ class LangfusePromptFactory implements PromptFactory
         protected ?Closure $metadataResolver = null,
     ) {}
 
-    public function create(string $id): PromptTemplate
+    public function make(string $name): PromptTemplate
     {
-        $data = $this->getResponseContent($id);
+        $data = $this->getResponseContent($name);
 
         $builder = match ($data['type']) {
             'chat' => $this->buildChatPrompt($data),
@@ -137,7 +137,7 @@ class LangfusePromptFactory implements PromptFactory
     /**
      * @return LangfusePromptResponse
      */
-    protected function getResponseContent(string $id): array
+    protected function getResponseContent(string $name): array
     {
         $params = [];
 
@@ -149,7 +149,7 @@ class LangfusePromptFactory implements PromptFactory
             $params['label'] = $this->label;
         }
 
-        $uri = sprintf('%s/api/public/v2/prompts/%s', $this->baseUrl, $id);
+        $uri = sprintf('%s/api/public/v2/prompts/%s', $this->baseUrl, $name);
 
         if ($params !== []) {
             $uri .= '?' . http_build_query($params);

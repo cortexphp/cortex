@@ -62,7 +62,7 @@ test('it can create a chat prompt template from langfuse', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create('test-chat-prompt');
+    $prompt = $factory->make('test-chat-prompt');
 
     expect($prompt)->toBeInstanceOf(ChatPromptTemplate::class);
     expect($prompt->messages)->toHaveCount(3);
@@ -89,7 +89,7 @@ test('it can create a text prompt template from langfuse', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create('test-text-prompt');
+    $prompt = $factory->make('test-text-prompt');
 
     expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
     expect($prompt->text)->toBe('Write a story about {{topic}}. Make it {{length}} words long.');
@@ -121,7 +121,7 @@ test('it handles assistant messages in chat prompts', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create('test-assistant-prompt');
+    $prompt = $factory->make('test-assistant-prompt');
 
     expect($prompt->messages[0])->toBeInstanceOf(UserMessage::class);
     expect($prompt->messages[1])->toBeInstanceOf(AssistantMessage::class);
@@ -143,7 +143,7 @@ test('it throws exception for unsupported prompt type', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
+    expect(fn(): PromptTemplate => $factory->make('test-prompt'))
         ->toThrow(PromptException::class, 'Unsupported prompt type: unsupported');
 });
 
@@ -168,7 +168,7 @@ test('it throws exception for unsupported message role', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
+    expect(fn(): PromptTemplate => $factory->make('test-prompt'))
         ->toThrow(PromptException::class, 'Unsupported message role: unknown');
 });
 
@@ -192,7 +192,7 @@ test('it throws exception for unsupported message type', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
+    expect(fn(): PromptTemplate => $factory->make('test-prompt'))
         ->toThrow(PromptException::class, 'Unsupported message type: unknown');
 });
 
@@ -211,7 +211,7 @@ test('it builds correct url with version and label parameters', function (): voi
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create('test-prompt');
+    $prompt = $factory->make('test-prompt');
 
     expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
 });
@@ -221,7 +221,7 @@ test('it handles http errors that return invalid json', function (): void {
         new Response(404, body: 'Prompt not found'),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create('nonexistent-prompt'))
+    expect(fn(): PromptTemplate => $factory->make('nonexistent-prompt'))
         ->toThrow(PromptException::class, 'Invalid JSON response from Langfuse: Syntax error');
 });
 
@@ -230,7 +230,7 @@ test('it handles malformed json response', function (): void {
         new Response(200, body: 'invalid json {'),
     ]);
 
-    expect(fn(): PromptTemplate => $factory->create('test-prompt'))
+    expect(fn(): PromptTemplate => $factory->make('test-prompt'))
         ->toThrow(PromptException::class, 'Invalid JSON response from Langfuse: Syntax error');
 });
 
@@ -270,7 +270,7 @@ test('it sets metadata from config using default resolver', function (): void {
     ]);
 
     /** @var \Cortex\Prompts\Templates\TextPromptTemplate $prompt */
-    $prompt = $factory->create('test-prompt');
+    $prompt = $factory->make('test-prompt');
 
     expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
     expect($prompt->metadata)->not()->toBeNull();
@@ -309,7 +309,7 @@ test('it sets metadata from empty config using default resolver', function (): v
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create('test-prompt');
+    $prompt = $factory->make('test-prompt');
 
     expect($prompt)->toBeInstanceOf(ChatPromptTemplate::class);
     expect($prompt->metadata)->not()->toBeNull();
@@ -342,7 +342,7 @@ test('it sets metadata from partial config using default resolver', function ():
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create('test-prompt');
+    $prompt = $factory->make('test-prompt');
 
     expect($prompt->metadata)->not()->toBeNull();
     expect($prompt->metadata->provider)->toBe('anthropic');
@@ -390,7 +390,7 @@ test('it uses custom metadata resolver when provided', function (): void {
         );
     });
 
-    $prompt = $factory->create('test-prompt');
+    $prompt = $factory->make('test-prompt');
 
     expect($prompt->metadata)->not()->toBeNull();
     expect($prompt->metadata->provider)->toBe('custom-provider');
@@ -438,7 +438,7 @@ test('it sets metadata on chat prompt template', function (): void {
         new Response(200, body: json_encode($responseData)),
     ]);
 
-    $prompt = $factory->create('test-prompt');
+    $prompt = $factory->make('test-prompt');
 
     expect($prompt)->toBeInstanceOf(ChatPromptTemplate::class);
     expect($prompt->metadata)->not()->toBeNull();
