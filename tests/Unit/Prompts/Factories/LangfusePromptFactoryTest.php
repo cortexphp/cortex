@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Prompts\Factories;
 
+use Mockery;
 use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Handler\MockHandler;
+use Psr\SimpleCache\CacheInterface;
 use Cortex\Exceptions\PromptException;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
@@ -22,6 +24,8 @@ use Cortex\Prompts\Factories\LangfusePromptFactory;
 
 function createLangfuseFactory(
     array $responses,
+    ?CacheInterface $cache = null,
+    int $cacheTtl = 3600,
 ): LangfusePromptFactory {
     return new LangfusePromptFactory(
         username: 'username',
@@ -29,6 +33,8 @@ function createLangfuseFactory(
         httpClient: new Client([
             'handler' => HandlerStack::create(new MockHandler($responses)),
         ]),
+        cache: $cache,
+        cacheTtl: $cacheTtl,
     );
 }
 
@@ -449,4 +455,145 @@ test('it sets metadata on chat prompt template', function (): void {
     expect($prompt->metadata)->not()->toBeNull();
     expect($prompt->metadata->provider)->toBe('openai');
     expect($prompt->metadata->model)->toBe('gpt-3.5-turbo');
+});
+
+test('it caches prompt responses and reuses them on subsequent calls', function (): void {
+    $responseData = [
+        'type' => 'text',
+        'name' => 'cached-prompt',
+        'version' => 1,
+        'config' => [
+            'provider' => 'openai',
+            'model' => 'gpt-4',
+        ],
+        'labels' => [],
+        'tags' => [],
+        'prompt' => 'This is a cached prompt',
+    ];
+
+    /** @var CacheInterface&\Mockery\MockInterface $cache */
+    $cache = mock(CacheInterface::class);
+
+    // First call: cache miss, then cache set
+    $cache->shouldReceive('get')
+        ->once()
+        ->with(Mockery::type('string'))
+        ->andReturn(null);
+
+    $cache->shouldReceive('set')
+        ->once()
+        ->with(Mockery::type('string'), $responseData, 3600)
+        ->andReturnTrue();
+
+    // Second call: cache hit
+    $cache->shouldReceive('get')
+        ->once()
+        ->with(Mockery::type('string'))
+        ->andReturn($responseData);
+
+    $factory = createLangfuseFactory(
+        [new Response(200, body: json_encode($responseData))],
+        $cache,
+        3600,
+    );
+
+    // First call - should hit HTTP client and cache the result
+    $prompt1 = $factory->make('cached-prompt');
+
+    expect($prompt1)->toBeInstanceOf(TextPromptTemplate::class);
+    expect($prompt1->text)->toBe('This is a cached prompt');
+    expect($prompt1->metadata->provider)->toBe('openai');
+    expect($prompt1->metadata->model)->toBe('gpt-4');
+
+    // Second call with same parameters - should use cache, not HTTP
+    $prompt2 = $factory->make('cached-prompt');
+
+    expect($prompt2)->toBeInstanceOf(TextPromptTemplate::class);
+    expect($prompt2->text)->toBe('This is a cached prompt');
+    expect($prompt2->metadata->provider)->toBe('openai');
+    expect($prompt2->metadata->model)->toBe('gpt-4');
+
+    // Verify both prompts are equivalent
+    expect($prompt1->text)->toBe($prompt2->text);
+    expect($prompt1->metadata->provider)->toBe($prompt2->metadata->provider);
+    expect($prompt1->metadata->model)->toBe($prompt2->metadata->model);
+});
+
+test('it generates correct cache keys for different prompt parameters', function (): void {
+    $responseData = [
+        'type' => 'text',
+        'name' => 'test-prompt',
+        'version' => 1,
+        'config' => [],
+        'labels' => [],
+        'tags' => [],
+        'prompt' => 'Test prompt',
+    ];
+
+    $cacheKeys = [];
+    /** @var CacheInterface&\Mockery\MockInterface $cache */
+    $cache = mock(CacheInterface::class);
+
+    // Mock cache to capture the keys used and always return null (cache miss)
+    $cache->shouldReceive('get')
+        ->times(3)
+        ->with(Mockery::on(function ($key) use (&$cacheKeys): bool {
+            $cacheKeys[] = $key;
+
+            return is_string($key);
+        }))
+        ->andReturn(null);
+
+    $cache->shouldReceive('set')
+        ->times(3)
+        ->with(Mockery::type('string'), $responseData, Mockery::any())
+        ->andReturnTrue();
+
+    $factory = createLangfuseFactory([
+        new Response(200, body: json_encode($responseData)),
+        new Response(200, body: json_encode($responseData)),
+        new Response(200, body: json_encode($responseData)),
+    ], $cache);
+
+    // Call with different parameters to generate different cache keys
+    $factory->make('test-prompt');
+    $factory->make('test-prompt', [
+        'version' => 2,
+    ]);
+    $factory->make('test-prompt', [
+        'label' => 'production',
+    ]);
+
+    expect($cacheKeys)->toHaveCount(3);
+
+    // Verify all cache keys are different (different URLs generate different hashes)
+    expect($cacheKeys[0])->not()->toBe($cacheKeys[1]);
+    expect($cacheKeys[1])->not()->toBe($cacheKeys[2]);
+    expect($cacheKeys[0])->not()->toBe($cacheKeys[2]);
+
+    // Verify all keys start with the expected prefix
+    foreach ($cacheKeys as $key) {
+        expect($key)->toStartWith('cortex.prompts.langfuse.');
+    }
+});
+
+test('it works without cache when none is provided', function (): void {
+    $responseData = [
+        'type' => 'text',
+        'name' => 'test-prompt',
+        'version' => 1,
+        'config' => [],
+        'labels' => [],
+        'tags' => [],
+        'prompt' => 'Test prompt without cache',
+    ];
+
+    $factory = createLangfuseFactory([
+        new Response(200, body: json_encode($responseData)),
+    ]); // No cache provided - should use PSR discovery
+
+    $prompt = $factory->make('test-prompt');
+
+    expect($prompt)->toBeInstanceOf(TextPromptTemplate::class);
+    expect($prompt->text)->toBe('Test prompt without cache');
 });

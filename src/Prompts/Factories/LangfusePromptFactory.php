@@ -8,6 +8,7 @@ use Closure;
 use JsonException;
 use SensitiveParameter;
 use Cortex\LLM\Contracts\Message;
+use Psr\SimpleCache\CacheInterface;
 use Cortex\JsonSchema\SchemaFactory;
 use Psr\Http\Client\ClientInterface;
 use Cortex\Exceptions\PromptException;
@@ -72,8 +73,10 @@ class LangfusePromptFactory implements PromptFactory
         #[SensitiveParameter]
         protected string $password,
         protected string $baseUrl = 'https://cloud.langfuse.com',
-        protected ?ClientInterface $httpClient = null,
         protected ?Closure $metadataResolver = null,
+        protected ?ClientInterface $httpClient = null,
+        protected ?CacheInterface $cache = null,
+        protected int $cacheTtl = 3600,
     ) {}
 
     /**
@@ -161,10 +164,22 @@ class LangfusePromptFactory implements PromptFactory
             $uri .= '?' . http_build_query($params);
         }
 
-        $client = $this->httpClient ?? $this->discoverHttpClient();
+        $cache = $this->cache ?? $this->discoverCache();
+
+        if ($cache !== null) {
+            $cacheKey = 'cortex.prompts.langfuse.' . hash('sha256', $uri);
+
+            $result = $cache->get($cacheKey);
+
+            if ($result !== null) {
+                return $result;
+            }
+        }
+
+        $client = $this->httpClient ?? $this->discoverHttpClientOrFail();
 
         $response = $client->sendRequest(
-            $this->discoverHttpRequestFactory()
+            $this->discoverHttpRequestFactoryOrFail()
                 ->createRequest('GET', $uri)
                 ->withHeader(
                     'Authorization',
@@ -173,10 +188,16 @@ class LangfusePromptFactory implements PromptFactory
         );
 
         try {
-            return json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+            $result = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
             throw new PromptException('Invalid JSON response from Langfuse: ' . $e->getMessage());
         }
+
+        if ($cache !== null) {
+            $cache->set($cacheKey, $result, $this->cacheTtl);
+        }
+
+        return $result;
     }
 
     /**

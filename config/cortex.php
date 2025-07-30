@@ -210,6 +210,12 @@ return [
             'username' => env('LANGFUSE_USERNAME', ''),
             'password' => env('LANGFUSE_PASSWORD', ''),
             'base_uri' => env('LANGFUSE_BASE_URI', 'https://cloud.langfuse.com'),
+
+            'cache' => [
+                'enabled' => env('CORTEX_PROMPT_CACHE_ENABLED', false),
+                'store' => env('CORTEX_PROMPT_CACHE_STORE', null),
+                'ttl' => env('CORTEX_PROMPT_CACHE_TTL', 3600),
+            ],
         ],
 
         // 'mcp' => [
