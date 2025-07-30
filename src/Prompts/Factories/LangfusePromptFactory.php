@@ -63,6 +63,9 @@ class LangfusePromptFactory implements PromptFactory
 {
     use DiscoversPsrImplementations;
 
+    /**
+     * @param \Closure(array<string, mixed>): \Cortex\Prompts\Data\PromptMetadata $metadataResolver
+     */
     public function __construct(
         #[SensitiveParameter]
         protected string $username,

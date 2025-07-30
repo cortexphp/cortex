@@ -13,6 +13,10 @@ use Cortex\Prompts\Templates\ChatPromptTemplate;
  */
 class McpPromptFactory implements PromptFactory
 {
+    public function __construct(
+        protected string $baseUri,
+    ) {}
+
     public function make(string $name, array $config = []): PromptTemplate
     {
         // TODO: Implement

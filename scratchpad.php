@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Cortex\Cortex;
 use Cortex\Prompts\Prompt;
 use Cortex\JsonSchema\SchemaFactory;
-use Cortex\Prompts\Enums\PromptType;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 
@@ -45,13 +44,13 @@ $prompt = Cortex::prompt([
 $prompt = Cortex::prompt()->factory('langfuse')->make('test-prompt');
 
 // Get a chat prompt builder
-$prompt = Cortex::prompt()->builder(PromptType::Chat)->messages([
+$prompt = Cortex::prompt()->builder('chat')->messages([
     new SystemMessage('You are an expert at geography.'),
     new UserMessage('What is the capital of {country}?'),
 ]);
 
 // Get a text prompt builder
-$prompt = Cortex::prompt()->builder(PromptType::Text);
+$prompt = Cortex::prompt()->builder('text');
 
 $prompt = Prompt::factory()->make('test-prompt');
 $prompt = Prompt::builder()->messages([

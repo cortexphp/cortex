@@ -62,7 +62,7 @@ class LLMManager extends Manager
     /**
      * Create an OpenAI LLM driver instance.
      *
-     * @param array<string, mixed> $config
+     * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
     public function createOpenAIDriver(array $config, string $name): OpenAIChat|CacheDecorator
     {
@@ -142,7 +142,7 @@ class LLMManager extends Manager
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param array{model_provider?: string} $config
      *
      * @throws \InvalidArgumentException
      */

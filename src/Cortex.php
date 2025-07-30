@@ -8,7 +8,6 @@ use Cortex\Facades\LLM;
 use Cortex\Prompts\Prompt;
 use Cortex\Facades\Embeddings;
 use Cortex\Tasks\Enums\TaskType;
-use Cortex\Prompts\Enums\PromptType;
 use Cortex\Tasks\Builders\TextTaskBuilder;
 use Cortex\Prompts\Contracts\PromptBuilder;
 use Cortex\LLM\Contracts\LLM as LLMContract;
@@ -21,7 +20,7 @@ class Cortex
     /**
      * Create a prompt builder or factory.
      *
-     * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string|null $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string|null $messages
      *
      * @return ($messages is null ? \Cortex\Prompts\Prompt : ($messages is string ? \Cortex\Prompts\Builders\TextPromptBuilder : \Cortex\Prompts\Builders\ChatPromptBuilder))
      */
@@ -33,8 +32,8 @@ class Cortex
         }
 
         return is_string($messages)
-            ? Prompt::builder(PromptType::Text)->text($messages)
-            : Prompt::builder(PromptType::Chat)->messages($messages);
+            ? Prompt::builder('text')->text($messages)
+            : Prompt::builder('chat')->messages($messages);
     }
 
     /**

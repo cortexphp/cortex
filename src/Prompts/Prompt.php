@@ -6,8 +6,7 @@ namespace Cortex\Prompts;
 
 use Cortex\Facades\PromptFactory;
 use Cortex\Prompts\Enums\PromptType;
-use Cortex\Prompts\Builders\ChatPromptBuilder;
-use Cortex\Prompts\Builders\TextPromptBuilder;
+use Cortex\Prompts\Contracts\PromptBuilder;
 use Cortex\Prompts\Contracts\PromptFactory as PromptFactoryContract;
 
 class Prompt
@@ -15,11 +14,13 @@ class Prompt
     /**
      * Get the prompt builder for the given type.
      *
-     * @return ($type is \Cortex\Prompts\Enums\PromptType::Chat ? \Cortex\Prompts\Builders\ChatPromptBuilder : \Cortex\Prompts\Builders\TextPromptBuilder)
+     * @param value-of<\Cortex\Prompts\Enums\PromptType> $type
+     *
+     * @return ($type is 'chat' ? \Cortex\Prompts\Builders\ChatPromptBuilder : \Cortex\Prompts\Builders\TextPromptBuilder)
      */
-    public static function builder(PromptType $type = PromptType::Chat): ChatPromptBuilder|TextPromptBuilder
+    public static function builder(string $type = 'chat'): PromptBuilder
     {
-        return $type->builder();
+        return PromptType::from($type)->builder();
     }
 
     /**
