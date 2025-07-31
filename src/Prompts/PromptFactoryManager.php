@@ -17,15 +17,15 @@ class PromptFactoryManager extends Manager
 
     public function createLangfuseDriver(): LangfusePromptFactory
     {
-        /** @var array{username?: string, password?: string, base_uri?: string, cache_store?: ?string, cache_ttl?: int} $config */
+        /** @var array{username?: string, password?: string, base_uri?: string, cache?: array{store?: ?string, ttl?: int}} $config */
         $config = $this->config->get('cortex.prompt_factory.langfuse');
 
         return new LangfusePromptFactory(
             $config['username'] ?? '',
             $config['password'] ?? '',
             $config['base_uri'] ?? 'https://cloud.langfuse.com',
-            cache: $this->container->make('cache')->store($config['cache_store'] ?? null),
-            cacheTtl: $config['cache_ttl'] ?? 3600,
+            cache: $this->container->make('cache')->store($config['cache']['store'] ?? null),
+            cacheTtl: $config['cache']['ttl'] ?? 3600,
         );
     }
 
