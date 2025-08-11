@@ -12,7 +12,7 @@ use Cortex\Exceptions\OutputParserException;
 class EnumOutputParser extends AbstractOutputParser
 {
     /**
-     * @param class-string<BackedEnum> $enum
+     * @param class-string<\BackedEnum> $enum
      */
     public function __construct(
         protected string $enum,
@@ -20,8 +20,8 @@ class EnumOutputParser extends AbstractOutputParser
 
     public function parse(ChatGeneration|ChatGenerationChunk|string $output): BackedEnum
     {
-        if (! enum_exists($this->enum)) {
-            throw OutputParserException::failed(sprintf('Enum %s does not exist', $this->enum));
+        if (! enum_exists($this->enum) || ! is_subclass_of($this->enum, BackedEnum::class)) {
+            throw OutputParserException::failed(sprintf('Invalid enum: %s', $this->enum));
         }
 
         $enumName = class_basename($this->enum);

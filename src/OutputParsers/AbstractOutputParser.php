@@ -40,9 +40,11 @@ abstract class AbstractOutputParser implements OutputParser
     /**
      * Set the format instructions to use in the prompt.
      */
-    public function setFormatInstructions(string $formatInstructions): void
+    public function withFormatInstructions(string $formatInstructions): self
     {
         $this->formatInstructions = $formatInstructions;
+
+        return $this;
     }
 
     public function handlePipeable(mixed $payload, Closure $next): mixed

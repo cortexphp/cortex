@@ -172,12 +172,12 @@ class StructuredTaskBuilder implements TaskBuilder, Pipeable
 
         return new StructuredOutputTask(
             name: $this->name,
-            description: $this->description,
-            messages: $this->messages,
             schema: $this->schema,
             llm: $this->llm ?? LLM::provider(),
-            initialPromptVariables: $this->initialPromptVariables,
+            messages: $this->messages,
+            description: $this->description,
             outputParser: $this->getOutputParser(),
+            initialPromptVariables: $this->initialPromptVariables,
             outputMode: $this->outputMode,
             tools: $this->tools,
             toolChoice: $this->toolChoice,

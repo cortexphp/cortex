@@ -11,13 +11,13 @@ use Cortex\Chat\GenericChat;
 use Cortex\Facades\ModelInfo;
 use Cortex\Memory\ChatMemory;
 use Cortex\Facades\Embeddings;
+use Cortex\Events\ChatModelEnd;
 use Cortex\Facades\VectorStore;
 use Cortex\Tasks\Enums\TaskType;
 use Cortex\Events\ChatModelStart;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Memory\ChatSummaryMemory;
 use Illuminate\Support\Facades\Event;
-use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\StringSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
@@ -113,9 +113,9 @@ test('piping tasks with structured output', function (): void {
         dump($event->parameters);
     });
 
-    // Event::listen(ChatModelEnd::class, function (ChatModelEnd $event): void {
-    //     dump($event->result->generation->message->toArray());
-    // });
+    Event::listen(ChatModelEnd::class, function (ChatModelEnd $event): void {
+        dump($event->result);
+    });
 
     // $generateStoryIdea = task('generate_story_idea', TaskType::Structured)
     //     // ->llm('ollama', 'qwen2.5:14b')
@@ -124,19 +124,28 @@ test('piping tasks with structured output', function (): void {
     //     ->user('Generate a story idea about {topic}. Only answer in a single sentence.')
     //     ->properties(new StringSchema('story_idea'));
 
-    $generateStoryIdea = Cortex::prompt([
+    $prompt = Cortex::prompt([
         new SystemMessage('You are an expert story ideator.'),
         new UserMessage('Generate a story idea about {topic}. Only answer in a single sentence.'),
-    ])
-        ->llm('github', function (LLMContract $llm): LLMContract {
-            return $llm->withFeatures(ModelFeature::ToolCalling, ModelFeature::StructuredOutput, ModelFeature::JsonOutput)
-                // ->withModel('xai/grok-3-mini')
-                // ->withModel('mistral-small3.1')
-                ->withStructuredOutput(
-                    output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
-                    outputMode: StructuredOutputMode::Auto,
-                );
-        });
+    ]);
+
+    $generateStoryIdea = $prompt->llm('openai', function (LLMContract $llm): LLMContract {
+        return $llm->withModel('gpt-5-mini')
+            ->withStructuredOutput(
+                output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
+                outputMode: StructuredOutputMode::Auto,
+            );
+    });
+
+    // $generateStoryIdea = $prompt->llm('github', function (LLMContract $llm): LLMContract {
+    //         return $llm->withFeatures(ModelFeature::ToolCalling, ModelFeature::StructuredOutput, ModelFeature::JsonOutput)
+    //             // ->withModel('xai/grok-3-mini')
+    //             // ->withModel('mistral-small3.1')
+    //             ->withStructuredOutput(
+    //                 output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
+    //                 outputMode: StructuredOutputMode::Auto,
+    //             );
+    //     });
 
     // dd($generateStoryIdea->invoke([
     //     'topic' => 'a dragon',

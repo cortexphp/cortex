@@ -443,11 +443,21 @@ class OpenAIChat extends AbstractLLM
             ...$additionalParameters,
         ];
 
-        if ($this->modelProvider === ModelProvider::OpenAI && isset($allParams['max_tokens'])) {
-            // `max_tokens` is deprecated in favour of `max_completion_tokens`
-            // https://platform.openai.com/docs/api-reference/chat/create#chat-create-max_tokens
-            $allParams['max_completion_tokens'] = $allParams['max_tokens'];
-            unset($allParams['max_tokens']);
+        if ($this->modelProvider === ModelProvider::OpenAI) {
+            if (array_key_exists('max_tokens', $allParams)) {
+                // `max_tokens` is deprecated in favour of `max_completion_tokens`
+                // https://platform.openai.com/docs/api-reference/chat/create#chat-create-max_tokens
+                $allParams['max_completion_tokens'] = $allParams['max_tokens'];
+                unset($allParams['max_tokens']);
+            }
+
+            if (array_key_exists('temperature', $allParams) && $allParams['temperature'] === null) {
+                unset($allParams['temperature']);
+            }
+
+            if (array_key_exists('top_p', $allParams) && $allParams['top_p'] === null) {
+                unset($allParams['top_p']);
+            }
         }
 
         return $allParams;
