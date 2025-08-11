@@ -364,6 +364,8 @@ abstract class AbstractLLM implements LLM
 
     /**
      * Apply the given format instructions to the messages.
+     *
+     * @return \Cortex\LLM\Data\Messages\MessageCollection<int, \Cortex\LLM\Contracts\Message>
      */
     protected static function applyFormatInstructions(
         MessageCollection $messages,

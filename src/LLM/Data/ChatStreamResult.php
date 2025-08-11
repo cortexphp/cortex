@@ -40,13 +40,13 @@ class ChatStreamResult extends LazyCollection
                     index: $index,
                     createdAt: new DateTimeImmutable(),
                     finishReason: $isFinal ? FinishReason::Stop : null,
-                    contentSoFar: $contentSoFar,
-                    isFinal: $isFinal,
                     usage: new Usage(
                         promptTokens: 0,
                         completionTokens: $index,
                         totalTokens: $index,
                     ),
+                    contentSoFar: $contentSoFar,
+                    isFinal: $isFinal,
                 );
 
                 // $this->dispatchEvent(

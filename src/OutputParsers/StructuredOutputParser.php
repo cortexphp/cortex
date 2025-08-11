@@ -25,7 +25,7 @@ class StructuredOutputParser extends AbstractOutputParser
         $parser = match (true) {
             is_string($output) => new JsonOutputParser(),
             // If the message has tool calls and no text, assume we are using the schema tool
-            $output->message->hasToolCalls() && in_array($output->message->text(), [null, '', '0'], true) => new JsonOutputToolsParser(singleToolCall: true),
+            $output->message->hasToolCalls() && in_array($output->message->text(), [null, ''], true) => new JsonOutputToolsParser(singleToolCall: true),
             default => new JsonOutputParser(),
         };
 

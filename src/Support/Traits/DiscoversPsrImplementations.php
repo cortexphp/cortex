@@ -15,9 +15,14 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 
 trait DiscoversPsrImplementations
 {
-    protected function discoverHttpClient(bool $singleton = true): ClientInterface
+    protected function discoverHttpClient(bool $singleton = true): ?ClientInterface
     {
-        $client = Discover::httpClient($singleton);
+        return Discover::httpClient($singleton);
+    }
+
+    protected function discoverHttpClientOrFail(bool $singleton = true): ClientInterface
+    {
+        $client = $this->discoverHttpClient($singleton);
 
         if (! $client instanceof ClientInterface) {
             throw new RuntimeException('HTTP client not found');
@@ -26,9 +31,14 @@ trait DiscoversPsrImplementations
         return $client;
     }
 
-    protected function discoverHttpRequestFactory(bool $singleton = true): RequestFactoryInterface
+    protected function discoverHttpRequestFactory(bool $singleton = true): ?RequestFactoryInterface
     {
-        $requestFactory = Discover::httpRequestFactory($singleton);
+        return Discover::httpRequestFactory($singleton);
+    }
+
+    protected function discoverHttpRequestFactoryOrFail(bool $singleton = true): RequestFactoryInterface
+    {
+        $requestFactory = $this->discoverHttpRequestFactory($singleton);
 
         if (! $requestFactory instanceof RequestFactoryInterface) {
             throw new RuntimeException('HTTP request factory not found');
@@ -37,9 +47,14 @@ trait DiscoversPsrImplementations
         return $requestFactory;
     }
 
-    protected function discoverHttpUriFactory(bool $singleton = true): UriFactoryInterface
+    protected function discoverHttpUriFactory(bool $singleton = true): ?UriFactoryInterface
     {
-        $uriFactory = Discover::httpUriFactory($singleton);
+        return Discover::httpUriFactory($singleton);
+    }
+
+    protected function discoverHttpUriFactoryOrFail(bool $singleton = true): UriFactoryInterface
+    {
+        $uriFactory = $this->discoverHttpUriFactory($singleton);
 
         if (! $uriFactory instanceof UriFactoryInterface) {
             throw new RuntimeException('HTTP URI factory not found');
@@ -48,9 +63,14 @@ trait DiscoversPsrImplementations
         return $uriFactory;
     }
 
-    protected function discoverHttpStreamFactory(bool $singleton = true): StreamFactoryInterface
+    protected function discoverHttpStreamFactory(bool $singleton = true): ?StreamFactoryInterface
     {
-        $streamFactory = Discover::httpStreamFactory($singleton);
+        return Discover::httpStreamFactory($singleton);
+    }
+
+    protected function discoverHttpStreamFactoryOrFail(bool $singleton = true): StreamFactoryInterface
+    {
+        $streamFactory = $this->discoverHttpStreamFactory($singleton);
 
         if (! $streamFactory instanceof StreamFactoryInterface) {
             throw new RuntimeException('HTTP stream factory not found');
@@ -59,9 +79,14 @@ trait DiscoversPsrImplementations
         return $streamFactory;
     }
 
-    protected function discoverEventDispatcher(bool $singleton = true): EventDispatcherInterface
+    protected function discoverEventDispatcher(bool $singleton = true): ?EventDispatcherInterface
     {
-        $eventDispatcher = Discover::eventDispatcher($singleton);
+        return Discover::eventDispatcher($singleton);
+    }
+
+    protected function discoverEventDispatcherOrFail(bool $singleton = true): EventDispatcherInterface
+    {
+        $eventDispatcher = $this->discoverEventDispatcher($singleton);
 
         if (! $eventDispatcher instanceof EventDispatcherInterface) {
             throw new RuntimeException('Event dispatcher not found');
@@ -70,9 +95,15 @@ trait DiscoversPsrImplementations
         return $eventDispatcher;
     }
 
-    protected function discoverCache(bool $singleton = true): CacheInterface
+    protected function discoverCache(bool $singleton = true): ?CacheInterface
     {
-        $cache = Discover::cache($singleton);
+        // @phpstan-ignore return.type
+        return Discover::cache($singleton);
+    }
+
+    protected function discoverCacheOrFail(bool $singleton = true): CacheInterface
+    {
+        $cache = $this->discoverCache($singleton);
 
         if (! $cache instanceof CacheInterface) {
             throw new RuntimeException('Cache not found');

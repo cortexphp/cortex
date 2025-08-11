@@ -16,7 +16,7 @@ class ChatPromptBuilder implements PromptBuilder
     use BuildsPrompts;
 
     /**
-     * @var \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string
+     * @var \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string
      */
     protected MessageCollection|array|string $messages = [];
 
@@ -32,7 +32,7 @@ class ChatPromptBuilder implements PromptBuilder
     }
 
     /**
-     * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|non-empty-array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      */
     public function messages(MessageCollection|array|string $messages): self
     {

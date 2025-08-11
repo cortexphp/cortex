@@ -40,13 +40,13 @@ class TextTaskBuilder implements TaskBuilder, Pipeable
 
         return new TextOutputTask(
             name: $this->name,
-            description: $this->description,
-            messages: $this->messages,
             llm: $this->llm ?? LLM::provider(),
+            messages: $this->messages,
+            description: $this->description,
+            outputParser: $this->getOutputParser(),
             initialPromptVariables: $this->initialPromptVariables,
             tools: $this->tools,
             toolChoice: $this->toolChoice,
-            outputParser: $this->getOutputParser(),
             maxIterations: $this->maxIterations,
         );
     }

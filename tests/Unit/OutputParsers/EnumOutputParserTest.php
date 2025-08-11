@@ -16,7 +16,7 @@ test('throws exception when enum does not exist', function (): void {
     $parser = new EnumOutputParser('NonExistentEnum');
 
     expect(fn(): BackedEnum => $parser->parse('one'))
-        ->toThrow(OutputParserException::class, 'Enum NonExistentEnum does not exist');
+        ->toThrow(OutputParserException::class, 'Invalid enum: NonExistentEnum');
 });
 
 test('parses string input directly to enum', function (): void {

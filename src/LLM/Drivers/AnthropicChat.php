@@ -63,6 +63,11 @@ class AnthropicChat extends AbstractLLM
             throw new LLMException('You must provide at least one message to the LLM.');
         }
 
+        // Apply format instructions if applicable.
+        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
+            $messages = static::applyFormatInstructions($messages, $formatInstructions);
+        }
+
         [$systemMessages, $messages] = $messages->partition(
             fn(Message $message): bool => $message instanceof SystemMessage,
         );
@@ -82,8 +87,6 @@ class AnthropicChat extends AbstractLLM
         if ($systemMessage !== null) {
             $params['system'] = $systemMessage->text();
         }
-
-        // TODO: Apply format instructions if applicable.
 
         $this->dispatchEvent(new ChatModelStart($messages, $params));
 
