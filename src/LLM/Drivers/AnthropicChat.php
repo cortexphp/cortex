@@ -6,6 +6,7 @@ namespace Cortex\LLM\Drivers;
 
 use Generator;
 use Throwable;
+use JsonException;
 use DateTimeImmutable;
 use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
@@ -22,6 +23,7 @@ use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\LLM\Enums\MessageRole;
+use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
@@ -33,6 +35,7 @@ use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Exceptions\OutputParserException;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
@@ -173,96 +176,142 @@ class AnthropicChat extends AbstractLLM
         return new ChatStreamResult(function () use ($response): Generator {
             $contentSoFar = '';
             $toolCallsSoFar = [];
+            $messageId = null;
+            $model = null;
+            $finishReason = null;
+            $usage = null;
+            $currentToolCall = null;
 
             /** @var \Anthropic\Responses\Messages\CreateStreamedResponse $chunk */
             foreach ($response as $chunk) {
-                // Grab the usage if available
-                $usage = $chunk->usage !== null
-                    ? $this->mapUsage($chunk->usage)
-                    : null;
+                $chunkDelta = null;
+                $accumulatedToolCallsSoFar = null;
 
-                // dump($chunk);
+                $finishReason = static::mapFinishReason($chunk->delta->stop_reason);
 
-                // There may not be a choice, when for example the usage is returned at the end of the stream.
-                // if ($chunk->choices !== []) {
-                //     // we only handle a single choice for now when streaming
-                //     $choice = $chunk->choices[0];
-                //     $contentSoFar .= $choice->delta->content;
+                // Handle different event types
+                switch ($chunk->type) {
+                    case 'message_start':
+                        $messageId = $chunk->message->id;
+                        $model = $chunk->message->model;
+                        $usage = $chunk->usage !== null ? $this->mapUsage($chunk->usage) : null;
+                        break;
 
-                //     // Track tool calls across chunks
-                //     foreach ($choice->delta->toolCalls as $toolCall) {
-                //         // If this chunk has an ID and name, it's the start of a new tool call
-                //         if ($toolCall->id !== null && $toolCall->function->name !== null) {
-                //             $toolCallsSoFar[] = [
-                //                 'id' => $toolCall->id,
-                //                 'function' => [
-                //                     'name' => $toolCall->function->name,
-                //                     'arguments' => $toolCall->function->arguments,
-                //                 ],
-                //             ];
-                //         }
-                //         // If it has arguments, it belongs to the last tool call
-                //         elseif ($toolCall->function->arguments !== '' && $toolCallsSoFar !== []) {
-                //             $lastIndex = count($toolCallsSoFar) - 1;
-                //             $toolCallsSoFar[$lastIndex]['function']['arguments'] .= $toolCall->function->arguments;
-                //         }
-                //     }
+                    case 'content_block_start':
+                        if ($chunk->content_block_start->type === 'tool_use') {
+                            // Start of a new tool call
+                            $currentToolCall = [
+                                'id' => $chunk->content_block_start->id,
+                                'function' => [
+                                    'name' => $chunk->content_block_start->name,
+                                    'arguments' => '',
+                                ],
+                            ];
+                            $toolCallsSoFar[] = $currentToolCall;
+                        }
 
-                //     $accumulatedToolCallsSoFar = $toolCallsSoFar === [] ? null : new ToolCallCollection(
-                //         collect($toolCallsSoFar)
-                //             ->map(function (array $toolCall): ToolCall {
-                //                 try {
-                //                     $arguments = (new JsonOutputParser())->parse($toolCall['function']['arguments']);
-                //                 } catch (OutputParserException) {
-                //                     $arguments = [];
-                //                 }
+                        break;
 
-                //                 return new ToolCall(
-                //                     $toolCall['id'],
-                //                     new FunctionCall(
-                //                         $toolCall['function']['name'],
-                //                         $arguments,
-                //                     ),
-                //                 );
-                //             })
-                //             ->values()
-                //             ->all(),
-                //     );
-                // }
+                    case 'content_block_delta':
+                        if ($chunk->delta->type === 'text_delta') {
+                            // Text content delta
+                            $chunkDelta = $chunk->delta->text;
+                            $contentSoFar .= $chunkDelta;
+                        } elseif ($chunk->delta->type === 'input_json_delta' && $currentToolCall !== null) {
+                            // Tool call arguments delta
+                            $lastIndex = count($toolCallsSoFar) - 1;
 
-                // $content = $chunk->delta->type === 'text_delta' ? $chunk->delta->text : null;
+                            if ($lastIndex >= 0) {
+                                $toolCallsSoFar[$lastIndex]['function']['arguments'] .= $chunk->delta->partial_json;
+                            }
+                        }
 
-                // $finishReason = static::mapFinishReason($choice->finishReason ?? null);
-                // $isFinal = $finishReason !== null && $usage !== null;
+                        break;
 
-                // $chunk = new ChatGenerationChunk(
-                //     id: $chunk->id,
-                //     message: new AssistantMessage(
-                //         content: $choice->delta->content ?? null,
-                //         toolCalls: $accumulatedToolCallsSoFar ?? null,
-                //         metadata: new ResponseMetadata(
-                //             id: $chunk->id,
-                //             model: $this->model,
-                //             provider: $this->modelProvider,
-                //             finishReason: $finishReason,
-                //             usage: $usage,
-                //         ),
-                //     ),
-                //     index: $choice->index ?? 0,
-                //     createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
-                //     finishReason: $finishReason,
-                //     usage: $usage,
-                //     contentSoFar: $contentSoFar,
-                //     isFinal: $isFinal,
-                // );
+                    case 'content_block_stop':
+                        // Content block finished - finalize current tool call if applicable
+                        $currentToolCall = null;
+                        break;
 
-                // $this->dispatchEvent(
-                //     $chunk->isFinal
-                //         ? new ChatModelEnd($chunk)
-                //         : new ChatModelStream($chunk),
-                // );
+                    case 'message_delta':
+                        if ($chunk->usage !== null) {
+                            $usage = $this->mapUsage($chunk->usage);
+                        }
 
-                yield $chunk;
+                        break;
+
+                    case 'message_stop':
+                        // Final event - this will be the last chunk
+                        break;
+
+                    case 'ping':
+                        // Skip ping events
+                        continue 2;
+                }
+
+                // Build accumulated tool calls if any exist
+                if ($toolCallsSoFar !== []) {
+                    $accumulatedToolCallsSoFar = new ToolCallCollection(
+                        collect($toolCallsSoFar)
+                            ->map(function (array $toolCall): ToolCall {
+                                try {
+                                    $arguments = json_decode($toolCall['function']['arguments'], true, flags: JSON_THROW_ON_ERROR);
+                                } catch (JsonException) {
+                                    $arguments = [];
+                                }
+
+                                return new ToolCall(
+                                    $toolCall['id'],
+                                    new FunctionCall(
+                                        $toolCall['function']['name'],
+                                        $arguments,
+                                    ),
+                                );
+                            })
+                            ->values()
+                            ->all(),
+                    );
+                }
+
+                $isFinal = $finishReason !== null;
+
+                $generationChunk = new ChatGenerationChunk(
+                    id: $messageId ?? 'unknown',
+                    message: new AssistantMessage(
+                        content: $chunkDelta,
+                        toolCalls: $accumulatedToolCallsSoFar,
+                        metadata: new ResponseMetadata(
+                            id: $messageId ?? 'unknown',
+                            model: $model ?? $this->model,
+                            provider: $this->modelProvider,
+                            finishReason: $finishReason,
+                            usage: $usage,
+                        ),
+                    ),
+                    index: 0,
+                    createdAt: new DateTimeImmutable(),
+                    finishReason: $finishReason,
+                    usage: $usage,
+                    contentSoFar: $contentSoFar,
+                    isFinal: $isFinal,
+                );
+
+                if ($this->outputParser !== null) {
+                    try {
+                        $parsedOutput = $this->outputParser->parse($generationChunk);
+                        $generationChunk = $generationChunk->cloneWithParsedOutput($parsedOutput);
+                    } catch (OutputParserException $e) {
+                        $this->outputParserError = $e->getMessage();
+                    }
+                }
+
+                $this->dispatchEvent(
+                    $generationChunk->isFinal
+                        ? new ChatModelEnd($generationChunk)
+                        : new ChatModelStream($generationChunk),
+                );
+
+                yield $generationChunk;
             }
         });
     }
