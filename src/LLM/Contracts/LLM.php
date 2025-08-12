@@ -150,4 +150,11 @@ interface LLM extends Pipeable
      * Get the model info for the LLM.
      */
     public function getModelInfo(): ?ModelInfo;
+
+    /**
+     * Set whether the output should be parsed.
+     * This may be set to false when called in a pipeline context and output parsing
+     * is done as part of the next pipeable.
+     */
+    public function shouldParseOutput(bool $shouldParseOutput = true): static;
 }

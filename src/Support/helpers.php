@@ -6,20 +6,21 @@ namespace Cortex\Support;
 
 use Closure;
 use Cortex\Cortex;
+use Cortex\Prompts\Prompt;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Tools\ClosureTool;
 use Cortex\Tasks\Enums\TaskType;
 use Cortex\Tasks\Builders\TextTaskBuilder;
-use Cortex\Prompts\Builders\ChatPromptBuilder;
+use Cortex\Prompts\Contracts\PromptBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Tasks\Builders\StructuredTaskBuilder;
 
 /**
  * Helper function to create a chat prompt builder.
  *
- * @param MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string $messages
+ * @param MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string|null $messages
  */
-function prompt(MessageCollection|array|string $messages): ChatPromptBuilder
+function prompt(MessageCollection|array|string|null $messages): Prompt|PromptBuilder
 {
     return Cortex::prompt($messages);
 }

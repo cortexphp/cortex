@@ -130,16 +130,7 @@ class OpenAIChat extends AbstractLLM
                     finishReason: $finishReason,
                 );
 
-                if ($this->outputParser !== null) {
-                    try {
-                        $parsedOutput = $this->outputParser->parse($generation);
-                        $generation = $generation->cloneWithParsedOutput($parsedOutput);
-                    } catch (OutputParserException $e) {
-                        $this->outputParserError = $e->getMessage();
-                    }
-                }
-
-                return $generation;
+                return $this->applyOutputParserIfApplicable($generation);
             })
             ->all();
 
@@ -422,6 +413,7 @@ class OpenAIChat extends AbstractLLM
             }
 
             $params['tool_choice'] = $toolChoice;
+            $params['parallel_tool_calls'] = $this->toolConfig->allowParallelToolCalls;
             $params['tools'] = collect($this->toolConfig->tools)
                 ->map(fn(Tool $tool): array => [
                     'type' => 'function',

@@ -6,12 +6,12 @@ namespace Cortex\Tools;
 
 use Cortex\LLM\Data\ToolCall;
 use Cortex\Exceptions\GenericException;
-use Cortex\JsonSchema\Contracts\Schema;
+use Cortex\JsonSchema\Types\ObjectSchema;
 
 class SchemaTool extends AbstractTool
 {
     public function __construct(
-        protected Schema $schema,
+        protected ObjectSchema $schema,
         protected ?string $name = null,
         protected ?string $description = null,
     ) {}
@@ -30,7 +30,7 @@ class SchemaTool extends AbstractTool
             ?? '';
     }
 
-    public function schema(): Schema
+    public function schema(): ObjectSchema
     {
         return $this->schema;
     }

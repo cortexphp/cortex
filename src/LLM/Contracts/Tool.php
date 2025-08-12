@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cortex\LLM\Contracts;
 
 use Cortex\LLM\Data\ToolCall;
-use Cortex\JsonSchema\Contracts\Schema;
+use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\ToolMessage;
 
 interface Tool
@@ -23,7 +23,7 @@ interface Tool
     /**
      * Get the schema of the tool.
      */
-    public function schema(): Schema;
+    public function schema(): ObjectSchema;
 
     /**
      * Get the formatted output of the tool.

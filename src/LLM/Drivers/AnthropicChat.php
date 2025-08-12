@@ -11,6 +11,7 @@ use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;
+use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
@@ -19,6 +20,7 @@ use Anthropic\Testing\ClientFake;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
+use Cortex\LLM\Data\FunctionCall;
 use Cortex\LLM\Enums\MessageRole;
 use Cortex\LLM\Enums\FinishReason;
 use Cortex\Exceptions\LLMException;
@@ -26,19 +28,18 @@ use Cortex\LLM\Data\ChatGeneration;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use Anthropic\Contracts\ClientContract;
+use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Anthropic\Responses\Messages\CreateResponse;
 use Anthropic\Responses\Messages\StreamResponse;
 use Cortex\LLM\Data\Messages\Content\TextContent;
-use Cortex\LLM\Data\Messages\Content\ImageContent;
 use Anthropic\Responses\Messages\CreateResponseUsage;
-use Cortex\LLM\Data\Messages\Content\DocumentContent;
 use Anthropic\Responses\Messages\CreateResponseContent;
 use Anthropic\Responses\Messages\CreateStreamedResponseUsage;
 use Anthropic\Testing\Responses\Fixtures\Messages\CreateResponseFixture;
@@ -106,40 +107,47 @@ class AnthropicChat extends AbstractLLM
      */
     protected function mapResponse(CreateResponse $response): ChatResult
     {
-        $content = $response->content[0];
-        // $toolCalls = $content->toolCalls === [] ? null : new ToolCallCollection(
-        //     collect($content->toolCalls)
-        //         ->map(fn(CreateResponseToolCall $toolCall): ToolCall => new ToolCall(
-        //             $toolCall->id,
-        //             new FunctionCall(
-        //                 $toolCall->function->name,
-        //                 json_decode($toolCall->function->arguments, true, flags: JSON_THROW_ON_ERROR),
-        //             ),
-        //         ))
-        //         ->values()
-        //         ->all(),
-        // );
+        $toolCalls = array_filter(
+            $response->content,
+            fn(CreateResponseContent $content): bool => $content->type === 'tool_use',
+        );
+
+        $toolCalls = collect($toolCalls)
+            ->map(fn(CreateResponseContent $content): ToolCall => new ToolCall(
+                $content->id,
+                new FunctionCall($content->name, $content->input ?? []),
+            ))
+            ->values()
+            ->all();
+
+        $toolCalls = $toolCalls !== []
+            ? new ToolCallCollection($toolCalls)
+            : null;
 
         $usage = $this->mapUsage($response->usage);
         $finishReason = static::mapFinishReason($response->stop_reason ?? null);
 
         $generations = collect($response->content)
-            ->map(fn(CreateResponseContent $content): ChatGeneration => new ChatGeneration(
-                message: new AssistantMessage(
-                    content: $content->text,
-                    // toolCalls: $toolCalls,
-                    metadata: new ResponseMetadata(
-                        id: $response->id,
-                        model: $response->model,
-                        provider: $this->modelProvider,
-                        finishReason: $finishReason,
-                        usage: $usage,
+            ->map(function (CreateResponseContent $content) use ($toolCalls, $finishReason, $usage, $response): ChatGeneration {
+                $generation = new ChatGeneration(
+                    message: new AssistantMessage(
+                        content: $content->text,
+                        toolCalls: $toolCalls,
+                        metadata: new ResponseMetadata(
+                            id: $response->id,
+                            model: $response->model,
+                            provider: $this->modelProvider,
+                            finishReason: $finishReason,
+                            usage: $usage,
+                        ),
                     ),
-                ),
-                index: 0,
-                createdAt: new DateTimeImmutable(),
-                finishReason: $finishReason,
-            ))
+                    index: 0,
+                    createdAt: new DateTimeImmutable(),
+                    finishReason: $finishReason,
+                );
+
+                return $this->applyOutputParserIfApplicable($generation);
+            })
             ->all();
 
         $result = new ChatResult(
@@ -319,16 +327,16 @@ class AnthropicChat extends AbstractLLM
                                 'type' => 'text',
                                 'text' => $content->text,
                             ],
-                            $content instanceof ImageContent => [
-                                'type' => 'image_url',
-                                'image_url' => [
-                                    'url' => $content->urlOrBase64,
-                                ],
-                            ],
-                            $content instanceof DocumentContent => [
-                                'type' => 'document',
-                                'document' => $content->data,
-                            ],
+                            // $content instanceof ImageContent => [
+                            //     'type' => 'image_url',
+                            //     'image_url' => [
+                            //         'url' => $content->urlOrBase64,
+                            //     ],
+                            // ],
+                            // $content instanceof DocumentContent => [
+                            //     'type' => 'document',
+                            //     'document' => $content->data,
+                            // ],
                             default => $content,
                         };
                     }, $formattedMessage['content']);
@@ -367,54 +375,37 @@ class AnthropicChat extends AbstractLLM
         ];
 
         if ($this->structuredOutputConfig !== null) {
-            $schema = $this->structuredOutputConfig->schema;
-            $params['response_format'] = [
-                'type' => 'json_schema',
-                'json_schema' => [
-                    'name' => $this->structuredOutputConfig->name,
-                    'description' => $this->structuredOutputConfig->description ?? $schema->getDescription(),
-                    'schema' => $schema instanceof ObjectSchema
-                        ? $schema->additionalProperties(false)->toArray()
-                        : $schema,
-                    'strict' => $this->structuredOutputConfig->strict,
-                ],
-            ];
+            $this->structuredOutputMode = StructuredOutputMode::Tool;
         } elseif ($this->forceJsonOutput) {
-            $params['response_format'] = [
-                'type' => 'json_object',
-            ];
+            $this->structuredOutputMode = StructuredOutputMode::Json;
         }
 
         if ($this->toolConfig !== null) {
-            if (is_string($this->toolConfig->toolChoice)) {
-                $toolChoice = [
-                    'type' => 'function',
-                    'function' => [
-                        'name' => $this->toolConfig->toolChoice,
-                    ],
-                ];
-            } else {
-                $toolChoice = $this->toolConfig->toolChoice->value;
-            }
+            $choice = $this->toolConfig->toolChoice;
 
-            $params['tool_choice'] = match ($toolChoice) {
-                ToolChoice::Required->value => 'any',
-                default => $toolChoice,
+            $params['tool_choice'] = match (true) {
+                is_string($choice) => [
+                    'type' => 'tool',
+                    'name' => $choice,
+                ],
+                default => [
+                    'type' => match ($choice) {
+                        ToolChoice::Required => 'any',
+                        default => $choice,
+                    },
+                    'disable_parallel_tool_use' => ! $this->toolConfig->allowParallelToolCalls,
+                ],
             };
 
+            // TODO: add ProviderTool support for Anthropic e.g. web_search, etc.
             $params['tools'] = collect($this->toolConfig->tools)
                 ->map(fn(Tool $tool): array => [
-                    'type' => 'function',
-                    'function' => $tool->format(),
+                    'type' => 'custom',
+                    'name' => $tool->name(),
+                    'description' => $tool->description(),
+                    'input_schema' => $tool->schema()->additionalProperties(false)->toArray(),
                 ])
                 ->toArray();
-        }
-
-        // Ensure the usage information is returned when streaming
-        if ($this->streaming) {
-            $params['stream_options'] = [
-                'include_usage' => true,
-            ];
         }
 
         return [

@@ -350,7 +350,7 @@ test('parallel group 1', function (): void {
 
 test('reasoning output', function (): void {
     $pipeline = prompt('What is the weight of the moon?')
-        ->pipe(llm('ollama', 'deepseek-r1:32b'))
+        ->llm('ollama', 'deepseek-r1:32b')
         ->pipe(new XmlTagOutputParser('think'));
 
     $result = $pipeline->stream();
@@ -421,11 +421,44 @@ test('reasoning task', function (): void {
 })->skip();
 
 test('anthropic real', function (): void {
-    $result = prompt('Tell me a joke about a chicken')
-        ->llm('anthropic')
-        ->invoke();
+    Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
+        dump($event->parameters);
+    });
+
+    $prompt = Cortex::prompt([
+        new SystemMessage('You are an expert story ideator.'),
+        new UserMessage('Generate a story idea about {topic}. Only answer in a single sentence.'),
+    ]);
+
+    $generateStoryIdea = $prompt->llm('anthropic', function (LLMContract $llm): LLMContract {
+        return $llm->withModel('claude-sonnet-4-20250514')
+            ->withStructuredOutput(
+                output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
+                outputMode: StructuredOutputMode::Tool,
+            );
+    });
+
+    $result = $generateStoryIdea->invoke([
+        'topic' => 'dragons',
+    ]);
 
     dd($result);
+
+    $tellAJoke = $prompt->llm(
+        'anthropic',
+        fn(LLMContract $llm): \Cortex\LLM\Contracts\LLM => $llm->withStructuredOutput(
+            output: SchemaFactory::object()
+                ->properties(
+                    SchemaFactory::string('setup')->required(),
+                    SchemaFactory::string('punchline')->required(),
+                ),
+            outputMode: StructuredOutputMode::Json,
+        ),
+    );
+
+    dd($tellAJoke->invoke([
+        'topic' => 'dragons',
+    ])->parsedOutput);
 })->skip();
 
 test('model info', function (): void {

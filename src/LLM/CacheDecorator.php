@@ -128,6 +128,13 @@ class CacheDecorator implements LLM
         return $this;
     }
 
+    public function shouldParseOutput(bool $shouldParseOutput = true): static
+    {
+        $this->llm = $this->llm->shouldParseOutput($shouldParseOutput);
+
+        return $this;
+    }
+
     public function withModel(string $model): static
     {
         $this->llm = $this->llm->withModel($model);

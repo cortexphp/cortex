@@ -14,5 +14,6 @@ readonly class ToolConfig
     public function __construct(
         public array $tools,
         public ToolChoice|string $toolChoice = ToolChoice::Auto,
+        public bool $allowParallelToolCalls = true,
     ) {}
 }
