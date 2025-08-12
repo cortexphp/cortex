@@ -254,6 +254,76 @@ test('it can stream with structured output', function (): void {
     });
 });
 
+test('it can stream with tool calls', function (): void {
+    $llm = AnthropicChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../fixtures/anthropic/chat-stream-tool-calls.txt', 'r')),
+    ], 'claude-3-5-sonnet-20241022');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+    $llm->withStreaming();
+
+    $llm->withTools([
+        #[Tool(name: 'multiply', description: 'Multiply two numbers')]
+        fn(int $x, int $y): int => $x * $y,
+    ]);
+
+    $result = $llm->invoke([
+        new UserMessage('What is 3 times 4?'),
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    $hasToolCalls = false;
+    $toolCallsAccumulated = false;
+
+    $result->each(function (ChatGenerationChunk $chunk) use (&$hasToolCalls, &$toolCallsAccumulated): void {
+        expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
+            ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class);
+
+        // Check if we have tool calls in any chunk
+        if ($chunk->message->toolCalls?->isNotEmpty()) {
+            $hasToolCalls = true;
+
+            // Check if tool calls are properly accumulated
+            if ($chunk->isFinal) {
+                expect($chunk->message->toolCalls)
+                    ->toBeInstanceOf(ToolCallCollection::class)
+                    ->and($chunk->message->toolCalls)
+                    ->toHaveCount(1)
+                    ->and($chunk->message->toolCalls[0])
+                    ->toBeInstanceOf(ToolCall::class)
+                    ->and($chunk->message->toolCalls[0]->id)
+                    ->toBe('call_multiply_123')
+                    ->and($chunk->message->toolCalls[0]->function)
+                    ->toBeInstanceOf(FunctionCall::class)
+                    ->and($chunk->message->toolCalls[0]->function->name)
+                    ->toBe('multiply')
+                    ->and($chunk->message->toolCalls[0]->function->arguments)
+                    ->toBe([
+                        'x' => 3,
+                        'y' => 4,
+                    ]);
+
+                $toolCallsAccumulated = true;
+            }
+        }
+    });
+
+    expect($hasToolCalls)->toBeTrue('Expected at least one chunk to have tool calls')
+        ->and($toolCallsAccumulated)->toBeTrue('Expected final chunk to have complete tool call data');
+
+    /** @var \Anthropic\Testing\ClientFake $client */
+    $client = $llm->getClient();
+
+    $client->messages()->assertSent(function (string $method, array $parameters): bool {
+        return $parameters['model'] === 'claude-3-5-sonnet-20241022'
+            && $parameters['messages'][0]['role'] === 'user'
+            && $parameters['messages'][0]['content'] === 'What is 3 times 4?'
+            && $parameters['tools'][0]['type'] === 'custom'
+            && $parameters['tools'][0]['name'] === 'multiply';
+    });
+});
+
 test('it can use structured output with an enum', function (): void {
     $llm = AnthropicChat::fake([
         createAnthropicResponse([
