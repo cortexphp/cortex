@@ -428,21 +428,24 @@ test('anthropic real', function (): void {
     $prompt = Cortex::prompt([
         new SystemMessage('You are an expert story ideator.'),
         new UserMessage('Generate a story idea about {topic}. Only answer in a single sentence.'),
-    ]);
+    ])->metadata(
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-20250514',
+        structuredOutput: SchemaFactory::object()->properties(
+            SchemaFactory::string('story_idea')->required(),
+        ),
+        structuredOutputMode: StructuredOutputMode::Json,
+    );
 
-    $generateStoryIdea = $prompt->llm('anthropic', function (LLMContract $llm): LLMContract {
-        return $llm->withModel('claude-sonnet-4-20250514')
-            ->withStructuredOutput(
-                output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
-                outputMode: StructuredOutputMode::Tool,
-            );
-    });
-
-    $result = $generateStoryIdea->invoke([
+    $result = $prompt->llm()->stream([
         'topic' => 'dragons',
     ]);
 
-    dd($result);
+    foreach ($result as $chunk) {
+        dump($chunk->contentSoFar);
+    }
+
+    dd('done');
 
     $tellAJoke = $prompt->llm(
         'anthropic',

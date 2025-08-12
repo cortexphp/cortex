@@ -17,6 +17,7 @@ use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Contracts\PromptFactory;
 use Cortex\Prompts\Contracts\PromptTemplate;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\Prompts\Builders\TextPromptBuilder;
@@ -218,6 +219,7 @@ class LangfusePromptFactory implements PromptFactory
                 $config['parameters'] ?? [],
                 $config['tools'] ?? [],
                 $structuredOutput,
+                StructuredOutputMode::tryFrom($config['structuredOutputMode'] ?? StructuredOutputMode::Auto->value) ?? StructuredOutputMode::Auto,
                 $config['additional'] ?? [],
             );
         };
