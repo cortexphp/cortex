@@ -35,7 +35,6 @@ use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Data\Messages\SystemMessage;
-use Cortex\Exceptions\OutputParserException;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
@@ -273,9 +272,7 @@ class AnthropicChat extends AbstractLLM
                     );
                 }
 
-                $isFinal = $finishReason !== null;
-
-                $generationChunk = new ChatGenerationChunk(
+                $chunk = new ChatGenerationChunk(
                     id: $messageId ?? 'unknown',
                     message: new AssistantMessage(
                         content: $chunkDelta,
@@ -293,25 +290,18 @@ class AnthropicChat extends AbstractLLM
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,
-                    isFinal: $isFinal,
+                    isFinal: $finishReason !== null,
                 );
 
-                if ($this->outputParser !== null) {
-                    try {
-                        $parsedOutput = $this->outputParser->parse($generationChunk);
-                        $generationChunk = $generationChunk->cloneWithParsedOutput($parsedOutput);
-                    } catch (OutputParserException $e) {
-                        $this->outputParserError = $e->getMessage();
-                    }
-                }
+                $chunk = $this->applyOutputParserIfApplicable($chunk);
 
                 $this->dispatchEvent(
-                    $generationChunk->isFinal
-                        ? new ChatModelEnd($generationChunk)
-                        : new ChatModelStream($generationChunk),
+                    $chunk->isFinal
+                        ? new ChatModelEnd($chunk)
+                        : new ChatModelStream($chunk),
                 );
 
-                yield $generationChunk;
+                yield $chunk;
             }
         });
     }

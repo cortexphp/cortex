@@ -23,6 +23,7 @@ use Cortex\JsonSchema\SchemaFactory;
 use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\PipelineException;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -409,18 +410,19 @@ abstract class AbstractLLM implements LLM
         return $this;
     }
 
-    protected function applyOutputParserIfApplicable(ChatGeneration $generation): ChatGeneration
-    {
+    protected function applyOutputParserIfApplicable(
+        ChatGeneration|ChatGenerationChunk $generationOrChunk,
+    ): ChatGeneration|ChatGenerationChunk {
         if ($this->shouldParseOutput && $this->outputParser !== null) {
             try {
-                $parsedOutput = $this->outputParser->parse($generation);
-                $generation = $generation->cloneWithParsedOutput($parsedOutput);
+                $parsedOutput = $this->outputParser->parse($generationOrChunk);
+                $generationOrChunk = $generationOrChunk->cloneWithParsedOutput($parsedOutput);
             } catch (OutputParserException $e) {
                 $this->outputParserError = $e->getMessage();
             }
         }
 
-        return $generation;
+        return $generationOrChunk;
     }
 
     /**

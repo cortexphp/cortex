@@ -213,7 +213,6 @@ class OpenAIChat extends AbstractLLM
                 }
 
                 $finishReason = static::mapFinishReason($choice->finishReason ?? null);
-                $isFinal = $finishReason !== null; // && $usage !== null;
 
                 $chunk = new ChatGenerationChunk(
                     id: $chunk->id,
@@ -233,17 +232,10 @@ class OpenAIChat extends AbstractLLM
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,
-                    isFinal: $isFinal,
+                    isFinal: $finishReason !== null,
                 );
 
-                if ($this->outputParser !== null) {
-                    try {
-                        $parsedOutput = $this->outputParser->parse($chunk);
-                        $chunk = $chunk->cloneWithParsedOutput($parsedOutput);
-                    } catch (OutputParserException $e) {
-                        $this->outputParserError = $e->getMessage();
-                    }
-                }
+                $chunk = $this->applyOutputParserIfApplicable($chunk);
 
                 $this->dispatchEvent(
                     $chunk->isFinal
