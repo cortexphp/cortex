@@ -42,6 +42,7 @@ use Anthropic\Responses\Messages\CreateResponse;
 use Anthropic\Responses\Messages\StreamResponse;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Anthropic\Responses\Messages\CreateResponseUsage;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use Anthropic\Responses\Messages\CreateResponseContent;
 use Anthropic\Responses\Messages\CreateStreamedResponseUsage;
 use Anthropic\Testing\Responses\Fixtures\Messages\CreateResponseFixture;
@@ -129,31 +130,43 @@ class AnthropicChat extends AbstractLLM
         $usage = $this->mapUsage($response->usage);
         $finishReason = static::mapFinishReason($response->stop_reason ?? null);
 
-        $generations = collect($response->content)
-            ->map(function (CreateResponseContent $content) use ($toolCalls, $finishReason, $usage, $response): ChatGeneration {
-                $generation = new ChatGeneration(
-                    message: new AssistantMessage(
-                        content: $content->text,
-                        toolCalls: $toolCalls,
-                        metadata: new ResponseMetadata(
-                            id: $response->id,
-                            model: $response->model,
-                            provider: $this->modelProvider,
-                            finishReason: $finishReason,
-                            usage: $usage,
-                        ),
-                    ),
-                    index: 0,
-                    createdAt: new DateTimeImmutable(),
-                    finishReason: $finishReason,
-                );
-
-                return $this->applyOutputParserIfApplicable($generation);
+        $contents = collect($response->content)
+            ->map(function (CreateResponseContent $content): TextContent|ReasoningContent|null {
+                return match ($content->type) {
+                    'text' => new TextContent($content->text),
+                    // TODO: Use different anthropic client, since current one seems abandoned.
+                    'thinking' => $content->id !== null ? new ReasoningContent(
+                        $content->id,
+                        $content->text ?? '',
+                    ) : null,
+                    // 'tool_use' => new ToolUseContent($content->tool_use),
+                    default => null,
+                };
             })
+            ->filter()
             ->all();
 
+        $generation = new ChatGeneration(
+            message: new AssistantMessage(
+                content: $contents,
+                toolCalls: $toolCalls,
+                metadata: new ResponseMetadata(
+                    id: $response->id,
+                    model: $response->model,
+                    provider: $this->modelProvider,
+                    finishReason: $finishReason,
+                    usage: $usage,
+                ),
+            ),
+            index: 0,
+            createdAt: new DateTimeImmutable(),
+            finishReason: $finishReason,
+        );
+
+        $generation = $this->applyOutputParserIfApplicable($generation);
+
         $result = new ChatResult(
-            $generations,
+            [$generation],
             $usage,
             $response->toArray(), // @phpstan-ignore argument.type
         );

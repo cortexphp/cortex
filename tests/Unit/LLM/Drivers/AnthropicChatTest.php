@@ -20,6 +20,7 @@ use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Anthropic\Responses\Meta\MetaInformation;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 use Anthropic\Responses\Messages\CreateResponse as ChatCreateResponse;
 use Anthropic\Responses\Messages\CreateStreamedResponse as ChatCreateStreamedResponse;
 
@@ -40,10 +41,17 @@ test('it responds to messages', function (): void {
     ]);
 
     expect($result)->toBeInstanceOf(ChatResult::class)
-        ->and($result->rawResponse)->toBeArray()->not->toBeEmpty()
-        ->and($result->generations)->toHaveCount(1)
-        ->and($result->generation->message)->toBeInstanceOf(AssistantMessage::class)
-        ->and($result->generation->message->content)->toBe('I am doing well, thank you for asking!');
+        ->and($result->rawResponse)
+        ->toBeArray()->not->toBeEmpty()
+        ->and($result->generations)
+        ->toHaveCount(1)
+        ->and($result->generation->message)
+        ->toBeInstanceOf(AssistantMessage::class)
+        ->and($result->generation->message->content)
+        ->toBeArray()
+        ->toContainOnlyInstancesOf(TextContent::class)
+        ->and($result->generation->message->content[0]->text)
+        ->toBe('I am doing well, thank you for asking!');
 });
 
 test('it can stream', function (): void {
@@ -145,6 +153,9 @@ test('it can use structured output', function (): void {
     ]);
 
     expect($result->generation->message->content)
+        ->toBeArray()
+        ->toContainOnlyInstancesOf(TextContent::class)
+        ->and($result->generation->message->content[0]->text)
         ->toBe('{"name":"John Doe","age":30}');
 
     expect($result->generation->parsedOutput)->toBe([
@@ -410,6 +421,9 @@ test('it can force json output', function (): void {
     ]);
 
     expect($result->generation->message->content)
+        ->toBeArray()
+        ->toContainOnlyInstancesOf(TextContent::class)
+        ->and($result->generation->message->content[0]->text)
         ->toBe('{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}');
 });
 
