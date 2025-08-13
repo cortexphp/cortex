@@ -33,7 +33,7 @@ test('it can format a chat prompt template', function (): void {
 
     expect($messages)->toBeInstanceOf(MessageCollection::class);
     expect($messages)->toHaveCount(1);
-    expect($messages[0]->content())->toBe('Hello, my name is John!');
+    expect($messages[0]->text())->toBe('Hello, my name is John!');
 });
 
 test('it can format a chat prompt template with multiple variables and messages', function (): void {
@@ -190,7 +190,7 @@ test('it can call an llm with metadata', function (): void {
     ]);
 
     expect($result)->toBeInstanceOf(ChatResult::class);
-    expect($result->generation->message->content)->toBe("Hello John! It's nice to meet you.");
+    expect($result->generation->message->text())->toBe("Hello John! It's nice to meet you.");
 
     /** @var \OpenAI\Testing\ClientFake $client */
     $client = $llm->getClient();
