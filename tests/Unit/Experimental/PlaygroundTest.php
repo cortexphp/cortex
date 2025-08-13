@@ -438,11 +438,11 @@ test('anthropic real', function (): void {
     );
 
     $result = $prompt->llm()->stream([
-        'topic' => 'dragons',
+        'topic' => 'trolls',
     ]);
 
     foreach ($result as $chunk) {
-        dump($chunk->contentSoFar);
+        dump($chunk->parsedOutput);
     }
 
     dd('done');

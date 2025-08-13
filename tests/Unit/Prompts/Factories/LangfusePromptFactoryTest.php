@@ -259,7 +259,7 @@ test('it sets metadata from config using default resolver', function (): void {
                 'max_tokens' => 100,
             ],
             'tools' => ['calculator', 'search'],
-            'structuredOutput' => [
+            'structured_output' => [
                 'type' => 'object',
                 'properties' => [
                     'name' => [
@@ -268,7 +268,7 @@ test('it sets metadata from config using default resolver', function (): void {
                 ],
                 'required' => ['name'],
             ],
-            'structuredOutputMode' => StructuredOutputMode::Tool->value,
+            'structured_output_mode' => StructuredOutputMode::Tool->value,
             'additional' => [
                 'custom_field' => 'custom_value',
             ],

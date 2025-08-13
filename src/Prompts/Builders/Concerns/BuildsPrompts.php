@@ -122,7 +122,7 @@ trait BuildsPrompts
     }
 
     /**
-     * Convenience method to build and pipe the prompt template.
+     * Convenience method to build and pipe the prompt template to a given pipeable.
      */
     public function pipe(Pipeable|callable $pipeable): Pipeline
     {

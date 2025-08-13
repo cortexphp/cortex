@@ -185,10 +185,8 @@ class AnthropicChat extends AbstractLLM
             foreach ($response as $chunk) {
                 $chunkDelta = null;
                 $accumulatedToolCallsSoFar = null;
-
                 $finishReason = static::mapFinishReason($chunk->delta->stop_reason);
 
-                // Handle different event types
                 switch ($chunk->type) {
                     case 'message_start':
                         $messageId = $chunk->message->id;
