@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Drivers;
 
-use Generator;
+use Exception;
 use Throwable;
 use DateTimeImmutable;
-use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;
@@ -20,7 +19,6 @@ use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Data\FunctionCall;
-use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
@@ -30,12 +28,9 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use OpenAI\Contracts\ResponseContract;
 use Cortex\LLM\Data\ToolCallCollection;
-use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
-use Cortex\OutputParsers\JsonOutputParser;
-use Cortex\Exceptions\OutputParserException;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use OpenAI\Responses\Responses\CreateResponse;
 use Cortex\LLM\Data\Messages\MessageCollection;
@@ -44,15 +39,10 @@ use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Data\Messages\Content\AudioContent;
 use Cortex\LLM\Data\Messages\Content\ImageContent;
 use OpenAI\Responses\Responses\CreateResponseUsage;
-use OpenAI\Responses\Responses\CreateResponseChoice;
 use OpenAI\Responses\Responses\Output\OutputMessage;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
-use OpenAI\Responses\Responses\CreateResponseToolCall;
 use OpenAI\Responses\Responses\Output\OutputReasoning;
-use OpenAI\Responses\Responses\Output\OutputComputerToolCall;
 use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
-use OpenAI\Responses\Responses\Output\OutputWebSearchToolCall;
-use OpenAI\Responses\Responses\Output\OutputFileSearchToolCall;
 use OpenAI\Responses\Responses\Output\OutputMessageContentRefusal;
 use OpenAI\Responses\Responses\Output\OutputMessageContentOutputText;
 use OpenAI\Testing\Responses\Fixtures\Responses\CreateResponseFixture;
@@ -101,24 +91,24 @@ class OpenAIResponses extends AbstractLLM
         $finishReason = static::mapFinishReason($response->status);
 
         /** @var \OpenAI\Responses\Responses\Output\OutputMessage $outputMessage */
-        $outputMessage = $output->filter(fn(ResponseContract $item) => $item instanceof OutputMessage)->first();
+        $outputMessage = $output->filter(fn(ResponseContract $item): bool => $item instanceof OutputMessage)->first();
 
         $outputMessageContent = collect($outputMessage->content);
 
-        if ($outputMessageContent->contains(fn(ResponseContract $item) => $item instanceof OutputMessageContentRefusal)) {
+        if ($outputMessageContent->contains(fn(ResponseContract $item): bool => $item instanceof OutputMessageContentRefusal)) {
             throw new LLMException('LLM refusal: ' . $outputMessageContent->first()->refusal);
         }
 
         /** @var \OpenAI\Responses\Responses\Output\OutputMessageContentOutputText $textContent */
         $textContent = $outputMessageContent
-            ->filter(fn(ResponseContract $item) => $item instanceof OutputMessageContentOutputText)
+            ->filter(fn(ResponseContract $item): bool => $item instanceof OutputMessageContentOutputText)
             ->first();
 
         // TODO: Ignore other provider specific tool calls
         // and only support function tool calls for now
         $toolCalls = $output
-            ->filter(fn(ResponseContract $item) => $item instanceof OutputFunctionToolCall)
-            ->map(fn(OutputFunctionToolCall $toolCall) => new ToolCall(
+            ->filter(fn(ResponseContract $item): bool => $item instanceof OutputFunctionToolCall)
+            ->map(fn(OutputFunctionToolCall $toolCall): ToolCall => new ToolCall(
                 $toolCall->id,
                 new FunctionCall(
                     $toolCall->name,
@@ -128,16 +118,15 @@ class OpenAIResponses extends AbstractLLM
             ->all();
 
         $reasoningContent = $output
-            ->filter(fn(ResponseContract $item) => $item instanceof OutputReasoning)
-            ->map(fn(OutputReasoning $reasoning) => new ReasoningContent(
+            ->filter(fn(ResponseContract $item): bool => $item instanceof OutputReasoning)
+            ->map(fn(OutputReasoning $reasoning): ReasoningContent => new ReasoningContent(
                 $reasoning->id,
-                $reasoning->summary[0]->text,
+                Arr::first($reasoning->summary)->text ?? '',
             ))
             ->all();
 
         $generation = new ChatGeneration(
             message: new AssistantMessage(
-                id: $outputMessage->id,
                 content: [
                     ...$reasoningContent,
                     new TextContent($textContent->text),
@@ -150,6 +139,7 @@ class OpenAIResponses extends AbstractLLM
                     finishReason: $finishReason,
                     usage: $usage,
                 ),
+                id: $outputMessage->id,
             ),
             index: 0,
             createdAt: DateTimeImmutable::createFromFormat('U', (string) $response->createdAt),
@@ -164,7 +154,7 @@ class OpenAIResponses extends AbstractLLM
         $result = new ChatResult(
             [$generation],
             $usage,
-            $rawResponse,
+            $rawResponse, // @phpstan-ignore argument.type
         );
 
         $this->dispatchEvent(new ChatModelEnd($result));
@@ -175,14 +165,13 @@ class OpenAIResponses extends AbstractLLM
     /**
      * Map a streaming response to a ChatStreamResult.
      *
-     * @param StreamResponse<\OpenAI\Responses\Chat\CreateStreamedResponse> $response
+     * @param StreamResponse<\OpenAI\Responses\Responses\CreateStreamedResponse> $response
      *
-     * @return ChatStreamResult<ChatGenerationChunk>
+     * @return \Cortex\LLM\Data\ChatStreamResult<\Cortex\LLM\Data\ChatGenerationChunk>
      */
     protected function mapStreamResponse(StreamResponse $response): ChatStreamResult
     {
-        throw new \Exception('Not implemented');
-
+        throw new Exception('Not implemented');
         // return new ChatStreamResult(function () use ($response): Generator {
         //     $contentSoFar = '';
         //     $toolCallsSoFar = [];
@@ -301,78 +290,122 @@ class OpenAIResponses extends AbstractLLM
     protected function mapMessagesForInput(MessageCollection $messages): array
     {
         return $messages
-            ->map(function (Message $message) {
-                // if ($message instanceof ToolMessage) {
-                //     return [
-                //         'tool_call_id' => $message->id,
-                //         'role' => $message->role->value,
-                //         'content' => $message->content,
-                //     ];
-                // }
+            ->map(function (Message $message): array {
+                // Handle ToolMessage specifically for Responses API
+                if ($message instanceof ToolMessage) {
+                    return [
+                        'role' => $message->role->value,
+                        'content' => $this->mapContentForResponsesAPI($message->content()),
+                        'tool_call_id' => $message->id,
+                    ];
+                }
 
+                // Handle AssistantMessage with tool calls
                 if ($message instanceof AssistantMessage && $message->toolCalls?->isNotEmpty()) {
-                    $formattedMessage = $message->toArray();
+                    $baseMessage = [
+                        'role' => $message->role->value,
+                    ];
 
-                    // Ensure the function arguments are encoded as a string
-                    foreach ($message->toolCalls as $index => $toolCall) {
-                        Arr::set(
-                            $formattedMessage,
-                            'tool_calls.' . $index . '.function.arguments',
-                            json_encode($toolCall->function->arguments),
-                        );
+                    // Add content if present
+                    if ($message->content() !== null) {
+                        $baseMessage['content'] = $this->mapContentForResponsesAPI($message->content());
                     }
 
-                    return $formattedMessage;
+                    // Add tool calls
+                    $baseMessage['tool_calls'] = $message->toolCalls->map(function (ToolCall $toolCall): array {
+                        return [
+                            'id' => $toolCall->id,
+                            'type' => 'function',
+                            'function' => [
+                                'name' => $toolCall->function->name,
+                                'arguments' => json_encode($toolCall->function->arguments),
+                            ],
+                        ];
+                    })->toArray();
+
+                    return $baseMessage;
                 }
 
-                $formattedMessage = $message->toArray();
-
-                if (isset($formattedMessage['content']) && is_array($formattedMessage['content'])) {
-                    $formattedMessage['content'] = array_map(function (mixed $content) {
-                        if ($content instanceof ImageContent) {
-                            $this->supportsFeatureOrFail(ModelFeature::Vision);
-
-                            return [
-                                'type' => 'image_url',
-                                'image_url' => [
-                                    'url' => $content->url,
-                                ],
-                            ];
-                        }
-
-                        if ($content instanceof AudioContent) {
-                            $this->supportsFeatureOrFail(ModelFeature::AudioInput);
-
-                            return [
-                                'type' => 'input_audio',
-                                'input_audio' => [
-                                    'data' => $content->base64Data,
-                                    'format' => $content->format,
-                                ],
-                            ];
-                        }
-
-                        return match (true) {
-                            $content instanceof TextContent => [
-                                'type' => 'text',
-                                'text' => $content->text,
-                            ],
-                            $content instanceof FileContent => [
-                                'type' => 'file',
-                                'file' => [
-                                    'filename' => $content->fileName,
-                                    'file_data' => $content->toDataUrl()->toString(),
-                                ],
-                            ],
-                            default => $content,
-                        };
-                    }, $formattedMessage['content']);
-                }
+                // Handle all other message types
+                $formattedMessage = [
+                    'role' => $message->role()->value,
+                    'content' => $this->mapContentForResponsesAPI($message->content()),
+                ];
 
                 return $formattedMessage;
             })
             ->values()
             ->toArray();
+    }
+
+    /**
+     * Map content to the OpenAI Responses API format.
+     *
+     * @param string|array<int, \Cortex\LLM\Contracts\Content>|null $content
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function mapContentForResponsesAPI(string|array|null $content): array
+    {
+        if ($content === null) {
+            return [];
+        }
+
+        if (is_string($content)) {
+            return [
+                [
+                    'type' => 'input_text',
+                    'text' => $content,
+                ],
+            ];
+        }
+
+        return array_map(function (mixed $item): array {
+            if ($item instanceof ImageContent) {
+                $this->supportsFeatureOrFail(ModelFeature::Vision);
+
+                return [
+                    'type' => 'input_image',
+                    'image_url' => $item->url,
+                    'detail' => 'auto', // Default detail level
+                ];
+            }
+
+            if ($item instanceof AudioContent) {
+                $this->supportsFeatureOrFail(ModelFeature::AudioInput);
+
+                return [
+                    'type' => 'input_audio',
+                    'data' => $item->base64Data,
+                    'format' => $item->format,
+                ];
+            }
+
+            if ($item instanceof FileContent) {
+                return [
+                    'type' => 'input_file',
+                    'file_id' => $item->fileName, // Assuming file_id should be the fileName
+                ];
+            }
+
+            if ($item instanceof TextContent) {
+                return [
+                    'type' => 'input_text',
+                    'text' => $item->text ?? '',
+                ];
+            }
+
+            // Handle ReasoningContent and ToolContent
+            if ($item instanceof ReasoningContent) {
+                return [
+                    'type' => 'input_text',
+                    'text' => $item->reasoning,
+                ];
+            }
+
+            // Fallback for unknown content types
+            return [];
+        }, $content);
     }
 
     protected static function mapFinishReason(?string $finishReason): ?FinishReason

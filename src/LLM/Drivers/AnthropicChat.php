@@ -8,7 +8,6 @@ use Generator;
 use Throwable;
 use JsonException;
 use DateTimeImmutable;
-use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;

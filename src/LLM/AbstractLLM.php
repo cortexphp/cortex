@@ -434,7 +434,7 @@ abstract class AbstractLLM implements LLM
         MessageCollection $messages,
     ): MessageCollection {
         if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
-            $messages = static::applyFormatInstructions($messages, $formatInstructions);
+            return static::applyFormatInstructions($messages, $formatInstructions);
         }
 
         return $messages;
@@ -442,6 +442,8 @@ abstract class AbstractLLM implements LLM
 
     /**
      * Resolve the messages to be used for the LLM.
+     *
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Contracts\Message|non-empty-array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      *
      * @throws \Cortex\Exceptions\LLMException If no messages are provided
      *

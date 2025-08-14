@@ -492,3 +492,20 @@ test('model info', function (): void {
 
     dd($result);
 })->skip();
+
+test('openai responses', function (): void {
+    Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
+        dump($event->parameters);
+    });
+
+    $result = LLM::provider('openai')
+        ->withModel('gpt-5-mini')
+        ->withParameters([
+            'reasoning' => [
+                'effort' => 'low',
+            ],
+        ])
+        ->invoke('How much wood would a woodchuck chuck?');
+
+    dd($result);
+})->skip();

@@ -13,7 +13,9 @@ use Cortex\LLM\Contracts\LLM;
 use InvalidArgumentException;
 use Illuminate\Support\Manager;
 use Cortex\LLM\Drivers\OpenAIChat;
+use OpenAI\Contracts\ClientContract;
 use Cortex\LLM\Drivers\AnthropicChat;
+use Cortex\LLM\Drivers\OpenAIResponses;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\Support\IlluminateEventDispatcherBridge;
 
@@ -60,36 +62,33 @@ class LLMManager extends Manager
     }
 
     /**
-     * Create an OpenAI LLM driver instance.
+     * Create an OpenAI Chat LLM driver instance.
      *
      * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
     public function createOpenAIDriver(array $config, string $name): OpenAIChat|CacheDecorator
     {
-        $client = OpenAI::factory()->withApiKey(Arr::get($config, 'options.api_key', ''));
-
-        if ($organization = Arr::get($config, 'options.organization')) {
-            $client->withOrganization($organization);
-        }
-
-        if ($baseUri = Arr::get($config, 'options.base_uri')) {
-            $client->withBaseUri($baseUri);
-        }
-
-        foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
-            $client->withHttpHeader($key, $value);
-        }
-
-        foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
-            $client->withQueryParam($key, $value);
-        }
-
-        if (! isset($config['default_model'])) {
-            throw new InvalidArgumentException('default_model is required.');
-        }
-
         $driver = new OpenAIChat(
-            $client->make(),
+            $this->buildOpenAIClient($config),
+            $config['default_model'],
+            $this->getModelProviderFromConfig($config, $name),
+        );
+
+        $driver->withParameters(Arr::get($config, 'default_parameters', []));
+        $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
+
+        return $this->getCacheDecorator($driver) ?? $driver;
+    }
+
+    /**
+     * Create an OpenAI Responses LLM driver instance.
+     *
+     * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
+     */
+    public function createOpenAIResponsesDriver(array $config, string $name): OpenAIResponses
+    {
+        $driver = new OpenAIResponses(
+            $this->buildOpenAIClient($config),
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
         );
@@ -103,7 +102,7 @@ class LLMManager extends Manager
     /**
      * Create an Anthropic LLM driver instance.
      *
-     * @param array<string, mixed> $config
+     * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
     public function createAnthropicDriver(array $config, string $name): AnthropicChat|CacheDecorator
     {
@@ -139,6 +138,32 @@ class LLMManager extends Manager
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
 
         return $this->getCacheDecorator($driver) ?? $driver;
+    }
+
+    /**
+     * @param array{options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
+     */
+    protected function buildOpenAIClient(array $config): ClientContract
+    {
+        $client = OpenAI::factory()->withApiKey(Arr::get($config, 'options.api_key', ''));
+
+        if ($organization = Arr::get($config, 'options.organization')) {
+            $client->withOrganization($organization);
+        }
+
+        if ($baseUri = Arr::get($config, 'options.base_uri')) {
+            $client->withBaseUri($baseUri);
+        }
+
+        foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
+            $client->withHttpHeader($key, $value);
+        }
+
+        foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
+            $client->withQueryParam($key, $value);
+        }
+
+        return $client->make();
     }
 
     /**
