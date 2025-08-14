@@ -95,11 +95,20 @@ abstract class AbstractTask implements Task, Pipeable
         $tools = $this->getTools();
         $outputParser = $this->outputParser();
 
-        return $this->executionPipeline()
+        // If the output parser is set, we don't want to parse the output
+        // as part of the ChatResult, as it will be parsed as part of the next pipeable.
+        $shouldParseOutput = $outputParser === null;
+
+        return $this->executionPipeline($shouldParseOutput)
             ->when(
                 $tools->isNotEmpty(),
                 fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
-                    new HandleToolCalls($tools, $this->memory, $this->executionPipeline(), $this->maxIterations),
+                    new HandleToolCalls(
+                        $tools,
+                        $this->memory,
+                        $this->executionPipeline($shouldParseOutput),
+                        $this->maxIterations,
+                    ),
                 ),
             )
             ->when(
@@ -111,10 +120,16 @@ abstract class AbstractTask implements Task, Pipeable
     /**
      * This is the main pipeline that will be used to generate the output.
      */
-    public function executionPipeline(): Pipeline
+    public function executionPipeline(bool $shouldParseOutput = true): Pipeline
     {
+        $llm = $this->llm();
+
+        if ($shouldParseOutput === false) {
+            $llm = $llm->shouldParseOutput(false);
+        }
+
         return $this->prompt()
-            ->pipe($this->llm())
+            ->pipe($llm)
             ->pipe(new AddMessageToMemory($this->memory))
             ->pipe(new AppendUsage($this->usage));
     }

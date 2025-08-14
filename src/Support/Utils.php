@@ -12,7 +12,7 @@ use Cortex\LLM\Contracts\Message;
 use Illuminate\Support\Collection;
 use Cortex\Exceptions\ContentException;
 use Cortex\Exceptions\GenericException;
-use Cortex\JsonSchema\Contracts\Schema;
+use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
@@ -47,7 +47,7 @@ class Utils
     /**
      * Resolve tool instances from the given array.
      *
-     * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Contracts\Schema|\Closure|string> $tools
+     * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Types\ObjectSchema|\Closure|string> $tools
      *
      * @return \Illuminate\Support\Collection<int, \Cortex\LLM\Contracts\Tool>
      */
@@ -58,7 +58,7 @@ class Utils
             ->map(fn(mixed $tool): object => match (true) {
                 $tool instanceof Tool => $tool,
                 $tool instanceof Closure => new ClosureTool($tool),
-                $tool instanceof Schema => new SchemaTool($tool),
+                $tool instanceof ObjectSchema => new SchemaTool($tool),
                 is_string($tool) && class_exists($tool) => resolve($tool), // @phpstan-ignore function.alreadyNarrowedType
                 default => throw new GenericException('Invalid tool'),
             });

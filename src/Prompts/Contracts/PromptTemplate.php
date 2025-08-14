@@ -7,6 +7,7 @@ namespace Cortex\Prompts\Contracts;
 use Closure;
 use Cortex\Pipeline;
 use Cortex\LLM\Contracts\LLM;
+use Cortex\Contracts\Pipeable;
 use Illuminate\Support\Collection;
 
 interface PromptTemplate
@@ -26,7 +27,12 @@ interface PromptTemplate
     public function variables(): Collection;
 
     /**
-     * Convenience method to pipe the prompt template to an LLM.
+     * Convenience method to build and pipe the prompt template to an LLM.
      */
     public function llm(LLM|string|null $provider = null, Closure|string|null $model = null): Pipeline;
+
+    /**
+     * Convenience method to build and pipe the prompt template to a given pipeable.
+     */
+    public function pipe(Pipeable|callable $pipeable): Pipeline;
 }

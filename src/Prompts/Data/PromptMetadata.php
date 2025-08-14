@@ -6,6 +6,7 @@ namespace Cortex\Prompts\Data;
 
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\StructuredOutputConfig;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 
 readonly class PromptMetadata
 {
@@ -20,6 +21,7 @@ readonly class PromptMetadata
         public array $parameters = [],
         public array $tools = [],
         public StructuredOutputConfig|ObjectSchema|string|null $structuredOutput = null,
+        public StructuredOutputMode $structuredOutputMode = StructuredOutputMode::Auto,
         public array $additional = [],
     ) {}
 }

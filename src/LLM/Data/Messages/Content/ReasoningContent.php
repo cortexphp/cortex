@@ -7,6 +7,7 @@ namespace Cortex\LLM\Data\Messages\Content;
 readonly class ReasoningContent extends AbstractContent
 {
     public function __construct(
+        public string $id,
         public string $reasoning,
     ) {}
 }

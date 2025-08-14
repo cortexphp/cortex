@@ -350,7 +350,7 @@ test('parallel group 1', function (): void {
 
 test('reasoning output', function (): void {
     $pipeline = prompt('What is the weight of the moon?')
-        ->pipe(llm('ollama', 'deepseek-r1:32b'))
+        ->llm('ollama', 'deepseek-r1:32b')
         ->pipe(new XmlTagOutputParser('think'));
 
     $result = $pipeline->stream();
@@ -421,11 +421,62 @@ test('reasoning task', function (): void {
 })->skip();
 
 test('anthropic real', function (): void {
-    $result = prompt('Tell me a joke about a chicken')
-        ->llm('anthropic')
-        ->invoke();
+    Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
+        dump($event->parameters);
+    });
 
-    dd($result);
+    $prompt = Cortex::prompt()
+        ->builder()
+        ->messages([
+            new SystemMessage('You are an expert story ideator.'),
+            new UserMessage('Generate a story idea about {topic}. Only answer in a single sentence.'),
+            // new UserMessage('What is the weight of the moon? Think step by step.'),
+        ])
+        ->metadata(
+            provider: 'anthropic',
+            model: 'claude-sonnet-4-20250514',
+            structuredOutput: SchemaFactory::object()->properties(
+                SchemaFactory::string('story_idea')->required(),
+            ),
+            structuredOutputMode: StructuredOutputMode::Json,
+            // parameters: [
+            //     'max_tokens' => 3000,
+            //     'thinking' => [
+            //         'type' => 'enabled',
+            //         'budget_tokens' => 2000,
+            //     ],
+            // ],
+        );
+
+    // dd($prompt->llm()->invoke([
+    //     'topic' => 'dragons',
+    // ]));
+
+    $result = $prompt->llm()->stream([
+        'topic' => 'trolls',
+    ]);
+
+    foreach ($result as $chunk) {
+        dump($chunk->parsedOutput);
+    }
+
+    dd('done');
+
+    $tellAJoke = $prompt->llm(
+        'anthropic',
+        fn(LLMContract $llm): \Cortex\LLM\Contracts\LLM => $llm->withStructuredOutput(
+            output: SchemaFactory::object()
+                ->properties(
+                    SchemaFactory::string('setup')->required(),
+                    SchemaFactory::string('punchline')->required(),
+                ),
+            outputMode: StructuredOutputMode::Json,
+        ),
+    );
+
+    dd($tellAJoke->invoke([
+        'topic' => 'dragons',
+    ])->parsedOutput);
 })->skip();
 
 test('model info', function (): void {
@@ -438,6 +489,23 @@ test('model info', function (): void {
     // $result = ModelInfo::getModelInfo(ModelProvider::XAI, 'grok-3');
 
     // $result = ModelProvider::OpenAI->info('gpt-4o');
+
+    dd($result);
+})->skip();
+
+test('openai responses', function (): void {
+    Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
+        dump($event->parameters);
+    });
+
+    $result = LLM::provider('openai')
+        ->withModel('gpt-5-mini')
+        ->withParameters([
+            'reasoning' => [
+                'effort' => 'low',
+            ],
+        ])
+        ->invoke('How much wood would a woodchuck chuck?');
 
     dd($result);
 })->skip();

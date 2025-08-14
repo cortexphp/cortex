@@ -17,6 +17,7 @@ use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Contracts\PromptFactory;
 use Cortex\Prompts\Contracts\PromptTemplate;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\Prompts\Builders\TextPromptBuilder;
@@ -206,11 +207,13 @@ class LangfusePromptFactory implements PromptFactory
     protected static function defaultMetadataResolver(): Closure
     {
         return function (array $config): PromptMetadata {
-            $structuredOutput = $config['structuredOutput'] ?? null;
+            $structuredOutput = $config['structured_output'] ?? null;
 
             if (is_string($structuredOutput) || is_array($structuredOutput)) {
                 $structuredOutput = SchemaFactory::fromJson($structuredOutput);
             }
+
+            $structuredOutputMode = StructuredOutputMode::tryFrom($config['structured_output_mode'] ?? '');
 
             return new PromptMetadata(
                 $config['provider'] ?? null,
@@ -218,6 +221,7 @@ class LangfusePromptFactory implements PromptFactory
                 $config['parameters'] ?? [],
                 $config['tools'] ?? [],
                 $structuredOutput,
+                $structuredOutputMode ?? StructuredOutputMode::Auto,
                 $config['additional'] ?? [],
             );
         };

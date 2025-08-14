@@ -14,6 +14,7 @@ use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Prompts\Contracts\PromptTemplate;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 
 trait BuildsPrompts
 {
@@ -49,6 +50,7 @@ trait BuildsPrompts
         array $parameters = [],
         array $tools = [],
         StructuredOutputConfig|ObjectSchema|string|null $structuredOutput = null,
+        StructuredOutputMode $structuredOutputMode = StructuredOutputMode::Auto,
         array $additional = [],
     ): self {
         return $this->setMetadata(new PromptMetadata(
@@ -57,6 +59,7 @@ trait BuildsPrompts
             $parameters,
             $tools,
             $structuredOutput,
+            $structuredOutputMode,
             $additional,
         ));
     }
@@ -119,7 +122,7 @@ trait BuildsPrompts
     }
 
     /**
-     * Convenience method to build and pipe the prompt template.
+     * Convenience method to build and pipe the prompt template to a given pipeable.
      */
     public function pipe(Pipeable|callable $pipeable): Pipeline
     {

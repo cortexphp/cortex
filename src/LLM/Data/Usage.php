@@ -17,6 +17,7 @@ class Usage implements Arrayable
         public int $promptTokens,
         public ?int $completionTokens = null,
         public ?int $cachedTokens = null,
+        public ?int $reasoningTokens = null,
         ?int $totalTokens = null,
         public ?float $inputCost = null,
         public ?float $outputCost = null,

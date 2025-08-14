@@ -108,9 +108,13 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
                     $this->metadata->structuredOutput->name,
                     $this->metadata->structuredOutput->description,
                     $this->metadata->structuredOutput->strict,
+                    $this->metadata->structuredOutputMode,
                 );
             } else {
-                $llm->withStructuredOutput($this->metadata->structuredOutput);
+                $llm->withStructuredOutput(
+                    output: $this->metadata->structuredOutput,
+                    outputMode: $this->metadata->structuredOutputMode,
+                );
             }
         }
 

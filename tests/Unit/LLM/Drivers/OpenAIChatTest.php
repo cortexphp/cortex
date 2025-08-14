@@ -19,6 +19,7 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 use OpenAI\Responses\Chat\CreateStreamedResponse as ChatCreateStreamedResponse;
 
@@ -44,7 +45,7 @@ test('it responds to messages', function (): void {
         ->and($result->rawResponse)->toBeArray()->not->toBeEmpty()
         ->and($result->generations)->toHaveCount(1)
         ->and($result->generation->message)->toBeInstanceOf(AssistantMessage::class)
-        ->and($result->generation->message->content)->toBe('I am doing well, thank you for asking!');
+        ->and($result->generation->message->text())->toBe('I am doing well, thank you for asking!');
 });
 
 test('it can stream', function (): void {
@@ -152,8 +153,11 @@ test('it can use structured output', function (): void {
         new UserMessage('Tell me about a person'),
     ]);
 
-    expect($result->generation->message->content)
-        ->toBe('{"name":"John Doe","age":30}');
+    expect($result->generation->message->text())
+        ->toBe('{"name":"John Doe","age":30}')
+        ->and($result->generation->message->content())
+        ->toBeArray()
+        ->toContainOnlyInstancesOf(TextContent::class);
 
     expect($result->generation->parsedOutput)->toBe([
         'name' => 'John Doe',
@@ -373,8 +377,11 @@ test('it can force json output', function (): void {
         new UserMessage('Tell me a joke'),
     ]);
 
-    expect($result->generation->message->content)
-        ->toBe('{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}');
+    expect($result->generation->message->text())
+        ->toBe('{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}')
+        ->and($result->generation->message->content())
+        ->toBeArray()
+        ->toContainOnlyInstancesOf(TextContent::class);
 });
 
 test('it can set temperature and max tokens', function (): void {

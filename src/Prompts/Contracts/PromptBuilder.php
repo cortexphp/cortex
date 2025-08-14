@@ -9,6 +9,7 @@ use Cortex\Pipeline;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\StructuredOutputConfig;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 
 interface PromptBuilder
 {
@@ -33,6 +34,7 @@ interface PromptBuilder
         array $parameters = [],
         array $tools = [],
         StructuredOutputConfig|ObjectSchema|string|null $structuredOutput = null,
+        StructuredOutputMode $structuredOutputMode = StructuredOutputMode::Auto,
         array $additional = [],
     ): self;
 }

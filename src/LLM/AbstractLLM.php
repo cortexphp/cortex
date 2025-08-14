@@ -18,10 +18,12 @@ use Cortex\LLM\Enums\MessageRole;
 use Cortex\Contracts\OutputParser;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Exceptions\LLMException;
+use Cortex\LLM\Data\ChatGeneration;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\PipelineException;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -50,6 +52,8 @@ abstract class AbstractLLM implements LLM
 
     protected ?StructuredOutputConfig $structuredOutputConfig = null;
 
+    protected StructuredOutputMode $structuredOutputMode = StructuredOutputMode::Auto;
+
     protected ?OutputParser $outputParser = null;
 
     protected ?string $outputParserError = null;
@@ -63,6 +67,8 @@ abstract class AbstractLLM implements LLM
     protected ?ModelInfo $modelInfo = null;
 
     protected bool $shouldApplyFormatInstructions = false;
+
+    protected bool $shouldParseOutput = true;
 
     /**
      * @var array<\Cortex\ModelInfo\Enums\ModelFeature>
@@ -116,8 +122,11 @@ abstract class AbstractLLM implements LLM
     /**
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Contracts\Schema|\Closure|string> $tools
      */
-    public function withTools(array $tools, ToolChoice|string $toolChoice = ToolChoice::Auto): static
-    {
+    public function withTools(
+        array $tools,
+        ToolChoice|string $toolChoice = ToolChoice::Auto,
+        bool $allowParallelToolCalls = true,
+    ): static {
         $this->supportsFeatureOrFail(ModelFeature::ToolCalling);
 
         $this->toolConfig = $tools === []
@@ -125,6 +134,7 @@ abstract class AbstractLLM implements LLM
             : new ToolConfig(
                 Utils::toToolCollection($tools)->all(),
                 $toolChoice,
+                $allowParallelToolCalls,
             );
 
         return $this;
@@ -133,9 +143,15 @@ abstract class AbstractLLM implements LLM
     /**
      * Add a tool to the LLM.
      */
-    public function addTool(Tool|Closure|string $tool, ToolChoice|string $toolChoice = ToolChoice::Auto): static
-    {
-        return $this->withTools([...($this->toolConfig->tools ?? []), $tool], $toolChoice);
+    public function addTool(
+        Tool|Closure|string $tool,
+        ToolChoice|string $toolChoice = ToolChoice::Auto,
+        bool $allowParallelToolCalls = true,
+    ): static {
+        return $this->withTools([
+            ...($this->toolConfig->tools ?? []),
+            $tool,
+        ], $toolChoice, $allowParallelToolCalls);
     }
 
     /**
@@ -166,6 +182,7 @@ abstract class AbstractLLM implements LLM
         bool $strict = true,
         StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
     ): static {
+        $this->structuredOutputMode = $outputMode;
         [$schema, $outputParser] = $this->resolveSchemaAndOutputParser($output, $strict);
 
         $this->withOutputParser($outputParser);
@@ -384,6 +401,64 @@ abstract class AbstractLLM implements LLM
         }
 
         return $messages;
+    }
+
+    public function shouldParseOutput(bool $shouldParseOutput = true): static
+    {
+        $this->shouldParseOutput = $shouldParseOutput;
+
+        return $this;
+    }
+
+    protected function applyOutputParserIfApplicable(
+        ChatGeneration|ChatGenerationChunk $generationOrChunk,
+    ): ChatGeneration|ChatGenerationChunk {
+        if ($this->shouldParseOutput && $this->outputParser !== null) {
+            try {
+                $parsedOutput = $this->outputParser->parse($generationOrChunk);
+                $generationOrChunk = $generationOrChunk->cloneWithParsedOutput($parsedOutput);
+            } catch (OutputParserException $e) {
+                $this->outputParserError = $e->getMessage();
+            }
+        }
+
+        return $generationOrChunk;
+    }
+
+    /**
+     * Apply the format instructions to the messages if applicable.
+     *
+     * @return \Cortex\LLM\Data\Messages\MessageCollection<int, \Cortex\LLM\Contracts\Message>
+     */
+    protected function applyFormatInstructionsIfApplicable(
+        MessageCollection $messages,
+    ): MessageCollection {
+        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
+            return static::applyFormatInstructions($messages, $formatInstructions);
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Resolve the messages to be used for the LLM.
+     *
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Contracts\Message|non-empty-array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
+     *
+     * @throws \Cortex\Exceptions\LLMException If no messages are provided
+     *
+     * @return \Cortex\LLM\Data\Messages\MessageCollection<int, \Cortex\LLM\Contracts\Message>
+     */
+    protected function resolveMessages(
+        MessageCollection|Message|array|string $messages,
+    ): MessageCollection {
+        $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
+
+        if ($messages->isEmpty()) {
+            throw new LLMException('You must provide at least one message to the LLM.');
+        }
+
+        return $this->applyFormatInstructionsIfApplicable($messages);
     }
 
     /**

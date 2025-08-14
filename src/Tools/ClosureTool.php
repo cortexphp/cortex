@@ -9,14 +9,14 @@ use ReflectionFunction;
 use Cortex\Attributes\Tool;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\JsonSchema\SchemaFactory;
-use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\JsonSchema\Support\DocParser;
+use Cortex\JsonSchema\Types\ObjectSchema;
 
 class ClosureTool extends AbstractTool
 {
     protected ReflectionFunction $reflection;
 
-    protected Schema $schema;
+    protected ObjectSchema $schema;
 
     public function __construct(
         protected Closure $closure,
@@ -37,7 +37,7 @@ class ClosureTool extends AbstractTool
         return $this->description ?? $this->resolveDescription();
     }
 
-    public function schema(): Schema
+    public function schema(): ObjectSchema
     {
         return $this->schema;
     }

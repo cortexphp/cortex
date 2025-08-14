@@ -6,11 +6,12 @@ namespace Cortex\LLM\Drivers;
 
 use Generator;
 use Throwable;
+use JsonException;
 use DateTimeImmutable;
-use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;
+use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
@@ -19,26 +20,28 @@ use Anthropic\Testing\ClientFake;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
+use Cortex\LLM\Data\FunctionCall;
 use Cortex\LLM\Enums\MessageRole;
+use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use Anthropic\Contracts\ClientContract;
+use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Anthropic\Responses\Messages\CreateResponse;
 use Anthropic\Responses\Messages\StreamResponse;
 use Cortex\LLM\Data\Messages\Content\TextContent;
-use Cortex\LLM\Data\Messages\Content\ImageContent;
 use Anthropic\Responses\Messages\CreateResponseUsage;
-use Cortex\LLM\Data\Messages\Content\DocumentContent;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use Anthropic\Responses\Messages\CreateResponseContent;
 use Anthropic\Responses\Messages\CreateStreamedResponseUsage;
 use Anthropic\Testing\Responses\Fixtures\Messages\CreateResponseFixture;
@@ -57,16 +60,7 @@ class AnthropicChat extends AbstractLLM
         MessageCollection|Message|array|string $messages,
         array $additionalParameters = [],
     ): ChatResult|ChatStreamResult {
-        $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
-
-        if ($messages->isEmpty()) {
-            throw new LLMException('You must provide at least one message to the LLM.');
-        }
-
-        // Apply format instructions if applicable.
-        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
-            $messages = static::applyFormatInstructions($messages, $formatInstructions);
-        }
+        $messages = $this->resolveMessages($messages);
 
         [$systemMessages, $messages] = $messages->partition(
             fn(Message $message): bool => $message instanceof SystemMessage,
@@ -106,44 +100,63 @@ class AnthropicChat extends AbstractLLM
      */
     protected function mapResponse(CreateResponse $response): ChatResult
     {
-        $content = $response->content[0];
-        // $toolCalls = $content->toolCalls === [] ? null : new ToolCallCollection(
-        //     collect($content->toolCalls)
-        //         ->map(fn(CreateResponseToolCall $toolCall): ToolCall => new ToolCall(
-        //             $toolCall->id,
-        //             new FunctionCall(
-        //                 $toolCall->function->name,
-        //                 json_decode($toolCall->function->arguments, true, flags: JSON_THROW_ON_ERROR),
-        //             ),
-        //         ))
-        //         ->values()
-        //         ->all(),
-        // );
+        $toolCalls = array_filter(
+            $response->content,
+            fn(CreateResponseContent $content): bool => $content->type === 'tool_use',
+        );
+
+        $toolCalls = collect($toolCalls)
+            ->map(fn(CreateResponseContent $content): ToolCall => new ToolCall(
+                $content->id,
+                new FunctionCall($content->name, $content->input ?? []),
+            ))
+            ->values()
+            ->all();
+
+        $toolCalls = $toolCalls !== []
+            ? new ToolCallCollection($toolCalls)
+            : null;
 
         $usage = $this->mapUsage($response->usage);
         $finishReason = static::mapFinishReason($response->stop_reason ?? null);
 
-        $generations = collect($response->content)
-            ->map(fn(CreateResponseContent $content): ChatGeneration => new ChatGeneration(
-                message: new AssistantMessage(
-                    content: $content->text,
-                    // toolCalls: $toolCalls,
-                    metadata: new ResponseMetadata(
-                        id: $response->id,
-                        model: $response->model,
-                        provider: $this->modelProvider,
-                        finishReason: $finishReason,
-                        usage: $usage,
-                    ),
-                ),
-                index: 0,
-                createdAt: new DateTimeImmutable(),
-                finishReason: $finishReason,
-            ))
+        $contents = collect($response->content)
+            ->map(function (CreateResponseContent $content): TextContent|ReasoningContent|null {
+                return match ($content->type) {
+                    'text' => new TextContent($content->text),
+                    // TODO: Use different anthropic client, since current one seems abandoned.
+                    'thinking' => $content->id !== null ? new ReasoningContent(
+                        $content->id,
+                        $content->text ?? '',
+                    ) : null,
+                    // 'tool_use' => new ToolUseContent($content->tool_use),
+                    default => null,
+                };
+            })
+            ->filter()
             ->all();
 
+        $generation = new ChatGeneration(
+            message: new AssistantMessage(
+                content: $contents,
+                toolCalls: $toolCalls,
+                metadata: new ResponseMetadata(
+                    id: $response->id,
+                    model: $response->model,
+                    provider: $this->modelProvider,
+                    finishReason: $finishReason,
+                    usage: $usage,
+                ),
+            ),
+            index: 0,
+            createdAt: new DateTimeImmutable(),
+            finishReason: $finishReason,
+        );
+
+        $generation = $this->applyOutputParserIfApplicable($generation);
+
         $result = new ChatResult(
-            $generations,
+            [$generation],
             $usage,
             $response->toArray(), // @phpstan-ignore argument.type
         );
@@ -165,94 +178,129 @@ class AnthropicChat extends AbstractLLM
         return new ChatStreamResult(function () use ($response): Generator {
             $contentSoFar = '';
             $toolCallsSoFar = [];
+            $messageId = null;
+            $model = null;
+            $finishReason = null;
+            $usage = null;
+            $currentToolCall = null;
 
             /** @var \Anthropic\Responses\Messages\CreateStreamedResponse $chunk */
             foreach ($response as $chunk) {
-                // Grab the usage if available
-                $usage = $chunk->usage !== null
-                    ? $this->mapUsage($chunk->usage)
-                    : null;
+                $chunkDelta = null;
+                $accumulatedToolCallsSoFar = null;
+                $finishReason = static::mapFinishReason($chunk->delta->stop_reason);
 
-                // dump($chunk);
+                switch ($chunk->type) {
+                    case 'message_start':
+                        $messageId = $chunk->message->id;
+                        $model = $chunk->message->model;
+                        $usage = $chunk->usage !== null ? $this->mapUsage($chunk->usage) : null;
+                        break;
 
-                // There may not be a choice, when for example the usage is returned at the end of the stream.
-                // if ($chunk->choices !== []) {
-                //     // we only handle a single choice for now when streaming
-                //     $choice = $chunk->choices[0];
-                //     $contentSoFar .= $choice->delta->content;
+                    case 'content_block_start':
+                        if ($chunk->content_block_start->type === 'tool_use') {
+                            // Start of a new tool call
+                            $currentToolCall = [
+                                'id' => $chunk->content_block_start->id,
+                                'function' => [
+                                    'name' => $chunk->content_block_start->name,
+                                    'arguments' => '',
+                                ],
+                            ];
+                            $toolCallsSoFar[] = $currentToolCall;
+                        }
 
-                //     // Track tool calls across chunks
-                //     foreach ($choice->delta->toolCalls as $toolCall) {
-                //         // If this chunk has an ID and name, it's the start of a new tool call
-                //         if ($toolCall->id !== null && $toolCall->function->name !== null) {
-                //             $toolCallsSoFar[] = [
-                //                 'id' => $toolCall->id,
-                //                 'function' => [
-                //                     'name' => $toolCall->function->name,
-                //                     'arguments' => $toolCall->function->arguments,
-                //                 ],
-                //             ];
-                //         }
-                //         // If it has arguments, it belongs to the last tool call
-                //         elseif ($toolCall->function->arguments !== '' && $toolCallsSoFar !== []) {
-                //             $lastIndex = count($toolCallsSoFar) - 1;
-                //             $toolCallsSoFar[$lastIndex]['function']['arguments'] .= $toolCall->function->arguments;
-                //         }
-                //     }
+                        break;
 
-                //     $accumulatedToolCallsSoFar = $toolCallsSoFar === [] ? null : new ToolCallCollection(
-                //         collect($toolCallsSoFar)
-                //             ->map(function (array $toolCall): ToolCall {
-                //                 try {
-                //                     $arguments = (new JsonOutputParser())->parse($toolCall['function']['arguments']);
-                //                 } catch (OutputParserException) {
-                //                     $arguments = [];
-                //                 }
+                    case 'content_block_delta':
+                        if ($chunk->delta->type === 'text_delta') {
+                            // Text content delta
+                            $chunkDelta = $chunk->delta->text;
+                            $contentSoFar .= $chunkDelta;
+                        } elseif ($chunk->delta->type === 'input_json_delta' && $currentToolCall !== null) {
+                            // Tool call arguments delta
+                            $lastIndex = count($toolCallsSoFar) - 1;
 
-                //                 return new ToolCall(
-                //                     $toolCall['id'],
-                //                     new FunctionCall(
-                //                         $toolCall['function']['name'],
-                //                         $arguments,
-                //                     ),
-                //                 );
-                //             })
-                //             ->values()
-                //             ->all(),
-                //     );
-                // }
+                            if ($lastIndex >= 0) {
+                                $toolCallsSoFar[$lastIndex]['function']['arguments'] .= $chunk->delta->partial_json;
+                            }
+                        }
 
-                // $content = $chunk->delta->type === 'text_delta' ? $chunk->delta->text : null;
+                        break;
 
-                // $finishReason = static::mapFinishReason($choice->finishReason ?? null);
-                // $isFinal = $finishReason !== null && $usage !== null;
+                    case 'content_block_stop':
+                        // Content block finished - finalize current tool call if applicable
+                        $currentToolCall = null;
+                        break;
 
-                // $chunk = new ChatGenerationChunk(
-                //     id: $chunk->id,
-                //     message: new AssistantMessage(
-                //         content: $choice->delta->content ?? null,
-                //         toolCalls: $accumulatedToolCallsSoFar ?? null,
-                //         metadata: new ResponseMetadata(
-                //             id: $chunk->id,
-                //             model: $this->model,
-                //             provider: $this->modelProvider,
-                //             finishReason: $finishReason,
-                //             usage: $usage,
-                //         ),
-                //     ),
-                //     index: $choice->index ?? 0,
-                //     createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
-                //     finishReason: $finishReason,
-                //     usage: $usage,
-                //     contentSoFar: $contentSoFar,
-                //     isFinal: $isFinal,
-                // );
+                    case 'message_delta':
+                        if ($chunk->usage !== null) {
+                            $usage = $this->mapUsage($chunk->usage);
+                        }
 
-                // $this->dispatchEvent(
-                //     $chunk->isFinal
-                //         ? new ChatModelEnd($chunk)
-                //         : new ChatModelStream($chunk),
-                // );
+                        break;
+
+                    case 'message_stop':
+                        // Final event - this will be the last chunk
+                        break;
+
+                    case 'ping':
+                        // Skip ping events
+                        continue 2;
+                }
+
+                // Build accumulated tool calls if any exist
+                if ($toolCallsSoFar !== []) {
+                    $accumulatedToolCallsSoFar = new ToolCallCollection(
+                        collect($toolCallsSoFar)
+                            ->map(function (array $toolCall): ToolCall {
+                                try {
+                                    $arguments = json_decode($toolCall['function']['arguments'], true, flags: JSON_THROW_ON_ERROR);
+                                } catch (JsonException) {
+                                    $arguments = [];
+                                }
+
+                                return new ToolCall(
+                                    $toolCall['id'],
+                                    new FunctionCall(
+                                        $toolCall['function']['name'],
+                                        $arguments,
+                                    ),
+                                );
+                            })
+                            ->values()
+                            ->all(),
+                    );
+                }
+
+                $chunk = new ChatGenerationChunk(
+                    id: $messageId ?? 'unknown',
+                    message: new AssistantMessage(
+                        content: $chunkDelta,
+                        toolCalls: $accumulatedToolCallsSoFar,
+                        metadata: new ResponseMetadata(
+                            id: $messageId ?? 'unknown',
+                            model: $model ?? $this->model,
+                            provider: $this->modelProvider,
+                            finishReason: $finishReason,
+                            usage: $usage,
+                        ),
+                    ),
+                    index: 0,
+                    createdAt: new DateTimeImmutable(),
+                    finishReason: $finishReason,
+                    usage: $usage,
+                    contentSoFar: $contentSoFar,
+                    isFinal: $finishReason !== null,
+                );
+
+                $chunk = $this->applyOutputParserIfApplicable($chunk);
+
+                $this->dispatchEvent(
+                    $chunk->isFinal
+                        ? new ChatModelEnd($chunk)
+                        : new ChatModelStream($chunk),
+                );
 
                 yield $chunk;
             }
@@ -319,16 +367,16 @@ class AnthropicChat extends AbstractLLM
                                 'type' => 'text',
                                 'text' => $content->text,
                             ],
-                            $content instanceof ImageContent => [
-                                'type' => 'image_url',
-                                'image_url' => [
-                                    'url' => $content->urlOrBase64,
-                                ],
-                            ],
-                            $content instanceof DocumentContent => [
-                                'type' => 'document',
-                                'document' => $content->data,
-                            ],
+                            // $content instanceof ImageContent => [
+                            //     'type' => 'image_url',
+                            //     'image_url' => [
+                            //         'url' => $content->urlOrBase64,
+                            //     ],
+                            // ],
+                            // $content instanceof DocumentContent => [
+                            //     'type' => 'document',
+                            //     'document' => $content->data,
+                            // ],
                             default => $content,
                         };
                     }, $formattedMessage['content']);
@@ -367,54 +415,37 @@ class AnthropicChat extends AbstractLLM
         ];
 
         if ($this->structuredOutputConfig !== null) {
-            $schema = $this->structuredOutputConfig->schema;
-            $params['response_format'] = [
-                'type' => 'json_schema',
-                'json_schema' => [
-                    'name' => $this->structuredOutputConfig->name,
-                    'description' => $this->structuredOutputConfig->description ?? $schema->getDescription(),
-                    'schema' => $schema instanceof ObjectSchema
-                        ? $schema->additionalProperties(false)->toArray()
-                        : $schema,
-                    'strict' => $this->structuredOutputConfig->strict,
-                ],
-            ];
+            $this->structuredOutputMode = StructuredOutputMode::Tool;
         } elseif ($this->forceJsonOutput) {
-            $params['response_format'] = [
-                'type' => 'json_object',
-            ];
+            $this->structuredOutputMode = StructuredOutputMode::Json;
         }
 
         if ($this->toolConfig !== null) {
-            if (is_string($this->toolConfig->toolChoice)) {
-                $toolChoice = [
-                    'type' => 'function',
-                    'function' => [
-                        'name' => $this->toolConfig->toolChoice,
-                    ],
-                ];
-            } else {
-                $toolChoice = $this->toolConfig->toolChoice->value;
-            }
+            $choice = $this->toolConfig->toolChoice;
 
-            $params['tool_choice'] = match ($toolChoice) {
-                ToolChoice::Required->value => 'any',
-                default => $toolChoice,
+            $params['tool_choice'] = match (true) {
+                is_string($choice) => [
+                    'type' => 'tool',
+                    'name' => $choice,
+                ],
+                default => [
+                    'type' => match ($choice) {
+                        ToolChoice::Required => 'any',
+                        default => $choice,
+                    },
+                    'disable_parallel_tool_use' => ! $this->toolConfig->allowParallelToolCalls,
+                ],
             };
 
+            // TODO: add ProviderTool support for Anthropic e.g. web_search, etc.
             $params['tools'] = collect($this->toolConfig->tools)
                 ->map(fn(Tool $tool): array => [
-                    'type' => 'function',
-                    'function' => $tool->format(),
+                    'type' => 'custom',
+                    'name' => $tool->name(),
+                    'description' => $tool->description(),
+                    'input_schema' => $tool->schema()->additionalProperties(false)->toArray(),
                 ])
                 ->toArray();
-        }
-
-        // Ensure the usage information is returned when streaming
-        if ($this->streaming) {
-            $params['stream_options'] = [
-                'include_usage' => true,
-            ];
         }
 
         return [

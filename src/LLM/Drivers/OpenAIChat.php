@@ -7,7 +7,6 @@ namespace Cortex\LLM\Drivers;
 use Generator;
 use Throwable;
 use DateTimeImmutable;
-use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;
@@ -22,7 +21,6 @@ use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
-use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
 use OpenAI\Contracts\ClientContract;
 use OpenAI\Responses\StreamResponse;
@@ -61,15 +59,7 @@ class OpenAIChat extends AbstractLLM
         MessageCollection|Message|array|string $messages,
         array $additionalParameters = [],
     ): ChatResult|ChatStreamResult {
-        $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
-
-        if ($messages->isEmpty()) {
-            throw new LLMException('You must provide at least one message to the LLM.');
-        }
-
-        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
-            $messages = static::applyFormatInstructions($messages, $formatInstructions);
-        }
+        $messages = $this->resolveMessages($messages);
 
         $params = $this->buildParams([
             ...$additionalParameters,
@@ -115,7 +105,9 @@ class OpenAIChat extends AbstractLLM
             ->map(function (CreateResponseChoice $choice) use ($toolCalls, $finishReason, $usage, $response): ChatGeneration {
                 $generation = new ChatGeneration(
                     message: new AssistantMessage(
-                        content: $choice->message->content,
+                        content: [
+                            new TextContent($choice->message->content),
+                        ],
                         toolCalls: $toolCalls,
                         metadata: new ResponseMetadata(
                             id: $response->id,
@@ -130,16 +122,7 @@ class OpenAIChat extends AbstractLLM
                     finishReason: $finishReason,
                 );
 
-                if ($this->outputParser !== null) {
-                    try {
-                        $parsedOutput = $this->outputParser->parse($generation);
-                        $generation = $generation->cloneWithParsedOutput($parsedOutput);
-                    } catch (OutputParserException $e) {
-                        $this->outputParserError = $e->getMessage();
-                    }
-                }
-
-                return $generation;
+                return $this->applyOutputParserIfApplicable($generation);
             })
             ->all();
 
@@ -222,7 +205,6 @@ class OpenAIChat extends AbstractLLM
                 }
 
                 $finishReason = static::mapFinishReason($choice->finishReason ?? null);
-                $isFinal = $finishReason !== null; // && $usage !== null;
 
                 $chunk = new ChatGenerationChunk(
                     id: $chunk->id,
@@ -242,17 +224,10 @@ class OpenAIChat extends AbstractLLM
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,
-                    isFinal: $isFinal,
+                    isFinal: $finishReason !== null,
                 );
 
-                if ($this->outputParser !== null) {
-                    try {
-                        $parsedOutput = $this->outputParser->parse($chunk);
-                        $chunk = $chunk->cloneWithParsedOutput($parsedOutput);
-                    } catch (OutputParserException $e) {
-                        $this->outputParserError = $e->getMessage();
-                    }
-                }
+                $chunk = $this->applyOutputParserIfApplicable($chunk);
 
                 $this->dispatchEvent(
                     $chunk->isFinal
@@ -422,6 +397,7 @@ class OpenAIChat extends AbstractLLM
             }
 
             $params['tool_choice'] = $toolChoice;
+            $params['parallel_tool_calls'] = $this->toolConfig->allowParallelToolCalls;
             $params['tools'] = collect($this->toolConfig->tools)
                 ->map(fn(Tool $tool): array => [
                     'type' => 'function',

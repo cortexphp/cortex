@@ -16,6 +16,7 @@ use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Contracts\PromptTemplate;
+use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
@@ -258,7 +259,7 @@ test('it sets metadata from config using default resolver', function (): void {
                 'max_tokens' => 100,
             ],
             'tools' => ['calculator', 'search'],
-            'structuredOutput' => [
+            'structured_output' => [
                 'type' => 'object',
                 'properties' => [
                     'name' => [
@@ -267,6 +268,7 @@ test('it sets metadata from config using default resolver', function (): void {
                 ],
                 'required' => ['name'],
             ],
+            'structured_output_mode' => StructuredOutputMode::Tool->value,
             'additional' => [
                 'custom_field' => 'custom_value',
             ],
@@ -294,6 +296,7 @@ test('it sets metadata from config using default resolver', function (): void {
     expect($prompt->metadata->tools)->toBe(['calculator', 'search']);
     expect($prompt->metadata->structuredOutput)->toBeInstanceOf(ObjectSchema::class);
     expect($prompt->metadata->structuredOutput->getPropertyKeys())->toBe(['name']);
+    expect($prompt->metadata->structuredOutputMode)->toBe(StructuredOutputMode::Tool);
     expect($prompt->metadata->additional)->toBe([
         'custom_field' => 'custom_value',
     ]);
@@ -395,6 +398,7 @@ test('it uses custom metadata resolver when provided', function (): void {
             ],
             tools: [],
             structuredOutput: null,
+            structuredOutputMode: StructuredOutputMode::Auto,
             additional: [
                 'extra' => $config['extra_data'] ?? null,
             ],
@@ -411,6 +415,7 @@ test('it uses custom metadata resolver when provided', function (): void {
     ]);
     expect($prompt->metadata->tools)->toBe([]);
     expect($prompt->metadata->structuredOutput)->toBeNull();
+    expect($prompt->metadata->structuredOutputMode)->toBe(StructuredOutputMode::Auto);
     expect($prompt->metadata->additional)->toBe([
         'extra' => 'some value',
     ]);
