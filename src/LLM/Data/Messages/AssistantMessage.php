@@ -27,6 +27,7 @@ readonly class AssistantMessage implements Message
         public ?ToolCallCollection $toolCalls = null,
         public ?string $name = null,
         public ?ResponseMetadata $metadata = null,
+        public ?string $id = null,
     ) {
         $this->role = MessageRole::Assistant;
     }

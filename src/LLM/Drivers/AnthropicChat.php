@@ -61,16 +61,7 @@ class AnthropicChat extends AbstractLLM
         MessageCollection|Message|array|string $messages,
         array $additionalParameters = [],
     ): ChatResult|ChatStreamResult {
-        $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
-
-        if ($messages->isEmpty()) {
-            throw new LLMException('You must provide at least one message to the LLM.');
-        }
-
-        // Apply format instructions if applicable.
-        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
-            $messages = static::applyFormatInstructions($messages, $formatInstructions);
-        }
+        $messages = $this->resolveMessages($messages);
 
         [$systemMessages, $messages] = $messages->partition(
             fn(Message $message): bool => $message instanceof SystemMessage,

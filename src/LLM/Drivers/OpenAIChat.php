@@ -7,7 +7,6 @@ namespace Cortex\LLM\Drivers;
 use Generator;
 use Throwable;
 use DateTimeImmutable;
-use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;
@@ -22,7 +21,6 @@ use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
-use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
 use OpenAI\Contracts\ClientContract;
 use OpenAI\Responses\StreamResponse;
@@ -61,15 +59,7 @@ class OpenAIChat extends AbstractLLM
         MessageCollection|Message|array|string $messages,
         array $additionalParameters = [],
     ): ChatResult|ChatStreamResult {
-        $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
-
-        if ($messages->isEmpty()) {
-            throw new LLMException('You must provide at least one message to the LLM.');
-        }
-
-        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
-            $messages = static::applyFormatInstructions($messages, $formatInstructions);
-        }
+        $messages = $this->resolveMessages($messages);
 
         $params = $this->buildParams([
             ...$additionalParameters,

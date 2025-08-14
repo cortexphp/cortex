@@ -425,25 +425,28 @@ test('anthropic real', function (): void {
         dump($event->parameters);
     });
 
-    $prompt = Cortex::prompt([
-        new SystemMessage('You are an expert story ideator.'),
-        new UserMessage('Generate a story idea about {topic}. Only answer in a single sentence.'),
-        // new UserMessage('What is the weight of the moon? Think step by step.'),
-    ])->metadata(
-        provider: 'anthropic',
-        model: 'claude-sonnet-4-20250514',
-        structuredOutput: SchemaFactory::object()->properties(
-            SchemaFactory::string('story_idea')->required(),
-        ),
-        structuredOutputMode: StructuredOutputMode::Json,
-        // parameters: [
-        //     'max_tokens' => 3000,
-        //     'thinking' => [
-        //         'type' => 'enabled',
-        //         'budget_tokens' => 2000,
-        //     ],
-        // ],
-    );
+    $prompt = Cortex::prompt()
+        ->builder()
+        ->messages([
+            new SystemMessage('You are an expert story ideator.'),
+            new UserMessage('Generate a story idea about {topic}. Only answer in a single sentence.'),
+            // new UserMessage('What is the weight of the moon? Think step by step.'),
+        ])
+        ->metadata(
+            provider: 'anthropic',
+            model: 'claude-sonnet-4-20250514',
+            structuredOutput: SchemaFactory::object()->properties(
+                SchemaFactory::string('story_idea')->required(),
+            ),
+            structuredOutputMode: StructuredOutputMode::Json,
+            // parameters: [
+            //     'max_tokens' => 3000,
+            //     'thinking' => [
+            //         'type' => 'enabled',
+            //         'budget_tokens' => 2000,
+            //     ],
+            // ],
+        );
 
     // dd($prompt->llm()->invoke([
     //     'topic' => 'dragons',

@@ -426,6 +426,40 @@ abstract class AbstractLLM implements LLM
     }
 
     /**
+     * Apply the format instructions to the messages if applicable.
+     *
+     * @return \Cortex\LLM\Data\Messages\MessageCollection<int, \Cortex\LLM\Contracts\Message>
+     */
+    protected function applyFormatInstructionsIfApplicable(
+        MessageCollection $messages,
+    ): MessageCollection {
+        if ($this->shouldApplyFormatInstructions && $formatInstructions = $this->outputParser?->formatInstructions()) {
+            $messages = static::applyFormatInstructions($messages, $formatInstructions);
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Resolve the messages to be used for the LLM.
+     *
+     * @throws \Cortex\Exceptions\LLMException If no messages are provided
+     *
+     * @return \Cortex\LLM\Data\Messages\MessageCollection<int, \Cortex\LLM\Contracts\Message>
+     */
+    protected function resolveMessages(
+        MessageCollection|Message|array|string $messages,
+    ): MessageCollection {
+        $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
+
+        if ($messages->isEmpty()) {
+            throw new LLMException('You must provide at least one message to the LLM.');
+        }
+
+        return $this->applyFormatInstructionsIfApplicable($messages);
+    }
+
+    /**
      * Resolve the schema and output parser from the given output type.
      *
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema $outputType
