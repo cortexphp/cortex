@@ -8,6 +8,7 @@ use Override;
 use Cortex\Support\Utils;
 use Illuminate\Support\Collection;
 use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Exceptions\PromptException;
 use Cortex\JsonSchema\Enums\SchemaType;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\UnionSchema;
@@ -31,9 +32,9 @@ class ChatPromptTemplate extends AbstractPromptTemplate
     ) {
         $this->messages = Utils::toMessageCollection($messages);
 
-        // if ($this->messages->isEmpty()) {
-        //     throw new PromptException('Messages cannot be empty.');
-        // }
+        if ($this->messages->isEmpty()) {
+            throw new PromptException('Messages cannot be empty.');
+        }
     }
 
     public function format(?array $variables = null): MessageCollection

@@ -21,6 +21,7 @@ use PhpMcp\Client\Model\Content\PromptMessage;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Data\Messages\Content\AudioContent;
 use Cortex\LLM\Data\Messages\Content\ImageContent;
+use PhpMcp\Client\JsonRpc\Results\GetPromptResult;
 use PhpMcp\Client\Model\Definitions\PromptDefinition;
 use PhpMcp\Client\Model\Definitions\PromptArgumentDefinition;
 
@@ -35,59 +36,21 @@ class McpPromptFactory implements PromptFactory
 
     public function make(string $name, array $config = []): PromptTemplate
     {
-        $this->client->initialize();
-
-        // TODO: I might need to proceed with the idea of using objects as prompt content.
-        // This is due to the MCP prompt being compiled at runtime via getPrompt.
-
         try {
-            /** @var array<array-key, \PhpMcp\Client\Model\Definitions\PromptDefinition> $prompts */
-            $prompts = $this->client->listPrompts();
-        } catch (Throwable $e) {
-            throw new PromptException('Failed to list prompts: ' . $e->getMessage(), previous: $e);
-        }
-
-        $prompt = collect($prompts)->firstWhere('name', $name);
-
-        if ($prompt === null) {
-            throw new PromptException('Prompt not found: ' . $name);
+            $this->client->initialize();
+            $promptDefinition = $this->getPromptDefinition($name);
+            $compiledPrompt = $this->getCompiledPrompt($promptDefinition);
+        } finally {
+            $this->client->disconnect();
         }
 
         $builder = new ChatPromptBuilder();
 
-        if ($prompt->isTemplate()) {
-            $builder->inputSchema($this->buildInputSchema($prompt));
-
-            $arguments = collect($prompt->arguments)->mapWithKeys(fn(PromptArgumentDefinition $argument) => [
-                $argument->name => Str::of($argument->name)->prepend('{')->append('}')->toString(),
-            ])->toArray();
-
-            $compiledPrompt = $this->client->getPrompt($name, $arguments);
-        } else {
-            $compiledPrompt = $this->client->getPrompt($name);
+        if ($promptDefinition->isTemplate()) {
+            $builder->inputSchema($this->buildInputSchema($promptDefinition));
         }
 
-        // TODO: make sure this is in finally block.
-        $this->client->disconnect();
-
-        $messages = array_map(function (PromptMessage $message): Message {
-            $contentArray = $message->content->toArray();
-            $content = match ($message->content->getType()) {
-                'text' => new TextContent(Arr::get($contentArray, 'text')),
-                'image' => new ImageContent(Arr::get($contentArray, 'data'), Arr::get($contentArray, 'mimeType')),
-                'audio' => new AudioContent(Arr::get($contentArray, 'url'), Arr::get($contentArray, 'mimeType')),
-                // "resource" type not supported for now
-                default => throw new PromptException('Unsupported content type: ' . $message->content->getType()),
-            };
-
-            return match ($message->role) {
-                'user' => new UserMessage([$content]),
-                'assistant' => new AssistantMessage([$content]),
-                default => throw new PromptException('Unsupported role: ' . $message->role),
-            };
-        }, $compiledPrompt->messages);
-
-        return $builder->messages($messages)->build();
+        return $builder->messages($this->buildMessages($compiledPrompt))->build();
     }
 
     /**
@@ -115,5 +78,69 @@ class McpPromptFactory implements PromptFactory
         }
 
         return $inputSchema->properties(...$properties);
+    }
+
+    /**
+     * Get the prompt definition for the given name.
+     *
+     * @throws \Cortex\Exceptions\PromptException
+     */
+    protected function getPromptDefinition(string $name): PromptDefinition
+    {
+        try {
+            /** @var array<array-key, \PhpMcp\Client\Model\Definitions\PromptDefinition> $prompts */
+            $prompts = $this->client->listPrompts();
+        } catch (Throwable $e) {
+            throw new PromptException('Failed to list prompts: ' . $e->getMessage(), previous: $e);
+        }
+
+        $prompt = collect($prompts)->firstWhere('name', $name);
+
+        if ($prompt === null) {
+            throw new PromptException('Prompt not found: ' . $name);
+        }
+
+        return $prompt;
+    }
+
+    /**
+     * Get the compiled prompt for the given prompt definition.
+     */
+    protected function getCompiledPrompt(PromptDefinition $prompt): GetPromptResult
+    {
+        if ($prompt->isTemplate()) {
+            $arguments = collect($prompt->arguments)->mapWithKeys(fn(PromptArgumentDefinition $argument) => [
+                $argument->name => Str::of($argument->name)->prepend('{')->append('}')->toString(),
+            ])->toArray();
+
+            return $this->client->getPrompt($prompt->name, $arguments);
+        }
+
+        return $this->client->getPrompt($prompt->name);
+    }
+
+    /**
+     * Build the messages from a given compiled prompt.
+     *
+     * @return array<array-key, \Cortex\LLM\Contracts\Message>
+     */
+    protected function buildMessages(GetPromptResult $compiledPrompt): array
+    {
+        return array_map(function (PromptMessage $message): Message {
+            $contentArray = $message->content->toArray();
+            $content = match ($message->content->getType()) {
+                'text' => new TextContent(Arr::get($contentArray, 'text')),
+                'image' => new ImageContent(Arr::get($contentArray, 'data'), Arr::get($contentArray, 'mimeType')),
+                'audio' => new AudioContent(Arr::get($contentArray, 'url'), Arr::get($contentArray, 'mimeType')),
+                // "resource" type not supported for now
+                default => throw new PromptException('Unsupported content type: ' . $message->content->getType()),
+            };
+
+            return match ($message->role) {
+                'user' => new UserMessage([$content]),
+                'assistant' => new AssistantMessage([$content]),
+                default => throw new PromptException('Unsupported role: ' . $message->role),
+            };
+        }, $compiledPrompt->messages);
     }
 }
