@@ -31,11 +31,11 @@ class PromptFactoryManager extends Manager
 
     public function createMcpDriver(): McpPromptFactory
     {
-        /** @var array{base_uri?: string} $config */
+        /** @var array{server?: string} $config */
         $config = $this->config->get('cortex.prompt_factory.mcp');
 
         return new McpPromptFactory(
-            $config['base_uri'] ?? 'http://localhost:3000',
+            $this->container->make('cortex.mcp_server')->driver($config['server'] ?? null),
         );
     }
 }

@@ -6,6 +6,7 @@ namespace Cortex;
 
 use Cortex\LLM\LLMManager;
 use Cortex\LLM\Contracts\LLM;
+use Cortex\Mcp\McpServerManager;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
 use Cortex\Embeddings\EmbeddingsManager;
@@ -31,6 +32,9 @@ class CortexServiceProvider extends PackageServiceProvider
         $this->app->singleton('cortex.embeddings', fn(Container $app): EmbeddingsManager => new EmbeddingsManager($app));
         $this->app->alias('cortex.embeddings', EmbeddingsManager::class);
         $this->app->bind(Embeddings::class, fn(Container $app) => $app->make('cortex.embeddings')->driver());
+
+        $this->app->singleton('cortex.mcp_server', fn(Container $app): McpServerManager => new McpServerManager($app));
+        $this->app->alias('cortex.mcp_server', McpServerManager::class);
 
         $this->app->singleton('cortex.prompt_factory', fn(Container $app): PromptFactoryManager => new PromptFactoryManager($app));
         $this->app->alias('cortex.prompt_factory', PromptFactoryManager::class);

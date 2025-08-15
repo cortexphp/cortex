@@ -195,6 +195,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | MCP Servers
+    |--------------------------------------------------------------------------
+    |
+    | Specify any MCP servers that you wish to use.
+    |
+    */
+    'mcp_servers' => [
+        'default' => env('CORTEX_DEFAULT_MCP_SERVER', 'local_http'),
+
+        /*
+         * Example from https://github.com/modelcontextprotocol/servers/tree/main/src/everything
+         * Feel free to remove this and add something actually useful!
+         */
+        'local_http' => [
+            'transport' => 'http',
+            'url' => 'http://localhost:3001/sse',
+            'headers' => null,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Prompt Factories
     |--------------------------------------------------------------------------
     |
@@ -218,9 +240,10 @@ return [
             ],
         ],
 
-        // 'mcp' => [
-        //     'base_uri' => env('MCP_BASE_URI', 'http://localhost:3000'),
-        // ],
+        'mcp' => [
+            /** References an MCP server defined above. */
+            'server' => env('CORTEX_MCP_PROMPT_SERVER', 'local_http'),
+        ],
     ],
 
     /*
