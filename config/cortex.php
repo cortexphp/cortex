@@ -211,8 +211,22 @@ return [
         'local_http' => [
             'transport' => 'http',
             'url' => 'http://localhost:3001/sse',
-            'headers' => null,
         ],
+
+        // 'tavily' => [
+        //     'transport' => 'http',
+        //     'url' => 'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
+        // ],
+
+        // 'tavily' => [
+        //     'transport' => 'stdio',
+        //     'command' => 'npx',
+        //     'args' => [
+        //         '-y',
+        //         'mcp-remote',
+        //         'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
+        //     ],
+        // ],
     ],
 
     /*

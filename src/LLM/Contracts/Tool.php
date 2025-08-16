@@ -37,7 +37,7 @@ interface Tool
      *
      * @param ToolCall|array<int, mixed> $arguments
      */
-    public function invoke(ToolCall|array $arguments): mixed;
+    public function invoke(ToolCall|array $arguments = []): mixed;
 
     /**
      * Invoke the tool as a tool message.

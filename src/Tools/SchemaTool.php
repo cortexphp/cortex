@@ -38,7 +38,7 @@ class SchemaTool extends AbstractTool
     /**
      * @param ToolCall|array<int, mixed> $toolCall
      */
-    public function invoke(ToolCall|array $toolCall): mixed
+    public function invoke(ToolCall|array $toolCall = []): mixed
     {
         throw new GenericException(
             'The Schema tool does not support invocation. It is only used for structured output.',

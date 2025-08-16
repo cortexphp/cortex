@@ -38,7 +38,7 @@ class GoogleSerper extends AbstractTool
     /**
      * @param ToolCall|array<int, mixed> $toolCall
      */
-    public function invoke(ToolCall|array $toolCall): string
+    public function invoke(ToolCall|array $toolCall = []): string
     {
         $arguments = $this->getArguments($toolCall);
         $searchQuery = $arguments['query'];
