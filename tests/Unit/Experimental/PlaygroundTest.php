@@ -5,18 +5,11 @@ declare(strict_types=1);
 use Cortex\Cortex;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
-use Cortex\Facades\Image;
-use Cortex\Attributes\Tool;
-use Cortex\Chat\GenericChat;
 use Cortex\Facades\ModelInfo;
-use Cortex\Memory\ChatMemory;
-use Cortex\Facades\Embeddings;
 use Cortex\Events\ChatModelEnd;
-use Cortex\Facades\VectorStore;
 use Cortex\Tasks\Enums\TaskType;
 use Cortex\Events\ChatModelStart;
 use Cortex\JsonSchema\SchemaFactory;
-use Cortex\Memory\ChatSummaryMemory;
 use Illuminate\Support\Facades\Event;
 use Cortex\JsonSchema\Types\StringSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -98,14 +91,6 @@ test('audio', function (): void {
     }
 
     dd('done');
-})->skip();
-
-test('image playground', function (): void {
-    $generator = Image::driver();
-
-    $result = $generator->invoke('A beautiful landscape with a river and mountains');
-
-    dd($result);
 })->skip();
 
 test('piping tasks with structured output', function (): void {
@@ -247,58 +232,6 @@ test('task to extract structured output from image', function (): void {
     ]);
 
     dd($result);
-})->skip();
-
-test('chat', function (): void {
-    $llm = LLM::provider('openai')->withModel('gpt-4o-mini');
-
-    $add = #[Tool(name: 'add', description: 'Add two numbers')]
-    function (int $a, int $b): int {
-        return $a + $b;
-    };
-
-    $chat = new GenericChat($llm, new ChatMemory(), tools: [$add]);
-
-    $result = $chat->sendMessage(new UserMessage('Hello, my name is Sean, how are you?'));
-    dump('Result 1: ' . $result->text());
-
-    $result = $chat->sendMessage(new UserMessage('What is 2 + 2?'));
-    dump('Result 2: ' . $result->text());
-
-    $result = $chat->sendMessage(new UserMessage('What is my name?'));
-    dump('Result 3: ' . $result->text());
-
-    dd($chat->getMessages());
-})->skip();
-
-test('chat summary memory', function (): void {
-    $summaryLLM = LLM::provider('ollama')->withModel('llama3.2');
-    $chatLLM = LLM::provider('ollama')->withModel('llama3.1');
-
-    $chat = new GenericChat($chatLLM, new ChatSummaryMemory($summaryLLM));
-
-    $result = $chat->sendMessage(new UserMessage('Hello, my name is Sean, how are you?'));
-    dump('Result 1: ' . $result->text());
-
-    $result = $chat->sendMessage(new UserMessage('My favourite food is pizza'));
-    dump('Result 2: ' . $result->text());
-
-    $result = $chat->sendMessage(new UserMessage('What is my favourite food?'));
-    dump('Result 3: ' . $result->text());
-})->skip();
-
-test('qdrant', function (): void {
-    $result = Embeddings::driver('ollama')->invoke([
-        "The State of the Union Address (sometimes abbreviated to SOTU) is an annual message delivered by the president of the United States to a joint session of the United States Congress near the beginning of most calendar years on the current condition of the nation.[3][4] The State of the Union Address generally includes reports on the nation's budget, economy, news, agenda, progress, achievements and the president's priorities and legislative proposals",
-        "The address fulfills the requirement in Article II, Section 3, Clause 1 of the U.S. Constitution for the president to periodically \"give to the Congress Information of the State of the Union, and recommend to their Consideration such Measures as he shall judge necessary and expedient.\" During most of the country's first century, the president primarily submitted only a written report to Congress. After 1913, Woodrow Wilson, the 28th U.S. president, began the regular practice of delivering the address to Congress in person as a way to rally support for the president's agenda, while also submitting a more detailed report.[3] With the advent of radio and television, the address is now broadcast live in all United States time zones on many networks.",
-        'The speech is generally held in January or February, and an invitation to the president is extended to use the chamber of the House by the speaker of the House. Starting in 1981, Ronald Reagan, the 40th U.S. president, began the practice of newly inaugurated presidents delivering an address to Congress in the first year of their term but not designating that speech an official "State of the Union".',
-    ]);
-    $qdrant = VectorStore::driver('qdrant');
-    $qdrant->ensureCollectionExists('test', $result->size);
-
-    // foreach ($result->embeddings as $embedding) {
-    //     $qdrant->add('test', $embedding);
-    // }
 })->skip();
 
 test('parallel group 1', function (): void {

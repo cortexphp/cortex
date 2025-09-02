@@ -24,16 +24,21 @@ class McpTool extends AbstractTool
 
     public function __construct(
         protected string $name,
-        protected ?string $mcpServer = null,
+        protected ?string $server = null,
+        protected ?ToolDefinition $toolDefinition = null,
     ) {
-        $this->client = McpServer::driver($this->mcpServer);
-        $toolDefinition = $this->getToolDefinition();
-        $this->description = $toolDefinition->description ?? '';
-        $schema = SchemaFactory::fromJson($toolDefinition->inputSchema);
+        $this->client = McpServer::driver($this->server);
+
+        // If a tool definition is provided then we don't need to connect to the MCP server yet.
+        $this->toolDefinition ??= $this->getToolDefinition();
+
+        $schema = SchemaFactory::from($this->toolDefinition->inputSchema);
 
         if (! $schema instanceof ObjectSchema) {
             throw new GenericException(sprintf('Schema for tool %s is not an object', $this->name));
         }
+
+        $this->description = $this->toolDefinition->description ?? '';
 
         if ($toolDefinition->description !== null) {
             $schema->description($toolDefinition->description);
@@ -68,7 +73,7 @@ class McpTool extends AbstractTool
             // Get the arguments from the given tool call.
             $arguments = $this->getArguments($toolCall);
 
-            // Ensure arguments are valid as per the tool's schema.
+            // Ensure arguments are valid as per the tool's schema (if it has properties).
             if ($this->schema->getPropertyKeys() !== []) {
                 $this->schema->validate($arguments);
             }
@@ -94,7 +99,7 @@ class McpTool extends AbstractTool
         $tool = collect($tools)->firstWhere('name', $this->name);
 
         if ($tool === null) {
-            throw new GenericException(sprintf('Tool %s not found in MCP server %s', $this->name, $this->mcpServer));
+            throw new GenericException(sprintf('Tool [%s] not found in MCP server [%s]', $this->name, $this->server));
         }
 
         return $tool;

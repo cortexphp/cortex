@@ -19,6 +19,8 @@ use Cortex\Tasks\Builders\StructuredTaskBuilder;
  * Helper function to create a chat prompt builder.
  *
  * @param MessageCollection|array<int, \Cortex\LLM\Contracts\Message>|string|null $messages
+ *
+ * @return ($messages is null ? \Cortex\Prompts\Prompt : ($messages is string ? \Cortex\Prompts\Builders\TextPromptBuilder : \Cortex\Prompts\Builders\ChatPromptBuilder))
  */
 function prompt(MessageCollection|array|string|null $messages): Prompt|PromptBuilder
 {

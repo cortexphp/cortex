@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Tools;
 
 use Cortex\Tools\McpTool;
+use Cortex\Tools\ToolKits\McpToolKit;
 
 test('it can create a schema from an MCP tool', function (): void {
     // $tool = new McpTool(
     //     name: 'tavily_search',
-    //     mcpServer: 'tavily',
+    //     server: 'tavily',
     // );
 
     $tool = new McpTool('echo');
@@ -50,4 +51,16 @@ test('it can create a schema from an MCP tool', function (): void {
     //         'required' => ['a', 'b'],
     //     ],
     // ]);
+})->todo();
+
+test('it can create an MCP tool kit', function (): void {
+    $kit = new McpToolKit();
+
+    $tools = collect($kit->getTools());
+
+    dd($tools->map(fn(McpTool $tool): array => [
+        'name' => $tool->name(),
+        // 'description' => $tool->description(),
+        'schema' => $tool->schema()->toArray(),
+    ])->all());
 })->todo();
