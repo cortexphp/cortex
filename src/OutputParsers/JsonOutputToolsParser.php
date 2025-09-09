@@ -45,7 +45,7 @@ class JsonOutputToolsParser extends AbstractOutputParser
 
         // @phpstan-ignore return.type
         return $output->message->toolCalls
-            ->mapWithKeys(fn(ToolCall $call) => [
+            ->mapWithKeys(fn(ToolCall $call): array => [
                 $call->function->name => $call->function->arguments,
             ])
             ->toArray();

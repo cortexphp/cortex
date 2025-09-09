@@ -109,7 +109,7 @@ class McpPromptFactory implements PromptFactory
     protected function getCompiledPrompt(PromptDefinition $prompt): GetPromptResult
     {
         if ($prompt->isTemplate()) {
-            $arguments = collect($prompt->arguments)->mapWithKeys(fn(PromptArgumentDefinition $argument) => [
+            $arguments = collect($prompt->arguments)->mapWithKeys(fn(PromptArgumentDefinition $argument): array => [
                 $argument->name => Str::of($argument->name)->prepend('{')->append('}')->toString(),
             ])->toArray();
 
