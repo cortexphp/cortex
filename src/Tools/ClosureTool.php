@@ -45,7 +45,7 @@ class ClosureTool extends AbstractTool
     /**
      * @param ToolCall|array<string, mixed> $toolCall
      */
-    public function invoke(ToolCall|array $toolCall): mixed
+    public function invoke(ToolCall|array $toolCall = []): mixed
     {
         // Get the arguments from the given tool call.
         $arguments = $this->getArguments($toolCall);
