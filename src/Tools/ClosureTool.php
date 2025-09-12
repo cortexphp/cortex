@@ -51,7 +51,9 @@ class ClosureTool extends AbstractTool
         $arguments = $this->getArguments($toolCall);
 
         // Ensure arguments are valid as per the tool's schema.
-        $this->schema->validate($arguments);
+        if ($arguments !== []) {
+            $this->schema->validate($arguments);
+        }
 
         // Invoke the closure with the arguments.
         return $this->reflection->invokeArgs($arguments);

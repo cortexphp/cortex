@@ -6,6 +6,7 @@ namespace Cortex\Prompts\Templates;
 
 use Override;
 use Cortex\Support\Utils;
+use Cortex\LLM\Contracts\Message;
 use Illuminate\Support\Collection;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Exceptions\PromptException;
@@ -14,6 +15,7 @@ use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\UnionSchema;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\LLM\Data\Messages\MessagePlaceholder;
 
 class ChatPromptTemplate extends AbstractPromptTemplate
 {
@@ -55,6 +57,13 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         return $this->messages->variables()
             ->merge(array_keys($this->initialVariables))
             ->unique();
+    }
+
+    public function addMessage(Message|MessagePlaceholder $message): self
+    {
+        $this->messages->add($message);
+
+        return $this;
     }
 
     #[Override]

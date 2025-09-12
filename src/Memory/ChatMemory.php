@@ -58,6 +58,13 @@ class ChatMemory implements Memory
         return $messages;
     }
 
+    public function setMessages(MessageCollection $messages): static
+    {
+        $this->store->setMessages($messages);
+
+        return $this;
+    }
+
     /**
      * @param array<string, mixed> $variables
      */

@@ -29,6 +29,11 @@ class InMemoryStore implements Store
         $this->messages->merge($messages);
     }
 
+    public function setMessages(MessageCollection $messages): void
+    {
+        $this->messages = $messages;
+    }
+
     public function reset(): void
     {
         $this->messages = new MessageCollection();

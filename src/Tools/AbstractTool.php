@@ -21,11 +21,19 @@ abstract class AbstractTool implements Tool, Pipeable
      */
     public function format(): array
     {
-        return [
+        $output = [
             'name' => $this->name(),
             'description' => $this->description(),
-            'parameters' => $this->schema()->toArray(includeSchemaRef: false, includeTitle: false),
         ];
+
+        $schema = $this->schema();
+
+        // If the schema has no properties, then we don't need to include the parameters.
+        if (! empty($schema->getPropertyKeys())) {
+            $output['parameters'] = $schema->toArray(includeSchemaRef: false, includeTitle: false);
+        }
+
+        return $output;
     }
 
     public function handlePipeable(mixed $payload, Closure $next): mixed

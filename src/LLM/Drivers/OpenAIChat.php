@@ -105,9 +105,10 @@ class OpenAIChat extends AbstractLLM
             ->map(function (CreateResponseChoice $choice) use ($toolCalls, $finishReason, $usage, $response): ChatGeneration {
                 $generation = new ChatGeneration(
                     message: new AssistantMessage(
-                        content: [
-                            new TextContent($choice->message->content),
-                        ],
+                        content: $choice->message->content,
+                        // content: [
+                        //     new TextContent($choice->message->content),
+                        // ],
                         toolCalls: $toolCalls,
                         metadata: new ResponseMetadata(
                             id: $response->id,
