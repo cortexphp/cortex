@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cortex\Support;
 
 use Closure;
+use Cortex\Facades\LLM;
+use Illuminate\Support\Str;
 use Cortex\Tools\SchemaTool;
 use Cortex\Tools\ClosureTool;
 use Cortex\LLM\Contracts\Tool;
@@ -14,6 +16,7 @@ use Cortex\Exceptions\ContentException;
 use Cortex\Exceptions\GenericException;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 
@@ -83,6 +86,26 @@ class Utils
         };
 
         return $messages->ensure([Message::class, MessagePlaceholder::class]);
+    }
+
+    /**
+     * Convert the given provider to an LLM instance.
+     */
+    public static function toLLM(LLMContract|string|null $provider): LLMContract
+    {
+        if (is_string($provider)) {
+            $split = Str::of($provider)->explode(':', 2);
+            $provider = $split->first();
+            $model = $split->count() === 1
+                ? null
+                : $split->last();
+
+            return LLM::provider($provider)->withModel($model);
+        }
+
+        return $provider instanceof LLMContract
+            ? $provider
+            : LLM::provider($provider);
     }
 
     /**

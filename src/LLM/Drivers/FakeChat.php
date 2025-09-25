@@ -32,7 +32,11 @@ class FakeChat extends AbstractLLM
     public function __construct(
         protected array $generations,
         protected bool $streaming = false,
-    ) {}
+        string $model = 'fake-model',
+        ModelProvider $modelProvider = ModelProvider::OpenAI,
+    ) {
+        parent::__construct($model, $modelProvider);
+    }
 
     /**
      * @return ChatResult|ChatStreamResult<ChatGenerationChunk>

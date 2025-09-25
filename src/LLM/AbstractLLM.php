@@ -16,9 +16,12 @@ use Cortex\LLM\Enums\ToolChoice;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
 use Cortex\Contracts\OutputParser;
+use Cortex\Events\OutputParserEnd;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
+use Cortex\Events\OutputParserError;
+use Cortex\Events\OutputParserStart;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -81,8 +84,7 @@ abstract class AbstractLLM implements LLM
         protected string $model,
         protected ModelProvider $modelProvider,
     ) {
-        $this->modelInfo = $modelProvider->info($model);
-        $this->features = $this->modelInfo->features ?? [];
+        [$this->modelInfo, $this->features] = static::loadModelInfo($modelProvider, $model);
     }
 
     // IDEA:
@@ -223,6 +225,7 @@ abstract class AbstractLLM implements LLM
     public function withModel(string $model): static
     {
         $this->model = $model;
+        [$this->modelInfo, $this->features] = static::loadModelInfo($this->modelProvider, $model);
 
         return $this;
     }
@@ -304,7 +307,7 @@ abstract class AbstractLLM implements LLM
             return true;
         }
 
-        return in_array($feature, $this->features, true);
+        return in_array($feature, $this->getFeatures(), true);
     }
 
     public function supportsFeatureOrFail(ModelFeature $feature): void
@@ -339,11 +342,12 @@ abstract class AbstractLLM implements LLM
 
     /**
      * Explicitly set the model info for the LLM.
-     * This will override the values from the ModelProvider instance.
+     * This will override the values from the ModelProvider instance and the features.
      */
     public function withModelInfo(ModelInfo $modelInfo): static
     {
         $this->modelInfo = $modelInfo;
+        $this->features = $modelInfo->features ?? [];
 
         return $this;
     }
@@ -415,9 +419,13 @@ abstract class AbstractLLM implements LLM
     ): ChatGeneration|ChatGenerationChunk {
         if ($this->shouldParseOutput && $this->outputParser !== null) {
             try {
+                $this->dispatchEvent(new OutputParserStart($this->outputParser, $generationOrChunk));
                 $parsedOutput = $this->outputParser->parse($generationOrChunk);
+                $this->dispatchEvent(new OutputParserEnd($this->outputParser, $parsedOutput));
+
                 $generationOrChunk = $generationOrChunk->cloneWithParsedOutput($parsedOutput);
             } catch (OutputParserException $e) {
+                $this->dispatchEvent(new OutputParserError($this->outputParser, $generationOrChunk, $e));
                 $this->outputParserError = $e->getMessage();
             }
         }
@@ -492,5 +500,18 @@ abstract class AbstractLLM implements LLM
         }
 
         throw new LLMException('Unsupported output type: ' . $outputType);
+    }
+
+    /**
+     * Load the model info for the LLM.
+     *
+     * @return array{\Cortex\ModelInfo\Data\ModelInfo|null, array<\Cortex\ModelInfo\Enums\ModelFeature>}
+     */
+    protected static function loadModelInfo(ModelProvider $modelProvider, string $model): array
+    {
+        $modelInfo = $modelProvider->info($model);
+        $features = $modelInfo->features ?? [];
+
+        return [$modelInfo, $features];
     }
 }

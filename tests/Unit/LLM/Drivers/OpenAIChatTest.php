@@ -19,7 +19,6 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
-use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 use OpenAI\Responses\Chat\CreateStreamedResponse as ChatCreateStreamedResponse;
 
@@ -131,7 +130,7 @@ test('it can use structured output', function (): void {
                 [
                     'message' => [
                         'role' => 'assistant',
-                        'content' => '{"name":"John Doe","age":30}',
+                        'content' => $expected = '{"name":"John Doe","age":30}',
                     ],
                 ],
             ],
@@ -154,10 +153,9 @@ test('it can use structured output', function (): void {
     ]);
 
     expect($result->generation->message->text())
-        ->toBe('{"name":"John Doe","age":30}')
+        ->toBe($expected)
         ->and($result->generation->message->content())
-        ->toBeArray()
-        ->toContainOnlyInstancesOf(TextContent::class);
+        ->toBe($expected);
 
     expect($result->generation->parsedOutput)->toBe([
         'name' => 'John Doe',
@@ -362,7 +360,7 @@ test('it can force json output', function (): void {
                 [
                     'message' => [
                         'role' => 'assistant',
-                        'content' => '{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}',
+                        'content' => $expected = '{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}',
                     ],
                 ],
             ],
@@ -378,10 +376,9 @@ test('it can force json output', function (): void {
     ]);
 
     expect($result->generation->message->text())
-        ->toBe('{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}')
+        ->toBe($expected)
         ->and($result->generation->message->content())
-        ->toBeArray()
-        ->toContainOnlyInstancesOf(TextContent::class);
+        ->toBe($expected);
 });
 
 test('it can set temperature and max tokens', function (): void {

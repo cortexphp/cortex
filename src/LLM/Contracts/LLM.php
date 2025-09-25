@@ -12,6 +12,7 @@ use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\MessageCollection;
@@ -145,6 +146,16 @@ interface LLM extends Pipeable
      * @return array<int, \Cortex\ModelInfo\Enums\ModelFeature>
      */
     public function getFeatures(): array;
+
+    /**
+     * Get the model for the LLM.
+     */
+    public function getModel(): string;
+
+    /**
+     * Get the model provider for the LLM.
+     */
+    public function getModelProvider(): ModelProvider;
 
     /**
      * Get the model info for the LLM.

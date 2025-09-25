@@ -6,24 +6,21 @@ namespace Cortex\Agents;
 
 use Closure;
 use Cortex\Pipeline;
-use Cortex\Facades\LLM;
 use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
 use Cortex\Memory\ChatMemory;
-use InvalidArgumentException;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Enums\ToolChoice;
-use Cortex\LLM\Contracts\Message;
-use Cortex\Tasks\Stages\AppendUsage;
+use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\Exceptions\PipelineException;
-use Cortex\Tasks\Stages\HandleToolCalls;
+use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\SystemMessage;
-use Cortex\Tasks\Stages\AddMessageToMemory;
 use Illuminate\Contracts\Support\Arrayable;
+use Cortex\Agents\Stages\AddMessageToMemory;
 use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
@@ -47,27 +44,24 @@ class Agent implements Pipeable
     public function __construct(
         protected string $name,
         ChatPromptTemplate|ChatPromptBuilder|string|null $prompt = null,
-        ?LLMContract $llm = null,
+        LLMContract|string|null $llm = null,
         protected ?string $description = null,
         protected array $tools = [],
         protected ToolChoice|string $toolChoice = ToolChoice::Auto,
         protected ObjectSchema|string|null $output = null,
         protected array $initialPromptVariables = [],
-        protected int $maxSteps = 1,
+        protected int $maxSteps = 5,
         protected bool $strict = true,
     ) {
         if ($prompt !== null) {
             $this->prompt = match (true) {
                 is_string($prompt) => Prompt::builder('chat')
-                    ->messages([
-                        new SystemMessage($prompt),
-                    ])
+                    ->messages([new SystemMessage($prompt)])
                     ->strict($this->strict)
                     ->initialVariables($this->initialPromptVariables)
                     ->build(),
                 $prompt instanceof ChatPromptBuilder => $prompt->build(),
-                $prompt instanceof ChatPromptTemplate => $prompt,
-                default => throw new InvalidArgumentException('Invalid prompt type.'),
+                default => $prompt,
             };
 
             $this->prompt->addMessage(new MessagePlaceholder('messages'));
@@ -79,8 +73,7 @@ class Agent implements Pipeable
 
         $this->memory = new ChatMemory(new InMemoryStore($this->prompt->messages->withoutPlaceholders()));
         $this->usage = Usage::empty();
-
-        $this->llm = $llm ?? LLM::provider();
+        $this->llm = Utils::toLLM($llm);
 
         if ($this->tools !== []) {
             $this->llm->withTools($this->tools, $this->toolChoice);
@@ -146,6 +139,7 @@ class Agent implements Pipeable
     }
 
     /**
+     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      */
     public function stream(array $messages = [], array $input = []): ChatStreamResult

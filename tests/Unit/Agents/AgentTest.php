@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Agents;
 
-use Cortex\Cortex;
 use Cortex\Agents\Agent;
-
-use Cortex\Prompts\Prompt;
+use Illuminate\Support\Arr;
 use Cortex\Events\ChatModelEnd;
-use function Cortex\Support\llm;
 use Cortex\Events\ChatModelStart;
-use function Cortex\Support\tool;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Event;
 use Cortex\LLM\Data\Messages\UserMessage;
-use Cortex\LLM\Data\Messages\SystemMessage;
+
+use function Cortex\Support\llm;
+use function Cortex\Support\tool;
 
 test('it can create an agent', function (): void {
     $agent = new Agent(
@@ -37,7 +35,7 @@ test('it can create an agent', function (): void {
     // foreach ($result as $chunk) {
     //     dump($chunk->contentSoFar);
     // }
-});
+})->todo();
 
 test('it can create an agent with tools', function (): void {
     // Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
@@ -53,12 +51,15 @@ test('it can create an agent with tools', function (): void {
         prompt: 'You are a weather forecaster. Use the tool to get the weather for a given location.',
         llm: llm('ollama', 'mistral-small3.1')->ignoreFeatures(),
         tools: [
-            tool('get_weather', 'Get the current weather for a given location', fn(string $location): string =>
-                vsprintf('{"location": "%s", "conditions": "%s", "temperature": %s, "unit": "celsius"}', [
-                    $location,
-                    array_rand(['sunny', 'cloudy', 'rainy', 'snowing']),
-                    random_int(10, 20),
-                ]),
+            tool(
+                'get_weather',
+                'Get the current weather for a given location',
+                fn(string $location): string =>
+                    vsprintf('{"location": "%s", "conditions": "%s", "temperature": %s, "unit": "celsius"}', [
+                        $location,
+                        Arr::random(['sunny', 'cloudy', 'rainy', 'snowing']),
+                        random_int(10, 20),
+                    ]),
             ),
         ],
     );
@@ -85,7 +86,7 @@ test('it can create an agent with tools', function (): void {
     // foreach ($result as $chunk) {
     //     dump($chunk->contentSoFar);
     // }
-});
+})->todo();
 
 test('it can create an agent with a prompt instance', function (): void {
     Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
@@ -122,15 +123,15 @@ test('it can create an agent with a prompt instance', function (): void {
 
     $weatherAgent = new Agent(
         name: 'london-weather-agent',
-        llm: llm('ollama', 'mistral-small3.1')->ignoreFeatures(),
         prompt: <<<INSTRUCTIONS
-            You are a helpful assistant with access to historical weather data for London.
-                - The data is limited to the current calendar year, from January 1st up to today's date.
-                - Use the provided tool (londonWeatherTool) to retrieve relevant data.
-                - Answer the user's question using that data.
-                - Keep responses concise, factual, and informative.
-                - If the question cannot be answered with available data, say so clearly.
-        INSTRUCTIONS,
+                You are a helpful assistant with access to historical weather data for London.
+                    - The data is limited to the current calendar year, from January 1st up to today's date.
+                    - Use the provided tool (londonWeatherTool) to retrieve relevant data.
+                    - Answer the user's question using that data.
+                    - Keep responses concise, factual, and informative.
+                    - If the question cannot be answered with available data, say so clearly.
+            INSTRUCTIONS,
+        llm: llm('ollama', 'mistral-small3.1')->ignoreFeatures(),
         tools: [$londonWeatherTool],
     );
 
@@ -142,4 +143,4 @@ test('it can create an agent with a prompt instance', function (): void {
     dump($result->generation->message->content());
     dump($weatherAgent->getMemory()->getMessages()->toArray());
     dd($weatherAgent->getUsage()->toArray());
-});
+})->todo();

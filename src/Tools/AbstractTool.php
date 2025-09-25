@@ -29,7 +29,7 @@ abstract class AbstractTool implements Tool, Pipeable
         $schema = $this->schema();
 
         // If the schema has no properties, then we don't need to include the parameters.
-        if (! empty($schema->getPropertyKeys())) {
+        if ($schema->getPropertyKeys() !== []) {
             $output['parameters'] = $schema->toArray(includeSchemaRef: false, includeTitle: false);
         }
 

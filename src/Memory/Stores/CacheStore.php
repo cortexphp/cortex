@@ -46,6 +46,11 @@ class CacheStore implements Store
         $this->cache->set($this->key, $existingMessages, $this->ttl);
     }
 
+    public function setMessages(MessageCollection $messages): void
+    {
+        $this->cache->set($this->key, $messages, $this->ttl);
+    }
+
     public function reset(): void
     {
         $this->cache->delete($this->key);

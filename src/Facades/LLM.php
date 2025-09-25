@@ -24,6 +24,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Cortex\LLM\Contracts\LLM withFeatures(\Cortex\ModelInfo\Enums\ModelFeature ...$features)
  * @method static \Cortex\LLM\Contracts\LLM addFeature(\Cortex\ModelInfo\Enums\ModelFeature $feature)
  * @method static \Cortex\LLM\Contracts\LLM getModelInfo(): ?\Cortex\ModelInfo\Data\ModelInfo
+ * @method static \Cortex\LLM\Contracts\LLM getModelProvider(): \Cortex\ModelInfo\Enums\ModelProvider
+ * @method static \Cortex\LLM\Contracts\LLM getModel(): string
  * @method static \Cortex\LLM\Contracts\LLM getFeatures(): array<int, \Cortex\ModelInfo\Enums\ModelFeature>
  * @method static string getDefaultDriver()
  *

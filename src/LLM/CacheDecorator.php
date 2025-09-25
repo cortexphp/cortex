@@ -17,6 +17,7 @@ use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\MessageCollection;
@@ -221,6 +222,16 @@ class CacheDecorator implements LLM
     public function getFeatures(): array
     {
         return $this->llm->getFeatures();
+    }
+
+    public function getModel(): string
+    {
+        return $this->llm->getModel();
+    }
+
+    public function getModelProvider(): ModelProvider
+    {
+        return $this->llm->getModelProvider();
     }
 
     public function getModelInfo(): ?ModelInfo
