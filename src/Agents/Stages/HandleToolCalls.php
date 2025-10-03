@@ -19,7 +19,7 @@ class HandleToolCalls implements Pipeable
 {
     use CanPipe;
 
-    protected int $iterations = 0;
+    protected int $currentStep = 0;
 
     /**
      * @param Collection<int, \Cortex\LLM\Contracts\Tool> $tools
@@ -28,18 +28,14 @@ class HandleToolCalls implements Pipeable
         protected Collection $tools,
         protected Memory $memory,
         protected Pipeline $executionPipeline,
-        protected int $maxIterations,
+        protected int $maxSteps,
     ) {}
 
     public function handlePipeable(mixed $payload, Closure $next): mixed
     {
         $generation = $this->getGeneration($payload);
 
-        // if ($generation instanceof ChatStreamResult) {
-        //     dump('generation is chat stream result');
-        // }
-
-        while ($generation?->message?->hasToolCalls() && $this->iterations++ < $this->maxIterations) {
+        while ($generation?->message?->hasToolCalls() && $this->currentStep++ < $this->maxSteps) {
             // Get the results of the tool calls, represented as tool messages.
             $toolMessages = $generation->message->toolCalls->invokeAsToolMessages($this->tools);
 
@@ -68,18 +64,6 @@ class HandleToolCalls implements Pipeable
      */
     protected function getGeneration(mixed $payload): ChatGeneration|ChatGenerationChunk|null
     {
-        // This is not ideal, since it's not going to stream the
-        // tool calls as they come in, but rather wait until the end.
-        // But it works for the purpose of this use case, since we're only
-        // grabbing the last generation from the stream when the tool calls
-        // have all streamed in
-        // if ($payload instanceof ChatStreamResult) {
-        // dump('generation received chat stream result');
-        // $payload = $payload->last();
-
-        // $payload = $payload->first(fn (ChatGenerationChunk $chunk) => $chunk->isFinal);
-        // }
-
         return match (true) {
             $payload instanceof ChatGeneration => $payload,
             // When streaming, only the final chunk will contain the completed tool calls and content.

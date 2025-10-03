@@ -4,24 +4,29 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
+use Generator;
 use DateTimeImmutable;
 use Cortex\LLM\Enums\FinishReason;
 use Illuminate\Support\LazyCollection;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * @extends LazyCollection<int, \Cortex\LLM\Data\ChatGenerationChunk>
  */
 class ChatStreamResult extends LazyCollection
 {
-    // public function streamResponse(): StreamedResponse
-    // {
-    //     return response()->eventStream(function () {
-    //         foreach ($this as $chunk) {
-    //             yield $chunk;
-    //         }
-    //     });
-    // }
+    public function streamResponse(): StreamedResponse
+    {
+        /** @var \Illuminate\Routing\ResponseFactory $responseFactory */
+        $responseFactory = response();
+
+        return $responseFactory->eventStream(function (): Generator {
+            foreach ($this as $chunk) {
+                yield $chunk->message;
+            }
+        });
+    }
 
     public static function fake(?string $string = null, ?ToolCallCollection $toolCalls = null): self
     {

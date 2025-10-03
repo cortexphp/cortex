@@ -296,24 +296,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Model Info Providers
+    | Model Info
     |--------------------------------------------------------------------------
     |
-    | Here you may define the model info providers.
+    | Configuration for how model info/capabilities are retrieved.
     |
     | @see https://github.com/cortexphp/model-info
     |
     */
-    'model_info_providers' => [
-        OllamaModelInfoProvider::class => [
-            'host' => env('OLLAMA_BASE_URI', 'http://localhost:11434'),
-        ],
-        LMStudioModelInfoProvider::class => [
-            'host' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234'),
-        ],
-        LiteLLMModelInfoProvider::class => [
-            'host' => env('LITELLM_BASE_URI'),
-            'apiKey' => env('LITELLM_API_KEY'),
+    'model_info' => [
+
+        /**
+         * Whether to check a models features before attempting to use it.
+         * Set to false by default, to ensure a given model feature is available.
+         */
+        'ignore_features' => env('CORTEX_MODEL_INFO_IGNORE_FEATURES', false),
+
+        'providers' => [
+            OllamaModelInfoProvider::class => [
+                'host' => env('OLLAMA_BASE_URI', 'http://localhost:11434'),
+            ],
+            LMStudioModelInfoProvider::class => [
+                'host' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234'),
+            ],
+            LiteLLMModelInfoProvider::class => [
+                'host' => env('LITELLM_BASE_URI'),
+                'apiKey' => env('LITELLM_API_KEY'),
+            ],
         ],
     ],
 

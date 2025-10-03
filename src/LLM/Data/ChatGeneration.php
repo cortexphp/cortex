@@ -7,9 +7,13 @@ namespace Cortex\LLM\Data;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Cortex\LLM\Enums\FinishReason;
+use Illuminate\Contracts\Support\Arrayable;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 
-readonly class ChatGeneration
+/**
+ * @implements Arrayable<string, mixed>
+ */
+readonly class ChatGeneration implements Arrayable
 {
     public function __construct(
         public AssistantMessage $message,
@@ -53,5 +57,17 @@ readonly class ChatGeneration
             createdAt: new DateTimeImmutable(),
             finishReason: $finishReason ?? FinishReason::Stop,
         );
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'index' => $this->index,
+            'created_at' => $this->createdAt,
+            'finish_reason' => $this->finishReason->value,
+            'parsed_output' => $this->parsedOutput,
+            'output_parser_error' => $this->outputParserError,
+            'message' => $this->message,
+        ];
     }
 }

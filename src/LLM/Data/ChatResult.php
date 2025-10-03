@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
-readonly class ChatResult
+use Illuminate\Contracts\Support\Arrayable;
+
+/**
+ * @implements Arrayable<string, mixed>
+ */
+readonly class ChatResult implements Arrayable
 {
     public ChatGeneration $generation;
 
@@ -21,5 +26,13 @@ readonly class ChatResult
     ) {
         $this->generation = $generations[0];
         $this->parsedOutput = $generations[0]->parsedOutput;
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'generation' => $this->generation,
+            'usage' => $this->usage,
+        ];
     }
 }

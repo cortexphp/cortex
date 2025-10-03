@@ -59,6 +59,7 @@ test('it can stream', function (): void {
     ]);
 
     $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) {
+        dump($chunk->type);
         expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
             ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class)
             ->and('I am doing well, thank you for asking!')->toContain($chunk->message->content);
