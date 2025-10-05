@@ -9,6 +9,7 @@ use Cortex\LLM\Data\Usage;
 use Cortex\Attributes\Tool;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\LLM\Drivers\OpenAIChat;
 use Cortex\JsonSchema\SchemaFactory;
@@ -58,8 +59,9 @@ test('it can stream', function (): void {
         new UserMessage('Hello, how are you?'),
     ]);
 
-    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) {
-        dump($chunk->type);
+    $chunkTypes = [];
+    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) use (&$chunkTypes) {
+        $chunkTypes[] = $chunk->type;
         expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
             ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class)
             ->and('I am doing well, thank you for asking!')->toContain($chunk->message->content);
@@ -68,6 +70,13 @@ test('it can stream', function (): void {
     }, '');
 
     expect($output)->toBe('I am doing well, thank you for asking!');
+
+    // Verify chunk types are correctly mapped
+    expect($chunkTypes)->toHaveCount(11)
+        ->and($chunkTypes[0])->toBe(ChunkType::MessageStart) // First chunk with role
+        ->and($chunkTypes[1])->toBe(ChunkType::TextStart)   // First text content
+        ->and($chunkTypes[2])->toBe(ChunkType::TextDelta)   // Subsequent text
+        ->and($chunkTypes[10])->toBe(ChunkType::Done);      // Final chunk
 });
 
 test('it can use tools', function (): void {
@@ -419,4 +428,87 @@ test('it tracks token usage', function (): void {
         ->and($result->usage->promptTokens)->toBe(10)
         ->and($result->usage->completionTokens)->toBe(20)
         ->and($result->usage->totalTokens)->toBe(30);
+});
+
+test('it correctly maps chunk types for streaming', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../fixtures/openai/chat-stream.txt', 'r')),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('Hello, how are you?'),
+    ]);
+
+    $chunkTypes = [];
+    $chunks->each(function (ChatGenerationChunk $chunk) use (&$chunkTypes): void {
+        $chunkTypes[] = $chunk->type;
+    });
+
+    // Verify the expected chunk type sequence
+    expect($chunkTypes)->toHaveCount(11)
+        ->and($chunkTypes[0])->toBe(ChunkType::MessageStart) // First chunk with assistant role
+        ->and($chunkTypes[1])->toBe(ChunkType::TextStart)   // First text content "I"
+        ->and($chunkTypes[2])->toBe(ChunkType::TextDelta)   // " am"
+        ->and($chunkTypes[3])->toBe(ChunkType::TextDelta)   // " doing"
+        ->and($chunkTypes[4])->toBe(ChunkType::TextDelta)   // " well,"
+        ->and($chunkTypes[5])->toBe(ChunkType::TextDelta)   // " thank"
+        ->and($chunkTypes[6])->toBe(ChunkType::TextDelta)   // " you"
+        ->and($chunkTypes[7])->toBe(ChunkType::TextDelta)   // " for"
+        ->and($chunkTypes[8])->toBe(ChunkType::TextDelta)   // " asking"
+        ->and($chunkTypes[9])->toBe(ChunkType::TextDelta)   // "!"
+        ->and($chunkTypes[10])->toBe(ChunkType::Done);      // Final chunk with finish_reason
+});
+
+test('it correctly maps chunk types for tool calls streaming', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../fixtures/openai/chat-stream-tool-calls.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $llm->withTools([
+        #[Tool(name: 'multiply', description: 'Multiply two numbers')]
+        fn(int $x, int $y): int => $x * $y,
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('What is 3 times 4?'),
+    ]);
+
+    $chunkTypes = [];
+    $finalChunk = null;
+
+    $chunks->each(function (ChatGenerationChunk $chunk) use (&$chunkTypes, &$finalChunk): void {
+        $chunkTypes[] = $chunk->type;
+
+        if ($chunk->isFinal) {
+            $finalChunk = $chunk;
+        }
+    });
+
+    // Verify the expected chunk type sequence for tool calls
+    expect($chunkTypes)->toHaveCount(9)
+        ->and($chunkTypes[0])->toBe(ChunkType::MessageStart)    // First chunk with assistant role
+        ->and($chunkTypes[1])->toBe(ChunkType::ToolInputStart)  // Tool call starts with ID and name
+        ->and($chunkTypes[2])->toBe(ChunkType::ToolInputDelta)  // Arguments being streamed
+        ->and($chunkTypes[3])->toBe(ChunkType::ToolInputDelta)  // More arguments
+        ->and($chunkTypes[4])->toBe(ChunkType::ToolInputDelta)  // More arguments
+        ->and($chunkTypes[5])->toBe(ChunkType::ToolInputDelta)  // More arguments
+        ->and($chunkTypes[6])->toBe(ChunkType::ToolInputDelta)  // More arguments
+        ->and($chunkTypes[7])->toBe(ChunkType::ToolInputDelta)  // Final arguments
+        ->and($chunkTypes[8])->toBe(ChunkType::ToolInputEnd);   // Final chunk with tool_calls finish reason
+
+    // Verify the final chunk has tool calls
+    expect($finalChunk)->not->toBeNull();
+    expect($finalChunk?->message->toolCalls)->not->toBeNull()
+        ->toHaveCount(1);
+    expect($finalChunk?->message->toolCalls?->first()->function->name)->toBe('multiply');
+    expect($finalChunk?->message->toolCalls?->first()->function->arguments)->toBe([
+        'x' => 3,
+        'y' => 4,
+    ]);
 });

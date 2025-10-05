@@ -30,13 +30,33 @@ readonly class ChatGenerationChunk
         $this->type = $type ?? $this->resolveType();
     }
 
+    /**
+     * Fallback method to resolve chunk type when not explicitly provided by the LLM driver.
+     * This is a best-effort inference and may not be as accurate as driver-specific logic.
+     * Prefer having the LLM driver provide the chunk type explicitly when possible.
+     */
     private function resolveType(): ChunkType
     {
+        // Final chunks: Use finish reason to determine completion type
+        if ($this->finishReason !== null) {
+            return match ($this->finishReason) {
+                FinishReason::ToolCalls => ChunkType::ToolInputEnd,
+                default => ChunkType::Done,
+            };
+        }
+
+        // First chunk: Assistant message with no accumulated content
         if ($this->message->role() === MessageRole::Assistant && $this->contentSoFar === '') {
             return ChunkType::MessageStart;
         }
 
-        return ChunkType::Done;
+        // Tool-related chunks: Has tool calls
+        if ($this->message->toolCalls?->isNotEmpty()) {
+            return ChunkType::ToolInputDelta;
+        }
+
+        // Default: Treat as text delta
+        return ChunkType::TextDelta;
     }
 
     public function cloneWithParsedOutput(mixed $parsedOutput): self

@@ -8,6 +8,7 @@ use Generator;
 use DateTimeImmutable;
 use Cortex\LLM\Enums\FinishReason;
 use Illuminate\Support\LazyCollection;
+use Cortex\LLM\Streaming\VercelDataStream;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -21,11 +22,13 @@ class ChatStreamResult extends LazyCollection
         /** @var \Illuminate\Routing\ResponseFactory $responseFactory */
         $responseFactory = response();
 
-        return $responseFactory->eventStream(function (): Generator {
-            foreach ($this as $chunk) {
-                yield $chunk->message;
-            }
-        });
+        $vercelDataStream = new VercelDataStream();
+
+        return $responseFactory->stream($vercelDataStream->streamResponse($this), headers: [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ]);
     }
 
     public static function fake(?string $string = null, ?ToolCallCollection $toolCalls = null): self

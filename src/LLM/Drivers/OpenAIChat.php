@@ -15,6 +15,7 @@ use Cortex\LLM\Contracts\Tool;
 use OpenAI\Testing\ClientFake;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
@@ -43,6 +44,7 @@ use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Chat\CreateResponseToolCall;
 use Cortex\LLM\Data\Messages\Content\AudioContent;
 use Cortex\LLM\Data\Messages\Content\ImageContent;
+use OpenAI\Responses\Chat\CreateStreamedResponseChoice;
 use OpenAI\Testing\Responses\Fixtures\Chat\CreateResponseFixture;
 
 class OpenAIChat extends AbstractLLM
@@ -207,6 +209,9 @@ class OpenAIChat extends AbstractLLM
 
                 $finishReason = static::mapFinishReason($choice->finishReason ?? null);
 
+                // Determine chunk type based on OpenAI streaming patterns
+                $chunkType = $this->resolveOpenAIChunkType($choice, $contentSoFar, $finishReason);
+
                 $chatGenerationChunk = new ChatGenerationChunk(
                     id: $chunk->id,
                     message: new AssistantMessage(
@@ -222,6 +227,7 @@ class OpenAIChat extends AbstractLLM
                     ),
                     index: $choice->index ?? 0,
                     createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
+                    type: $chunkType,
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,
@@ -239,6 +245,63 @@ class OpenAIChat extends AbstractLLM
                 yield $chatGenerationChunk;
             }
         });
+    }
+
+    /**
+     * Resolve the chunk type based on OpenAI streaming patterns.
+     *
+     * This method has access to the raw delta structure from OpenAI which contains
+     * information that is lost after constructing the ChatGenerationChunk. This allows
+     * for more accurate chunk type detection than the generic fallback in ChatGenerationChunk.
+     *
+     * For example:
+     * - We can detect if delta.role is present (first chunk)
+     * - We can distinguish between tool call start (has ID+name) vs delta (only arguments)
+     * - We can detect the first text content vs subsequent content
+     */
+    protected function resolveOpenAIChunkType(
+        CreateStreamedResponseChoice $choice,
+        string $contentSoFar,
+        ?FinishReason $finishReason,
+    ): ChunkType {
+        // If this is the final chunk (has finish_reason)
+        if ($finishReason !== null) {
+            return match ($finishReason) {
+                FinishReason::ToolCalls => ChunkType::ToolInputEnd,
+                default => ChunkType::Done,
+            };
+        }
+
+        // Check if this chunk contains the assistant role (first chunk)
+        if (isset($choice->delta->role) && $choice->delta->role === 'assistant') {
+            return ChunkType::MessageStart;
+        }
+
+        // Check if this chunk starts a tool call (has tool call with ID and name)
+        foreach ($choice->delta->toolCalls as $toolCall) {
+            if ($toolCall->id !== null && $toolCall->function->name !== null) {
+                return ChunkType::ToolInputStart;
+            }
+
+            // If it has arguments but no ID/name, it's continuing tool input
+            if ($toolCall->function->arguments !== '') {
+                return ChunkType::ToolInputDelta;
+            }
+        }
+
+        // Check if we have text content
+        if (isset($choice->delta->content) && $choice->delta->content !== null && $choice->delta->content !== '') {
+            // If this is the first text content, it's text start
+            if ($contentSoFar === $choice->delta->content) {
+                return ChunkType::TextStart;
+            }
+
+            // Otherwise it's a text delta
+            return ChunkType::TextDelta;
+        }
+
+        // Default fallback - this handles empty deltas and other cases
+        return ChunkType::TextDelta;
     }
 
     /**
