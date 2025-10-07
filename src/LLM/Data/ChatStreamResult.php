@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
-use Generator;
 use DateTimeImmutable;
 use Cortex\LLM\Enums\FinishReason;
 use Illuminate\Support\LazyCollection;

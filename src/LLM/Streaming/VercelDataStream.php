@@ -14,15 +14,15 @@ class VercelDataStream
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {
-        return function () use ($result) {
+        return function () use ($result): void {
             foreach ($result as $chunk) {
-                if (connection_aborted()) {
+                if (connection_aborted() !== 0) {
                     break;
                 }
 
                 $payload = Js::encode($this->mapChunkToPayload($chunk));
 
-                echo 'data: '.$payload;
+                echo 'data: ' . $payload;
                 echo "\n\n";
 
                 if (ob_get_level() > 0) {
@@ -44,10 +44,54 @@ class VercelDataStream
 
     protected function mapChunkToPayload(ChatGenerationChunk $chunk): array
     {
-        return [
-            'raw_type' => $chunk->type->value,
+        $payload = [
             'type' => $this->mapChunkTypeToVercelType($chunk->type),
         ];
+
+        // Add messageId for message start events (per Vercel protocol)
+        if ($chunk->type === ChunkType::MessageStart) {
+            $payload['messageId'] = $chunk->id;
+        }
+
+        // Add unique ID for text/reasoning blocks
+        if (in_array($chunk->type, [
+            ChunkType::TextStart,
+            ChunkType::TextDelta,
+            ChunkType::TextEnd,
+            ChunkType::ReasoningStart,
+            ChunkType::ReasoningDelta,
+            ChunkType::ReasoningEnd,
+        ], true)) {
+            // Use message ID as the block identifier
+            $payload['id'] = $chunk->message->metadata?->id ?? $chunk->id;
+        }
+
+        // Add delta content for incremental updates
+        if (in_array($chunk->type, [ChunkType::TextDelta, ChunkType::ReasoningDelta], true)) {
+            $payload['delta'] = $chunk->message->content;
+        }
+
+        // Add full message content for other types
+        if (! isset($payload['delta']) && $chunk->message->content !== null) {
+            $payload['content'] = $chunk->message->content;
+        }
+
+        // Add tool calls if present
+        if ($chunk->message->toolCalls !== null && $chunk->message->toolCalls->isNotEmpty()) {
+            $payload['toolCalls'] = $chunk->message->toolCalls->toArray();
+        }
+
+        // Add usage information if available
+        if ($chunk->usage !== null) {
+            $payload['usage'] = $chunk->usage->toArray();
+        }
+
+        // Add finish reason if final chunk
+        if ($chunk->isFinal && $chunk->finishReason !== null) {
+            $payload['finishReason'] = $chunk->finishReason->value;
+        }
+
+        return $payload;
     }
 
     protected function mapChunkTypeToVercelType(ChunkType $type): string
@@ -77,7 +121,7 @@ class VercelDataStream
 
             ChunkType::Error => 'error',
 
-            default => $type,
+            default => $type->value,
         };
     }
 }

@@ -49,7 +49,8 @@ class AgentsController extends Controller
         $agent = new Agent(
             name: 'History Tutor',
             prompt: 'You provide assistance with historical queries. Explain important events and context clearly.',
-            llm: llm('ollama', 'qwen2.5:14b'),
+            // llm: llm('ollama', 'qwen2.5:14b'),
+            llm: llm('openai'),
         );
 
         $result = $agent->stream([

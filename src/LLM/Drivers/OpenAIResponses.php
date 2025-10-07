@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Drivers;
 
-use Exception;
+use Generator;
 use Throwable;
+use JsonException;
 use DateTimeImmutable;
 use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
@@ -15,10 +16,12 @@ use Cortex\LLM\Contracts\Tool;
 use OpenAI\Testing\ClientFake;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Data\FunctionCall;
+use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
@@ -28,6 +31,7 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use OpenAI\Contracts\ResponseContract;
 use Cortex\LLM\Data\ToolCallCollection;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
@@ -40,10 +44,14 @@ use Cortex\LLM\Data\Messages\Content\AudioContent;
 use Cortex\LLM\Data\Messages\Content\ImageContent;
 use OpenAI\Responses\Responses\CreateResponseUsage;
 use OpenAI\Responses\Responses\Output\OutputMessage;
+use OpenAI\Responses\Responses\Streaming\OutputItem;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use OpenAI\Responses\Responses\Output\OutputReasoning;
+use OpenAI\Responses\Responses\Streaming\OutputTextDelta;
 use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
 use OpenAI\Responses\Responses\Output\OutputMessageContentRefusal;
+use OpenAI\Responses\Responses\Streaming\ReasoningSummaryTextDelta;
+use OpenAI\Responses\Responses\Streaming\FunctionCallArgumentsDelta;
 use OpenAI\Responses\Responses\Output\OutputMessageContentOutputText;
 use OpenAI\Testing\Responses\Fixtures\Responses\CreateResponseFixture;
 
@@ -115,6 +123,7 @@ class OpenAIResponses extends AbstractLLM
                     json_decode($toolCall->arguments, true, flags: JSON_THROW_ON_ERROR),
                 ),
             ))
+            ->values()
             ->all();
 
         $reasoningContent = $output
@@ -131,7 +140,7 @@ class OpenAIResponses extends AbstractLLM
                     ...$reasoningContent,
                     new TextContent($textContent->text),
                 ],
-                toolCalls: new ToolCallCollection($toolCalls),
+                toolCalls: $toolCalls !== [] ? new ToolCallCollection($toolCalls) : null,
                 metadata: new ResponseMetadata(
                     id: $response->id,
                     model: $response->model,
@@ -171,99 +180,234 @@ class OpenAIResponses extends AbstractLLM
      */
     protected function mapStreamResponse(StreamResponse $response): ChatStreamResult
     {
-        throw new Exception('Not implemented');
-        // return new ChatStreamResult(function () use ($response): Generator {
-        //     $contentSoFar = '';
-        //     $toolCallsSoFar = [];
+        return new ChatStreamResult(function () use ($response): Generator {
+            $contentSoFar = '';
+            $toolCallsSoFar = [];
+            $reasoningSoFar = [];
+            $responseId = null;
+            $responseModel = null;
+            $responseCreatedAt = null;
+            $responseUsage = null;
+            $responseStatus = null;
+            $messageId = null;
 
-        //     /** @var \OpenAI\Responses\Responses\CreateStreamedResponse $chunk */
-        //     foreach ($response as $chunk) {
-        //         // Grab the usage if available
-        //         $usage = $chunk->usage !== null
-        //             ? $this->mapUsage($chunk->usage)
-        //             : null;
+            /** @var \OpenAI\Responses\Responses\CreateStreamedResponse $streamChunk */
+            foreach ($response as $streamChunk) {
+                $event = $streamChunk->event;
+                $data = $streamChunk->response;
 
-        //         // There may not be a choice, when for example the usage is returned at the end of the stream.
-        //         if ($chunk->choices !== []) {
-        //             // we only handle a single choice for now when streaming
-        //             $choice = $chunk->choices[0];
-        //             $contentSoFar .= $choice->delta->content;
+                // Track response-level metadata
+                if ($data instanceof CreateResponse) {
+                    $responseId = $data->id;
+                    $responseModel = $data->model;
+                    $responseCreatedAt = $data->createdAt;
+                    $responseStatus = $data->status;
 
-        //             // Track tool calls across chunks
-        //             foreach ($choice->delta->toolCalls as $toolCall) {
-        //                 // If this chunk has an ID and name, it's the start of a new tool call
-        //                 if ($toolCall->id !== null && $toolCall->function->name !== null) {
-        //                     $toolCallsSoFar[] = [
-        //                         'id' => $toolCall->id,
-        //                         'function' => [
-        //                             'name' => $toolCall->function->name,
-        //                             'arguments' => $toolCall->function->arguments,
-        //                         ],
-        //                     ];
-        //                 }
-        //                 // If it has arguments, it belongs to the last tool call
-        //                 elseif ($toolCall->function->arguments !== '' && $toolCallsSoFar !== []) {
-        //                     $lastIndex = count($toolCallsSoFar) - 1;
-        //                     $toolCallsSoFar[$lastIndex]['function']['arguments'] .= $toolCall->function->arguments;
-        //                 }
-        //             }
+                    if ($data->usage !== null) {
+                        $responseUsage = $this->mapUsage($data->usage);
+                    }
+                }
 
-        //             $accumulatedToolCallsSoFar = $toolCallsSoFar === [] ? null : new ToolCallCollection(
-        //                 collect($toolCallsSoFar)
-        //                     ->map(function (array $toolCall): ToolCall {
-        //                         try {
-        //                             $arguments = (new JsonOutputParser())->parse($toolCall['function']['arguments']);
-        //                         } catch (OutputParserException) {
-        //                             $arguments = [];
-        //                         }
+                // Handle output items (message, tool calls, reasoning)
+                if ($data instanceof OutputItem) {
+                    $item = $data->item;
 
-        //                         return new ToolCall(
-        //                             $toolCall['id'],
-        //                             new FunctionCall(
-        //                                 $toolCall['function']['name'],
-        //                                 $arguments,
-        //                             ),
-        //                         );
-        //                     })
-        //                     ->values()
-        //                     ->all(),
-        //             );
-        //         }
+                    // Track message ID when we encounter a message item
+                    if ($item instanceof OutputMessage) {
+                        $messageId = $item->id;
+                    }
 
-        //         $finishReason = static::mapFinishReason($choice->finishReason ?? null);
+                    // Track function tool calls
+                    if ($item instanceof OutputFunctionToolCall) {
+                        $toolCallsSoFar[$item->id] = [
+                            'id' => $item->id,
+                            'function' => [
+                                'name' => $item->name,
+                                'arguments' => $item->arguments ?? '',
+                            ],
+                        ];
+                    }
 
-        //         $chunk = new ChatGenerationChunk(
-        //             id: $chunk->id,
-        //             message: new AssistantMessage(
-        //                 content: $choice->delta->content ?? null,
-        //                 toolCalls: $accumulatedToolCallsSoFar ?? null,
-        //                 metadata: new ResponseMetadata(
-        //                     id: $chunk->id,
-        //                     model: $this->model,
-        //                     provider: $this->modelProvider,
-        //                     finishReason: $finishReason,
-        //                     usage: $usage,
-        //                 ),
-        //             ),
-        //             index: $choice->index ?? 0,
-        //             createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
-        //             finishReason: $finishReason,
-        //             usage: $usage,
-        //             contentSoFar: $contentSoFar,
-        //             isFinal: $finishReason !== null,
-        //         );
+                    // Track reasoning blocks
+                    if ($item instanceof OutputReasoning) {
+                        $reasoningSoFar[$item->id] = [
+                            'id' => $item->id,
+                            'summary' => '',
+                        ];
+                    }
+                }
 
-        //         $chunk = $this->applyOutputParserIfApplicable($chunk);
+                // Handle text deltas
+                $currentDelta = null;
 
-        //         $this->dispatchEvent(
-        //             $chunk->isFinal
-        //                 ? new ChatModelEnd($chunk)
-        //                 : new ChatModelStream($chunk),
-        //         );
+                if ($data instanceof OutputTextDelta) {
+                    $currentDelta = $data->delta;
+                    $contentSoFar .= $currentDelta;
+                }
 
-        //         yield $chunk;
-        //     }
-        // });
+                // Handle function call arguments deltas
+                if ($data instanceof FunctionCallArgumentsDelta) {
+                    $itemId = $data->itemId;
+
+                    if (isset($toolCallsSoFar[$itemId])) {
+                        $toolCallsSoFar[$itemId]['function']['arguments'] .= $data->delta;
+                    }
+                }
+
+                // Handle reasoning summary text deltas
+                if ($data instanceof ReasoningSummaryTextDelta) {
+                    $itemId = $data->itemId;
+
+                    if (isset($reasoningSoFar[$itemId])) {
+                        $reasoningSoFar[$itemId]['summary'] .= $data->delta;
+                    }
+                }
+
+                // Build accumulated tool calls
+                $accumulatedToolCalls = null;
+
+                if ($toolCallsSoFar !== []) {
+                    $accumulatedToolCalls = new ToolCallCollection(
+                        collect($toolCallsSoFar)
+                            ->map(function (array $toolCall): ToolCall {
+                                try {
+                                    $arguments = json_decode($toolCall['function']['arguments'], true, 512, JSON_THROW_ON_ERROR);
+                                } catch (JsonException) {
+                                    $arguments = [];
+                                }
+
+                                return new ToolCall(
+                                    $toolCall['id'],
+                                    new FunctionCall(
+                                        $toolCall['function']['name'],
+                                        $arguments,
+                                    ),
+                                );
+                            })
+                            ->values()
+                            ->all(),
+                    );
+                }
+
+                // Build content array with reasoning and text
+                $content = [];
+                foreach ($reasoningSoFar as $reasoning) {
+                    $content[] = new ReasoningContent(
+                        $reasoning['id'],
+                        $reasoning['summary'],
+                    );
+                }
+
+                if ($contentSoFar !== '') {
+                    $content[] = new TextContent($contentSoFar);
+                }
+
+                // Determine finish reason
+                $finishReason = static::mapFinishReason($responseStatus);
+                $isFinal = in_array($event, [
+                    'response.completed',
+                    'response.failed',
+                    'response.incomplete',
+                ], true);
+
+                // Determine chunk type
+                $chunkType = $this->resolveResponsesChunkType($event, $currentDelta, $contentSoFar, $finishReason);
+
+                $chatGenerationChunk = new ChatGenerationChunk(
+                    id: $responseId ?? 'unknown',
+                    message: new AssistantMessage(
+                        content: $currentDelta,
+                        toolCalls: $accumulatedToolCalls,
+                        metadata: new ResponseMetadata(
+                            id: $responseId,
+                            model: $responseModel ?? $this->model,
+                            provider: $this->modelProvider,
+                            finishReason: $finishReason,
+                            usage: $responseUsage,
+                        ),
+                        id: $messageId,
+                    ),
+                    index: 0,
+                    createdAt: $responseCreatedAt !== null
+                        ? DateTimeImmutable::createFromFormat('U', (string) $responseCreatedAt)
+                        : new DateTimeImmutable(),
+                    type: $chunkType,
+                    finishReason: $finishReason,
+                    usage: $responseUsage,
+                    contentSoFar: $contentSoFar,
+                    isFinal: $isFinal,
+                );
+
+                $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
+
+                $this->dispatchEvent(
+                    $chatGenerationChunk->isFinal
+                        ? new ChatModelEnd($chatGenerationChunk)
+                        : new ChatModelStream($chatGenerationChunk),
+                );
+
+                yield $chatGenerationChunk;
+            }
+        });
+    }
+
+    /**
+     * Resolve the chunk type based on OpenAI Responses API streaming events.
+     *
+     * The Responses API uses structured event types that make chunk type detection
+     * more straightforward than raw delta analysis. This method maps event types
+     * to the appropriate ChunkType enum values.
+     */
+    protected function resolveResponsesChunkType(
+        string $event,
+        ?string $currentDelta,
+        string $contentSoFar,
+        ?FinishReason $finishReason,
+    ): ChunkType {
+        // Final chunks based on response status
+        if ($finishReason !== null) {
+            return match ($finishReason) {
+                FinishReason::ToolCalls => ChunkType::ToolInputEnd,
+                default => ChunkType::Done,
+            };
+        }
+
+        // Map event types to chunk types
+        return match ($event) {
+            // Response lifecycle events
+            'response.created' => ChunkType::MessageStart,
+            'response.in_progress' => ChunkType::MessageStart,
+            'response.completed', 'response.failed', 'response.incomplete' => ChunkType::Done,
+
+            // Output item events
+            'response.output_item.added' => ChunkType::MessageStart,
+            'response.output_item.done' => ChunkType::MessageEnd,
+
+            // Content part events
+            'response.content_part.added' => ChunkType::TextStart,
+            'response.content_part.done' => ChunkType::TextEnd,
+
+            // Text delta events
+            'response.output_text.delta' => $contentSoFar === $currentDelta ? ChunkType::TextStart : ChunkType::TextDelta,
+            'response.output_text.done' => ChunkType::TextEnd,
+
+            // Tool call events
+            'response.function_call_arguments.delta' => ChunkType::ToolInputDelta,
+            'response.function_call_arguments.done' => ChunkType::ToolInputEnd,
+
+            // Reasoning events
+            'response.reasoning_summary_part.added' => ChunkType::ReasoningStart,
+            'response.reasoning_summary_part.done' => ChunkType::ReasoningEnd,
+            'response.reasoning_summary_text.delta' => ChunkType::ReasoningDelta,
+            'response.reasoning_summary_text.done' => ChunkType::ReasoningEnd,
+
+            // Refusal events
+            'response.refusal.delta' => ChunkType::TextDelta,
+            'response.refusal.done' => ChunkType::Done,
+
+            // Default fallback for unknown events
+            default => ChunkType::TextDelta,
+        };
     }
 
     /**
@@ -274,8 +418,8 @@ class OpenAIResponses extends AbstractLLM
         return new Usage(
             promptTokens: $usage->inputTokens,
             completionTokens: $usage->outputTokens,
-            cachedTokens: $usage->inputTokensDetails->cachedTokens,
-            reasoningTokens: $usage->outputTokensDetails->reasoningTokens,
+            cachedTokens: $usage->inputTokensDetails?->cachedTokens,
+            reasoningTokens: $usage->outputTokensDetails?->reasoningTokens,
             totalTokens: $usage->totalTokens,
             inputCost: $this->modelProvider->inputCostForTokens($this->model, $usage->inputTokens),
             outputCost: $this->modelProvider->outputCostForTokens($this->model, $usage->outputTokens),
@@ -410,15 +554,13 @@ class OpenAIResponses extends AbstractLLM
 
     protected static function mapFinishReason(?string $finishReason): ?FinishReason
     {
-        if ($finishReason === null) {
+        if ($finishReason === null || $finishReason === 'in_progress' || $finishReason === 'incomplete') {
             return null;
         }
 
         return match ($finishReason) {
-            'stop' => FinishReason::Stop,
-            'length' => FinishReason::Length,
-            'content_filter' => FinishReason::ContentFilter,
-            'tool_calls' => FinishReason::ToolCalls,
+            'completed' => FinishReason::Stop,
+            'failed' => FinishReason::Error,
             default => FinishReason::Unknown,
         };
     }
@@ -475,13 +617,6 @@ class OpenAIResponses extends AbstractLLM
                     'function' => $tool->format(),
                 ])
                 ->toArray();
-        }
-
-        // Ensure the usage information is returned when streaming
-        if ($this->streaming) {
-            $params['stream_options'] = [
-                'include_usage' => true,
-            ];
         }
 
         $allParams = [
