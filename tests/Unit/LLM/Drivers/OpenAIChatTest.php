@@ -72,11 +72,15 @@ test('it can stream', function (): void {
     expect($output)->toBe('I am doing well, thank you for asking!');
 
     // Verify chunk types are correctly mapped
-    expect($chunkTypes)->toHaveCount(11)
+    // 1 MessageStart + 9 TextDeltas (including TextStart) + 1 empty delta with finish_reason + 1 TextEnd + 1 MessageEnd = 13 chunks
+    expect($chunkTypes)->toHaveCount(13)
         ->and($chunkTypes[0])->toBe(ChunkType::MessageStart) // First chunk with role
         ->and($chunkTypes[1])->toBe(ChunkType::TextStart)   // First text content
         ->and($chunkTypes[2])->toBe(ChunkType::TextDelta)   // Subsequent text
-        ->and($chunkTypes[10])->toBe(ChunkType::Done);      // Final chunk
+        ->and($chunkTypes[9])->toBe(ChunkType::TextDelta)   // Last text content
+        ->and($chunkTypes[10])->toBe(ChunkType::TextDelta)  // Empty delta with finish_reason (isFinal=true)
+        ->and($chunkTypes[11])->toBe(ChunkType::TextEnd)    // Text end in flush
+        ->and($chunkTypes[12])->toBe(ChunkType::MessageEnd); // Message end in flush
 });
 
 test('it can use tools', function (): void {
@@ -447,7 +451,7 @@ test('it correctly maps chunk types for streaming', function (): void {
     });
 
     // Verify the expected chunk type sequence
-    expect($chunkTypes)->toHaveCount(11)
+    expect($chunkTypes)->toHaveCount(13)
         ->and($chunkTypes[0])->toBe(ChunkType::MessageStart) // First chunk with assistant role
         ->and($chunkTypes[1])->toBe(ChunkType::TextStart)   // First text content "I"
         ->and($chunkTypes[2])->toBe(ChunkType::TextDelta)   // " am"
@@ -458,7 +462,9 @@ test('it correctly maps chunk types for streaming', function (): void {
         ->and($chunkTypes[7])->toBe(ChunkType::TextDelta)   // " for"
         ->and($chunkTypes[8])->toBe(ChunkType::TextDelta)   // " asking"
         ->and($chunkTypes[9])->toBe(ChunkType::TextDelta)   // "!"
-        ->and($chunkTypes[10])->toBe(ChunkType::Done);      // Final chunk with finish_reason
+        ->and($chunkTypes[10])->toBe(ChunkType::TextDelta)  // Empty delta with finish_reason (isFinal=true)
+        ->and($chunkTypes[11])->toBe(ChunkType::TextEnd)    // Text end in flush
+        ->and($chunkTypes[12])->toBe(ChunkType::MessageEnd); // Message end in flush
 });
 
 test('it correctly maps chunk types for tool calls streaming', function (): void {
@@ -491,16 +497,18 @@ test('it correctly maps chunk types for tool calls streaming', function (): void
     });
 
     // Verify the expected chunk type sequence for tool calls
-    expect($chunkTypes)->toHaveCount(9)
+    // 1 MessageStart + 1 ToolInputStart + 5 ToolInputDelta + 1 ToolInputEnd (JSON complete) + 1 empty delta with finish_reason + 1 MessageEnd = 10 chunks
+    expect($chunkTypes)->toHaveCount(10)
         ->and($chunkTypes[0])->toBe(ChunkType::MessageStart)    // First chunk with assistant role
         ->and($chunkTypes[1])->toBe(ChunkType::ToolInputStart)  // Tool call starts with ID and name
-        ->and($chunkTypes[2])->toBe(ChunkType::ToolInputDelta)  // Arguments being streamed
-        ->and($chunkTypes[3])->toBe(ChunkType::ToolInputDelta)  // More arguments
-        ->and($chunkTypes[4])->toBe(ChunkType::ToolInputDelta)  // More arguments
-        ->and($chunkTypes[5])->toBe(ChunkType::ToolInputDelta)  // More arguments
-        ->and($chunkTypes[6])->toBe(ChunkType::ToolInputDelta)  // More arguments
-        ->and($chunkTypes[7])->toBe(ChunkType::ToolInputDelta)  // Final arguments
-        ->and($chunkTypes[8])->toBe(ChunkType::ToolInputEnd);   // Final chunk with tool_calls finish reason
+        ->and($chunkTypes[2])->toBe(ChunkType::ToolInputDelta)  // Arguments being streamed: {"x"
+        ->and($chunkTypes[3])->toBe(ChunkType::ToolInputDelta)  // More arguments: :3
+        ->and($chunkTypes[4])->toBe(ChunkType::ToolInputDelta)  // More arguments: ,
+        ->and($chunkTypes[5])->toBe(ChunkType::ToolInputDelta)  // More arguments: "y"
+        ->and($chunkTypes[6])->toBe(ChunkType::ToolInputDelta)  // More arguments: :4
+        ->and($chunkTypes[7])->toBe(ChunkType::ToolInputEnd)    // Final arguments: } (JSON now complete and parseable)
+        ->and($chunkTypes[8])->toBe(ChunkType::ToolInputDelta)  // Empty delta with finish_reason (isFinal=true)
+        ->and($chunkTypes[9])->toBe(ChunkType::MessageEnd);     // Message end in flush
 
     // Verify the final chunk has tool calls
     expect($finalChunk)->not->toBeNull();

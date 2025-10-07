@@ -152,6 +152,9 @@ class OpenAIChat extends AbstractLLM
         return new ChatStreamResult(function () use ($response): Generator {
             $contentSoFar = '';
             $toolCallsSoFar = [];
+            $isActiveText = false;
+            $finalFinishReason = null;
+            $finalUsage = null;
 
             /** @var \OpenAI\Responses\Chat\CreateStreamedResponse $chunk */
             foreach ($response as $chunk) {
@@ -160,28 +163,72 @@ class OpenAIChat extends AbstractLLM
                     ? $this->mapUsage($chunk->usage)
                     : null;
 
+                if ($usage !== null) {
+                    $finalUsage = $usage;
+                }
+
                 // There may not be a choice, when for example the usage is returned at the end of the stream.
                 if ($chunk->choices !== []) {
                     // we only handle a single choice for now when streaming
                     $choice = $chunk->choices[0];
+
+                    $finishReason = static::mapFinishReason($choice->finishReason ?? null);
+
+                    if ($finishReason !== null) {
+                        $finalFinishReason = $finishReason;
+                    }
+
+                    // Determine chunk type BEFORE updating tracking state
+                    // Don't pass finish_reason to the resolver - we'll handle Done in the flush phase
+                    $chunkType = $this->resolveOpenAIChunkType(
+                        $choice,
+                        $contentSoFar,
+                        $toolCallsSoFar,
+                        $isActiveText,
+                        null,
+                        $finishReason,
+                    );
+
+                    // Now update content and tool call tracking
                     $contentSoFar .= $choice->delta->content;
 
                     // Track tool calls across chunks
                     foreach ($choice->delta->toolCalls as $toolCall) {
-                        // If this chunk has an ID and name, it's the start of a new tool call
-                        if ($toolCall->id !== null && $toolCall->function->name !== null) {
-                            $toolCallsSoFar[] = [
-                                'id' => $toolCall->id,
-                                'function' => [
-                                    'name' => $toolCall->function->name,
-                                    'arguments' => $toolCall->function->arguments,
-                                ],
-                            ];
+                        $index = $toolCall->index ?? 0;
+
+                        // Tool call start: OpenAI returns all information except the arguments in the first chunk
+                        if (!isset($toolCallsSoFar[$index])) {
+                            if ($toolCall->id !== null && $toolCall->function->name !== null) {
+                                $toolCallsSoFar[$index] = [
+                                    'id' => $toolCall->id,
+                                    'function' => [
+                                        'name' => $toolCall->function->name,
+                                        'arguments' => $toolCall->function->arguments ?? '',
+                                    ],
+                                    'hasFinished' => false,
+                                ];
+
+                                // Check if tool call is complete (some providers send the full tool call in one chunk)
+                                if ($this->isParsableJson($toolCallsSoFar[$index]['function']['arguments'])) {
+                                    $toolCallsSoFar[$index]['hasFinished'] = true;
+                                }
+                            }
+
+                            continue;
                         }
-                        // If it has arguments, it belongs to the last tool call
-                        elseif ($toolCall->function->arguments !== '' && $toolCallsSoFar !== []) {
-                            $lastIndex = count($toolCallsSoFar) - 1;
-                            $toolCallsSoFar[$lastIndex]['function']['arguments'] .= $toolCall->function->arguments;
+
+                        // Existing tool call, merge if not finished
+                        if ($toolCallsSoFar[$index]['hasFinished']) {
+                            continue;
+                        }
+
+                        if ($toolCall->function->arguments !== '') {
+                            $toolCallsSoFar[$index]['function']['arguments'] .= $toolCall->function->arguments;
+
+                            // Check if tool call is complete
+                            if ($this->isParsableJson($toolCallsSoFar[$index]['function']['arguments'])) {
+                                $toolCallsSoFar[$index]['hasFinished'] = true;
+                            }
                         }
                     }
 
@@ -205,45 +252,98 @@ class OpenAIChat extends AbstractLLM
                             ->values()
                             ->all(),
                     );
+
+                    // Update isActiveText flag after determining chunk type
+                    if ($chunkType === ChunkType::TextStart) {
+                        $isActiveText = true;
+                    }
+
+                    // This is the last content chunk if we have a finish reason
+                    $isLastContentChunk = $finishReason !== null;
+
+                    $chatGenerationChunk = new ChatGenerationChunk(
+                        id: $chunk->id,
+                        message: new AssistantMessage(
+                            content: $choice->delta->content ?? null,
+                            toolCalls: $accumulatedToolCallsSoFar ?? null,
+                            metadata: new ResponseMetadata(
+                                id: $chunk->id,
+                                model: $this->model,
+                                provider: $this->modelProvider,
+                                finishReason: $finishReason,
+                                usage: $usage,
+                            ),
+                        ),
+                        index: $choice->index ?? 0,
+                        createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
+                        type: $chunkType,
+                        finishReason: $finishReason,
+                        usage: $usage,
+                        contentSoFar: $contentSoFar,
+                        isFinal: $isLastContentChunk,
+                    );
+
+                    $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
+
+                    $this->dispatchEvent(
+                        $chatGenerationChunk->isFinal
+                            ? new ChatModelEnd($chatGenerationChunk)
+                            : new ChatModelStream($chatGenerationChunk)
+                    );
+
+                    yield $chatGenerationChunk;
                 }
+            }
 
-                $finishReason = static::mapFinishReason($choice->finishReason ?? null);
-
-                // Determine chunk type based on OpenAI streaming patterns
-                $chunkType = $this->resolveOpenAIChunkType($choice, $contentSoFar, $finishReason);
-
-                $chatGenerationChunk = new ChatGenerationChunk(
-                    id: $chunk->id,
+            // Flush phase: emit text-end and done
+            if ($isActiveText) {
+                $textEndChunk = new ChatGenerationChunk(
+                    id: '',
                     message: new AssistantMessage(
-                        content: $choice->delta->content ?? null,
-                        toolCalls: $accumulatedToolCallsSoFar ?? null,
+                        content: null,
                         metadata: new ResponseMetadata(
-                            id: $chunk->id,
+                            id: '',
                             model: $this->model,
                             provider: $this->modelProvider,
-                            finishReason: $finishReason,
-                            usage: $usage,
+                            finishReason: null,
+                            usage: null,
                         ),
                     ),
-                    index: $choice->index ?? 0,
-                    createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
-                    type: $chunkType,
-                    finishReason: $finishReason,
-                    usage: $usage,
+                    index: 0,
+                    createdAt: new DateTimeImmutable(),
+                    type: ChunkType::TextEnd,
+                    finishReason: null,
+                    usage: null,
                     contentSoFar: $contentSoFar,
-                    isFinal: $finishReason !== null,
+                    isFinal: false,
                 );
 
-                $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
-
-                $this->dispatchEvent(
-                    $chatGenerationChunk->isFinal
-                        ? new ChatModelEnd($chatGenerationChunk)
-                        : new ChatModelStream($chatGenerationChunk),
-                );
-
-                yield $chatGenerationChunk;
+                yield $textEndChunk;
             }
+
+            // Emit the final MessageEnd chunk (not marked as final since the last content chunk was already final)
+            $messageEndChunk = new ChatGenerationChunk(
+                id: '',
+                message: new AssistantMessage(
+                    content: null,
+                    metadata: new ResponseMetadata(
+                        id: '',
+                        model: $this->model,
+                        provider: $this->modelProvider,
+                        finishReason: $finalFinishReason,
+                        usage: $finalUsage,
+                    ),
+                ),
+                index: 0,
+                createdAt: new DateTimeImmutable(),
+                type: ChunkType::MessageEnd,
+                finishReason: $finalFinishReason,
+                usage: $finalUsage,
+                contentSoFar: $contentSoFar,
+                isFinal: false, // Not final - the last content chunk was already marked as final
+            );
+
+            yield $messageEndChunk;
         });
     }
 
@@ -254,45 +354,66 @@ class OpenAIChat extends AbstractLLM
      * information that is lost after constructing the ChatGenerationChunk. This allows
      * for more accurate chunk type detection than the generic fallback in ChatGenerationChunk.
      *
-     * For example:
-     * - We can detect if delta.role is present (first chunk)
-     * - We can distinguish between tool call start (has ID+name) vs delta (only arguments)
-     * - We can detect the first text content vs subsequent content
+     * Follows Vercel AI SDK's chunk type mapping logic:
+     * - Tracks isActiveText to emit text-start only once
+     * - Detects tool call start by checking if toolCalls[index] is null
+     * - Emits tool-input-end when arguments become parseable JSON
+     * - Handles finish_reason to emit appropriate end events
+     *
+     * @param array<int, array{id: string, function: array{name: string, arguments: string}, hasFinished: bool}> $toolCallsSoFar
      */
     protected function resolveOpenAIChunkType(
         CreateStreamedResponseChoice $choice,
         string $contentSoFar,
+        array $toolCallsSoFar,
+        bool $isActiveText,
         ?FinishReason $finishReason,
     ): ChunkType {
-        // If this is the final chunk (has finish_reason)
-        if ($finishReason !== null) {
-            return match ($finishReason) {
-                FinishReason::ToolCalls => ChunkType::ToolInputEnd,
-                default => ChunkType::Done,
-            };
-        }
-
         // Check if this chunk contains the assistant role (first chunk)
         if (isset($choice->delta->role) && $choice->delta->role === 'assistant') {
             return ChunkType::MessageStart;
         }
 
-        // Check if this chunk starts a tool call (has tool call with ID and name)
-        foreach ($choice->delta->toolCalls as $toolCall) {
-            if ($toolCall->id !== null && $toolCall->function->name !== null) {
-                return ChunkType::ToolInputStart;
-            }
+        // Process tool calls following Vercel's logic
+        if ($choice->delta->toolCalls !== []) {
+            foreach ($choice->delta->toolCalls as $toolCall) {
+                $index = $toolCall->index ?? 0;
 
-            // If it has arguments but no ID/name, it's continuing tool input
-            if ($toolCall->function->arguments !== '') {
-                return ChunkType::ToolInputDelta;
+                // Tool call start: OpenAI returns all information except the arguments in the first chunk
+                if (!isset($toolCallsSoFar[$index])) {
+                    if ($toolCall->id !== null && $toolCall->function->name !== null) {
+                        return ChunkType::ToolInputStart;
+                    }
+                }
+
+                // Existing tool call, check if it's finished
+                if (isset($toolCallsSoFar[$index])) {
+                    $existingToolCall = $toolCallsSoFar[$index];
+
+                    // Skip if already finished
+                    if ($existingToolCall['hasFinished']) {
+                        continue;
+                    }
+
+                    // If we have arguments in this delta
+                    if ($toolCall->function->arguments !== '') {
+                        // Check if the accumulated arguments (including this delta) are now parseable JSON
+                        $accumulatedArgs = $existingToolCall['function']['arguments'] . $toolCall->function->arguments;
+                        if ($this->isParsableJson($accumulatedArgs)) {
+                            return ChunkType::ToolInputEnd;
+                        }
+
+                        // Otherwise it's a delta
+                        return ChunkType::ToolInputDelta;
+                    }
+                }
             }
         }
 
         // Check if we have text content
         if (isset($choice->delta->content) && $choice->delta->content !== null && $choice->delta->content !== '') {
-            // If this is the first text content, it's text start
-            if ($contentSoFar === $choice->delta->content) {
+            // If text streaming hasn't started yet, this is text start
+            if (!$isActiveText) {
                 return ChunkType::TextStart;
             }
 
@@ -301,7 +422,27 @@ class OpenAIChat extends AbstractLLM
         }
 
         // Default fallback - this handles empty deltas and other cases
-        return ChunkType::TextDelta;
+        // If we have tool calls accumulated, empty delta is ToolInputDelta
+        // Otherwise, it's TextDelta (for text responses)
+        return $toolCallsSoFar !== [] ? ChunkType::ToolInputDelta : ChunkType::TextDelta;
+    }
+
+    /**
+     * Check if a string is parseable JSON.
+     */
+    protected function isParsableJson(string $value): bool
+    {
+        if ($value === '') {
+            return false;
+        }
+
+        try {
+            json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+
+            return true;
+        } catch (\JsonException) {
+            return false;
+        }
     }
 
     /**

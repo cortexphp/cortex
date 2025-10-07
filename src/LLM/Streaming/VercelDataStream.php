@@ -9,8 +9,9 @@ use Illuminate\Support\Js;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
+use Cortex\LLM\Contracts\StreamingProtocol;
 
-class VercelDataStream
+class VercelDataStream implements StreamingProtocol
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {
@@ -42,7 +43,7 @@ class VercelDataStream
         };
     }
 
-    protected function mapChunkToPayload(ChatGenerationChunk $chunk): array
+    public function mapChunkToPayload(ChatGenerationChunk $chunk): array
     {
         $payload = [
             'type' => $this->mapChunkTypeToVercelType($chunk->type),
