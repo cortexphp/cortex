@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Cortex\LLM\Drivers;
+namespace Cortex\LLM\Drivers\OpenAI\Responses;
 
 use Generator;
 use Throwable;
 use JsonException;
 use DateTimeImmutable;
-use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;
 use Cortex\LLM\Data\ToolCall;
@@ -48,6 +47,7 @@ use OpenAI\Responses\Responses\Streaming\OutputItem;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use OpenAI\Responses\Responses\Output\OutputReasoning;
 use OpenAI\Responses\Responses\Streaming\OutputTextDelta;
+use Cortex\LLM\Drivers\OpenAI\Responses\Concerns\MapsUsage;
 use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
 use OpenAI\Responses\Responses\Output\OutputMessageContentRefusal;
 use OpenAI\Responses\Responses\Streaming\ReasoningSummaryTextDelta;
@@ -57,10 +57,12 @@ use OpenAI\Testing\Responses\Fixtures\Responses\CreateResponseFixture;
 
 class OpenAIResponses extends AbstractLLM
 {
+    use MapsUsage;
+
     public function __construct(
         protected readonly ClientContract $client,
         protected string $model,
-        protected ModelProvider $modelProvider,
+        protected ModelProvider $modelProvider = ModelProvider::OpenAI,
     ) {
         parent::__construct($model, $modelProvider);
     }
@@ -150,7 +152,6 @@ class OpenAIResponses extends AbstractLLM
                 ),
                 id: $outputMessage->id,
             ),
-            index: 0,
             createdAt: DateTimeImmutable::createFromFormat('U', (string) $response->createdAt),
             finishReason: $finishReason,
         );
@@ -161,7 +162,7 @@ class OpenAIResponses extends AbstractLLM
         $rawResponse = $response->toArray();
 
         $result = new ChatResult(
-            [$generation],
+            $generation,
             $usage,
             $rawResponse, // @phpstan-ignore argument.type
         );
@@ -327,7 +328,6 @@ class OpenAIResponses extends AbstractLLM
                         ),
                         id: $messageId,
                     ),
-                    index: 0,
                     createdAt: $responseCreatedAt !== null
                         ? DateTimeImmutable::createFromFormat('U', (string) $responseCreatedAt)
                         : new DateTimeImmutable(),
@@ -340,11 +340,7 @@ class OpenAIResponses extends AbstractLLM
 
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
 
-                $this->dispatchEvent(
-                    $chatGenerationChunk->isFinal
-                        ? new ChatModelEnd($chatGenerationChunk)
-                        : new ChatModelStream($chatGenerationChunk),
-                );
+                $this->dispatchEvent(new ChatModelStream($chatGenerationChunk));
 
                 yield $chatGenerationChunk;
             }
@@ -408,22 +404,6 @@ class OpenAIResponses extends AbstractLLM
             // Default fallback for unknown events
             default => ChunkType::TextDelta,
         };
-    }
-
-    /**
-     * Map the OpenAI usage response to a Usage object.
-     */
-    protected function mapUsage(CreateResponseUsage $usage): Usage
-    {
-        return new Usage(
-            promptTokens: $usage->inputTokens,
-            completionTokens: $usage->outputTokens,
-            cachedTokens: $usage->inputTokensDetails?->cachedTokens,
-            reasoningTokens: $usage->outputTokensDetails?->reasoningTokens,
-            totalTokens: $usage->totalTokens,
-            inputCost: $this->modelProvider->inputCostForTokens($this->model, $usage->inputTokens),
-            outputCost: $this->modelProvider->outputCostForTokens($this->model, $usage->outputTokens),
-        );
     }
 
     /**
@@ -554,7 +534,7 @@ class OpenAIResponses extends AbstractLLM
 
     protected static function mapFinishReason(?string $finishReason): ?FinishReason
     {
-        if ($finishReason === null || $finishReason === 'in_progress' || $finishReason === 'incomplete') {
+        if (in_array($finishReason, [null, 'in_progress', 'incomplete'], true)) {
             return null;
         }
 

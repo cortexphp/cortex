@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cortex\Tests\Unit\LLM\Drivers;
+namespace Cortex\Tests\Unit\LLM\Drivers\OpenAI;
 
 use Cortex\LLM\Data\Usage;
 use Cortex\Attributes\Tool;
@@ -10,14 +10,15 @@ use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Exceptions\LLMException;
+use Cortex\LLM\Data\ChatGeneration;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
-use Cortex\LLM\Drivers\OpenAIResponses;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use OpenAI\Responses\Responses\CreateResponse;
+use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
 
 test('it responds to messages', function (): void {
     $llm = OpenAIResponses::fake([
@@ -60,7 +61,7 @@ test('it responds to messages', function (): void {
 
     expect($result)->toBeInstanceOf(ChatResult::class)
         ->and($result->rawResponse)->toBeArray()->not->toBeEmpty()
-        ->and($result->generations)->toHaveCount(1)
+        ->and($result->generation)->toBeInstanceOf(ChatGeneration::class)
         ->and($result->generation->message)->toBeInstanceOf(AssistantMessage::class)
         ->and($result->generation->message->text())->toContain('I am doing well, thank you for asking!');
 });

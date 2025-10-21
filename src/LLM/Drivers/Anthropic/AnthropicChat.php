@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cortex\LLM\Drivers;
+namespace Cortex\LLM\Drivers\Anthropic;
 
 use Generator;
 use Throwable;
@@ -15,6 +15,7 @@ use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\ToolChoice;
 use Anthropic\Testing\ClientFake;
 use Cortex\Events\ChatModelError;
@@ -148,7 +149,6 @@ class AnthropicChat extends AbstractLLM
                     usage: $usage,
                 ),
             ),
-            index: 0,
             createdAt: new DateTimeImmutable(),
             finishReason: $finishReason,
         );
@@ -156,7 +156,7 @@ class AnthropicChat extends AbstractLLM
         $generation = $this->applyOutputParserIfApplicable($generation);
 
         $result = new ChatResult(
-            [$generation],
+            $generation,
             $usage,
             $response->toArray(), // @phpstan-ignore argument.type
         );
@@ -255,7 +255,7 @@ class AnthropicChat extends AbstractLLM
                         collect($toolCallsSoFar)
                             ->map(function (array $toolCall): ToolCall {
                                 try {
-                                    $arguments = json_decode($toolCall['function']['arguments'], true, flags: JSON_THROW_ON_ERROR);
+                                    $arguments = json_decode((string) $toolCall['function']['arguments'], true, flags: JSON_THROW_ON_ERROR);
                                 } catch (JsonException) {
                                     $arguments = [];
                                 }
@@ -286,8 +286,8 @@ class AnthropicChat extends AbstractLLM
                             usage: $usage,
                         ),
                     ),
-                    index: 0,
                     createdAt: new DateTimeImmutable(),
+                    type: ChunkType::TextDelta, // TODO
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,
@@ -296,11 +296,7 @@ class AnthropicChat extends AbstractLLM
 
                 $chunk = $this->applyOutputParserIfApplicable($chunk);
 
-                $this->dispatchEvent(
-                    $chunk->isFinal
-                        ? new ChatModelEnd($chunk)
-                        : new ChatModelStream($chunk),
-                );
+                $this->dispatchEvent(new ChatModelStream($chunk));
 
                 yield $chunk;
             }

@@ -31,7 +31,6 @@ test('parses AssistantMessage content to enum', function (): void {
     $parser = new EnumOutputParser(TestEnum::class);
     $generation = new ChatGeneration(
         message: new AssistantMessage(content: 'two'),
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );
@@ -47,7 +46,6 @@ test('parses json output with class basename key', function (): void {
         message: new AssistantMessage(content: json_encode([
             'TestEnum' => 'three',
         ])),
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );
@@ -70,7 +68,6 @@ test('throws exception when json output does not contain enum value', function (
         message: new AssistantMessage(content: json_encode([
             'OtherKey' => 'one',
         ])),
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );

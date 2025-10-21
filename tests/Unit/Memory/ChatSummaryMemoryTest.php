@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Memory;
 
 use OpenAI\Testing\ClientFake;
-use Cortex\LLM\Drivers\OpenAIChat;
 use Cortex\Memory\ChatSummaryMemory;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use OpenAI\Responses\Chat\CreateResponse;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 
 test('messages can be added to memory', function (): void {
     $client = new ClientFake([

@@ -6,7 +6,6 @@ use Cortex\Cortex;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\Facades\ModelInfo;
-use Cortex\Events\ChatModelEnd;
 use Cortex\Tasks\Enums\TaskType;
 use Cortex\Events\ChatModelStart;
 use Cortex\JsonSchema\SchemaFactory;
@@ -94,13 +93,13 @@ test('audio', function (): void {
 })->skip();
 
 test('piping tasks with structured output', function (): void {
-    Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
-        dump($event->parameters);
-    });
+    // Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
+    //     dump($event->parameters);
+    // });
 
-    Event::listen(ChatModelEnd::class, function (ChatModelEnd $event): void {
-        dump($event->result);
-    });
+    // Event::listen(ChatModelEnd::class, function (ChatModelEnd $event): void {
+    //     dump($event->result);
+    // });
 
     // $generateStoryIdea = task('generate_story_idea', TaskType::Structured)
     //     // ->llm('ollama', 'qwen2.5:14b')
@@ -115,7 +114,7 @@ test('piping tasks with structured output', function (): void {
     ]);
 
     $generateStoryIdea = $prompt->llm('openai', function (LLMContract $llm): LLMContract {
-        return $llm->withModel('gpt-5-mini')
+        return $llm->withModel('gpt-4o-mini')
             ->withStructuredOutput(
                 output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
                 outputMode: StructuredOutputMode::Auto,
@@ -139,7 +138,12 @@ test('piping tasks with structured output', function (): void {
     foreach ($generateStoryIdea->stream([
         'topic' => 'a dragon',
     ]) as $chunk) {
-        dump($chunk->parsedOutput);
+        dump(sprintf('TYPE: %s', $chunk->type->value));
+        dump(sprintf('CONTENT: %s', $chunk->message->content));
+        dump(sprintf('FINISH REASON: %s', $chunk->finishReason?->value));
+        dump(sprintf('USAGE: %s', json_encode($chunk->usage?->toArray())));
+        dump(sprintf('IS FINAL: %s', (bool) $chunk->isFinal));
+        dump('--------------------------------');
     }
 
     dd('done');

@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Cortex\LLM\Data;
 
 use DateTimeImmutable;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\FinishReason;
 use Illuminate\Support\LazyCollection;
 use Cortex\LLM\Streaming\AgUiDataStream;
 use Cortex\LLM\Streaming\VercelDataStream;
 use Cortex\LLM\Streaming\VercelTextStream;
-use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Contracts\StreamingProtocol;
+use Cortex\LLM\Data\Messages\AssistantMessage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -77,8 +78,8 @@ class ChatStreamResult extends LazyCollection
                 $chunk = new ChatGenerationChunk(
                     id: 'fake-' . $index,
                     message: new AssistantMessage($chunk, $toolCalls),
-                    index: $index,
                     createdAt: new DateTimeImmutable(),
+                    type: ChunkType::TextDelta,
                     finishReason: $isFinal ? FinishReason::Stop : null,
                     usage: new Usage(
                         promptTokens: 0,

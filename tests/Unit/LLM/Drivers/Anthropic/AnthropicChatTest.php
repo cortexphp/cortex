@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cortex\Tests\Unit\LLM\Drivers;
+namespace Cortex\Tests\Unit\LLM\Drivers\Anthropic;
 
 use Cortex\Cortex;
 use Cortex\LLM\Data\Usage;
@@ -12,7 +12,6 @@ use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\LLM\Data\ChatStreamResult;
-use Cortex\LLM\Drivers\AnthropicChat;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
@@ -20,6 +19,7 @@ use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\Tasks\Enums\StructuredOutputMode;
 use Anthropic\Responses\Meta\MetaInformation;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Anthropic\Responses\Messages\CreateResponse as ChatCreateResponse;
 use Anthropic\Responses\Messages\CreateStreamedResponse as ChatCreateStreamedResponse;
@@ -56,7 +56,7 @@ test('it responds to messages', function (): void {
 
 test('it can stream', function (): void {
     $llm = AnthropicChat::fake([
-        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../fixtures/anthropic/chat-stream.txt', 'r')),
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/anthropic/chat-stream.txt', 'r')),
     ]);
 
     $llm->withStreaming();
@@ -219,7 +219,7 @@ test('it can use structured output using the schema tool', function (): void {
 
 test('it can stream with structured output', function (): void {
     $llm = AnthropicChat::fake([
-        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../fixtures/anthropic/chat-stream-json.txt', 'r')),
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/anthropic/chat-stream-json.txt', 'r')),
     ], 'claude-3-5-sonnet-20241022');
 
     $llm->addFeature(ModelFeature::StructuredOutput);
@@ -267,7 +267,7 @@ test('it can stream with structured output', function (): void {
 
 test('it can stream with tool calls', function (): void {
     $llm = AnthropicChat::fake([
-        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../fixtures/anthropic/chat-stream-tool-calls.txt', 'r')),
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/anthropic/chat-stream-tool-calls.txt', 'r')),
     ], 'claude-3-5-sonnet-20241022');
 
     $llm->addFeature(ModelFeature::ToolCalling);

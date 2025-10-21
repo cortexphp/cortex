@@ -59,4 +59,13 @@ enum ChunkType: string
 
     /** Indicates that an error occurred during streaming. */
     case Error = 'error';
+
+    public function isText(): bool
+    {
+        return in_array($this, [
+            self::TextStart,
+            self::TextDelta,
+            self::TextEnd,
+        ], true);
+    }
 }

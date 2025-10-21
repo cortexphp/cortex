@@ -64,4 +64,3 @@ class VercelTextStream implements StreamingProtocol
         ], true);
     }
 }
-

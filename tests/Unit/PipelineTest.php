@@ -18,7 +18,6 @@ use Cortex\Events\PipelineError;
 use Cortex\Events\PipelineStart;
 use Cortex\LLM\Drivers\FakeChat;
 use League\Event\EventDispatcher;
-use Cortex\LLM\Drivers\OpenAIChat;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGeneration;
 use Cortex\LLM\Data\ToolCallCollection;
@@ -29,6 +28,7 @@ use Cortex\OutputParsers\JsonOutputParser;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\OutputParsers\StringOutputParser;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\OutputParsers\JsonOutputToolsParser;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 use OpenAI\Responses\Chat\CreateStreamedResponse;
@@ -336,7 +336,7 @@ test('it can run a pipeline via chat with event listeners', function (): void {
     $prompt = new ChatPromptTemplate([new UserMessage('Tell me a joke about {topic}')]);
     $model = new FakeChat([
         ChatGeneration::fromMessage(
-            new AssistantMessage("Why did the dog sit in the shade? Because he didn't want to be a hot dog!"),
+            new AssistantMessage("Why did the dog sit in the shade? Because it didn't want to be a hot dog!"),
         ),
     ]);
     $outputParser = new StringOutputParser();
@@ -365,7 +365,7 @@ test('it can run a pipeline via chat with event listeners', function (): void {
         expect($event->payload)->toBe([
             'topic' => 'dogs',
         ]);
-        expect($event->result)->toBe("Why did the dog sit in the shade? Because he didn't want to be a hot dog!");
+        expect($event->result)->toBe("Why did the dog sit in the shade? Because it didn't want to be a hot dog!");
     });
 
     $pipeline->setEventDispatcher($eventDispatcher);
@@ -374,7 +374,7 @@ test('it can run a pipeline via chat with event listeners', function (): void {
         'topic' => 'dogs',
     ]);
 
-    expect($result)->toBe("Why did the dog sit in the shade? Because he didn't want to be a hot dog!");
+    expect($result)->toBe("Why did the dog sit in the shade? Because it didn't want to be a hot dog!");
     expect($startCalled)->toBeTrue();
     expect($endCalled)->toBeTrue();
 });
@@ -418,7 +418,7 @@ test('it can run a pipeline via chat without an output parser', function (): voi
     $prompt = new ChatPromptTemplate([new UserMessage('Tell me a joke about {topic}')]);
     $model = new FakeChat([
         ChatGeneration::fromMessage(
-            new AssistantMessage("Why did the dog sit in the shade? Because he didn't want to be a hot dog!"),
+            new AssistantMessage("Why did the dog sit in the shade? Because it didn't want to be a hot dog!"),
         ),
     ]);
 
@@ -429,7 +429,7 @@ test('it can run a pipeline via chat without an output parser', function (): voi
     ]);
 
     expect($result)->toBeInstanceOf(ChatResult::class);
-    expect($result->generation->message->text())->toBe("Why did the dog sit in the shade? Because he didn't want to be a hot dog!");
+    expect($result->generation->message->text())->toBe("Why did the dog sit in the shade? Because it didn't want to be a hot dog!");
 });
 
 test('it can run a pipeline with a prompt that returns json', function (): void {
@@ -439,7 +439,7 @@ test('it can run a pipeline with a prompt that returns json', function (): void 
             new AssistantMessage('```json
             {
                 "setup": "Why did the dog sit in the shade?",
-                "punchline": "Because he didn\'t want to be a hot dog!"
+                "punchline": "Because it didn\'t want to be a hot dog!"
             }
             ```'),
         ),
@@ -458,7 +458,7 @@ test('it can run a pipeline with a prompt that returns json', function (): void 
 
     expect($result)->toBeArray();
     expect($result['setup'])->toBe('Why did the dog sit in the shade?');
-    expect($result['punchline'])->toBe("Because he didn't want to be a hot dog!");
+    expect($result['punchline'])->toBe("Because it didn't want to be a hot dog!");
 });
 
 test('it can run a pipeline with a closure added', function (): void {
@@ -468,7 +468,7 @@ test('it can run a pipeline with a closure added', function (): void {
             new AssistantMessage('```json
             {
                 "setup": "Why did the dog sit in the shade?",
-                "punchline": "Because he didn\'t want to be a hot dog!"
+                "punchline": "Because it didn\'t want to be a hot dog!"
             }
             ```'),
         ),
@@ -483,7 +483,7 @@ test('it can run a pipeline with a closure added', function (): void {
         'topic' => 'dogs',
     ]);
 
-    expect($result)->toBe("Why did the dog sit in the shade? | Because he didn't want to be a hot dog!");
+    expect($result)->toBe("Why did the dog sit in the shade? | Because it didn't want to be a hot dog!");
 });
 
 test('it throws an exception if the prompt template input is given and not an array', function (): void {
@@ -527,7 +527,7 @@ test('it can stream a pipeline with a json output parser via chat', function ():
 
     expect($final)->toBeArray();
     expect($final['setup'])->toBe('Why did the dog sit in the shade?');
-    expect($final['punchline'])->toBe("Because he didn't want to be a hot dog!");
+    expect($final['punchline'])->toBe("Because it didn't want to be a hot dog!");
 });
 
 test('it can stream a pipeline with a string output parser', function (): void {
@@ -556,7 +556,7 @@ test('it can stream a pipeline with a string output parser', function (): void {
         return $carry . $chunk;
     }, '');
 
-    expect($final)->toBe('{"setup": "Why did the dog sit in the shade?", "punchline": "Because he didn\'t want to be a hot dog!"}');
+    expect($final)->toBe('{"setup":"Why did the dog sit in the shade?","punchline":"Because it didn\'t want to be a hot dog!"}');
 });
 
 test('it can run tools', function (): void {

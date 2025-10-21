@@ -31,7 +31,7 @@ class AgentsController extends Controller
                         vsprintf('{"location": "%s", "conditions": "%s", "temperature": %s, "unit": "celsius"}', [
                             $location,
                             Arr::random(['sunny', 'cloudy', 'rainy', 'snowing']),
-                            random_int(10, 20),
+                            14,
                         ]),
                 ),
             ],

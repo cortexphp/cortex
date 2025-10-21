@@ -56,19 +56,16 @@ test('it can run with a schema output', function (): void {
     LLM::fake([
         new ChatGeneration(
             message: new AssistantMessage('{"Sentiment": "positive"}'),
-            index: 0,
             createdAt: new DateTimeImmutable(),
             finishReason: FinishReason::Stop,
         ),
         new ChatGeneration(
             message: new AssistantMessage('{"Sentiment": "negative"}'),
-            index: 1,
             createdAt: new DateTimeImmutable(),
             finishReason: FinishReason::Stop,
         ),
         new ChatGeneration(
             message: new AssistantMessage('{"Sentiment": "neutral"}'),
-            index: 2,
             createdAt: new DateTimeImmutable(),
             finishReason: FinishReason::Stop,
         ),

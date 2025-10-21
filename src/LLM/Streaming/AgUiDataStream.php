@@ -220,7 +220,7 @@ class AgUiDataStream implements StreamingProtocol
         if ($chunk->type === ChunkType::StepStart) {
             $events[] = [
                 'type' => 'StepStarted',
-                'stepName' => 'step_' . $chunk->index,
+                'stepName' => 'step_' . $chunk->id,
                 'timestamp' => $timestamp,
             ];
         }
@@ -228,7 +228,7 @@ class AgUiDataStream implements StreamingProtocol
         if ($chunk->type === ChunkType::StepEnd) {
             $events[] = [
                 'type' => 'StepFinished',
-                'stepName' => 'step_' . $chunk->index,
+                'stepName' => 'step_' . $chunk->id,
                 'timestamp' => $timestamp,
             ];
         }
@@ -299,4 +299,3 @@ class AgUiDataStream implements StreamingProtocol
         flush();
     }
 }
-

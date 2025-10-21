@@ -12,12 +12,12 @@ use Illuminate\Support\Str;
 use Cortex\LLM\Contracts\LLM;
 use InvalidArgumentException;
 use Illuminate\Support\Manager;
-use Cortex\LLM\Drivers\OpenAIChat;
 use OpenAI\Contracts\ClientContract;
-use Cortex\LLM\Drivers\AnthropicChat;
-use Cortex\LLM\Drivers\OpenAIResponses;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
+use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\Support\IlluminateEventDispatcherBridge;
+use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
 
 class LLMManager extends Manager
 {

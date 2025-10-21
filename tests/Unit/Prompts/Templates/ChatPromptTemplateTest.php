@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Prompts\Templates;
 
 use Cortex\LLM\Data\ChatResult;
-use Cortex\LLM\Drivers\OpenAIChat;
 use Illuminate\Support\Collection;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Prompts\Data\PromptMetadata;
@@ -14,6 +13,7 @@ use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\OutputParsers\JsonOutputParser;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;

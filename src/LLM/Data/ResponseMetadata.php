@@ -19,6 +19,7 @@ readonly class ResponseMetadata implements Arrayable
         public ModelProvider $provider,
         public ?FinishReason $finishReason = null,
         public ?Usage $usage = null,
+        public array $providerMetadata = [],
     ) {}
 
     /**
@@ -32,6 +33,7 @@ readonly class ResponseMetadata implements Arrayable
             'provider' => $this->provider->value,
             'finish_reason' => $this->finishReason?->value,
             'usage' => $this->usage?->toArray(),
+            'provider_metadata' => $this->providerMetadata,
         ];
     }
 }

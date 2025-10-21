@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Support;
 
 use Cortex\Support\Utils;
-use Cortex\LLM\Drivers\OpenAIChat;
-use Cortex\LLM\Drivers\AnthropicChat;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
+use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 
 test('can convert string to llm', function (string $input, string $instance, ModelProvider $provider, string $model): void {
     $llm = Utils::toLLM($input);

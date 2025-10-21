@@ -11,21 +11,26 @@ use Illuminate\Contracts\Support\Arrayable;
  */
 readonly class ChatResult implements Arrayable
 {
-    public ChatGeneration $generation;
-
     public mixed $parsedOutput;
 
     /**
-     * @param array<int, ChatGeneration> $generations
      * @param array<int, mixed> $rawResponse
      */
     public function __construct(
-        public array $generations,
+        public ChatGeneration $generation,
         public Usage $usage,
         public array $rawResponse = [],
     ) {
-        $this->generation = $generations[0];
-        $this->parsedOutput = $generations[0]->parsedOutput;
+        $this->parsedOutput = $this->generation->parsedOutput;
+    }
+
+    public function cloneWithGeneration(ChatGeneration $generation): self
+    {
+        return new self(
+            $generation,
+            $this->usage,
+            $this->rawResponse,
+        );
     }
 
     public function toArray(): array

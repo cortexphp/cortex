@@ -153,10 +153,18 @@ class Agent implements Pipeable
         $messages = $this->memory->getMessages()->merge($messages);
         $this->memory->setMessages($messages);
 
-        return $this->pipeline()->stream([
+        /** @var \Cortex\LLM\Data\ChatStreamResult $result */
+        $result = $this->pipeline()->stream([
             ...$input,
             'messages' => $this->memory->getMessages(),
         ]);
+
+        // Ensure that any nested ChatStreamResults are flattened
+        // so that the stream is a single stream of chunks.
+        // TODO: This breaks things like the JSON output parser.
+        // return $result->flatten();
+
+        return $result;
     }
 
     public function pipe(Pipeable|callable $pipeable): Pipeline

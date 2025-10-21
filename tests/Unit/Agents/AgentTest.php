@@ -58,34 +58,37 @@ test('it can create an agent with tools', function (): void {
                     vsprintf('{"location": "%s", "conditions": "%s", "temperature": %s, "unit": "celsius"}', [
                         $location,
                         Arr::random(['sunny', 'cloudy', 'rainy', 'snowing']),
-                        random_int(10, 20),
+                        14,
                     ]),
             ),
         ],
     );
 
-    $result = $agent->invoke([
+    // $result = $agent->invoke([
+    //     new UserMessage('What is the weather in London?'),
+    // ]);
+
+    // dump($result->generation->message->content());
+    // dump($agent->getMemory()->getMessages()->toArray());
+    // dd($agent->getUsage()->toArray());
+
+    // $result = $agent->invoke([
+    //     new UserMessage('What about Manchester?'),
+    // ]);
+
+    // dump($result->generation->message->content());
+    // dump($agent->getMemory()->getMessages()->toArray());
+
+    $result = $agent->stream([
         new UserMessage('What is the weather in London?'),
     ]);
 
-    dump($result->generation->message->content());
+    foreach ($result as $chunk) {
+        dump($chunk->type->value);
+        dump($chunk->contentSoFar);
+    }
+
     dump($agent->getMemory()->getMessages()->toArray());
-    // dd($agent->getUsage()->toArray());
-
-    $result = $agent->invoke([
-        new UserMessage('What about Manchester?'),
-    ]);
-
-    dump($result->generation->message->content());
-    dump($agent->getMemory()->getMessages()->toArray());
-
-    // $result = $agent->stream([
-    //     new UserMessage('When did sharks first appear?'),
-    // ]);
-
-    // foreach ($result as $chunk) {
-    //     dump($chunk->contentSoFar);
-    // }
 })->todo();
 
 test('it can create an agent with a prompt instance', function (): void {

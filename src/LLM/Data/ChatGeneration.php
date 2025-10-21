@@ -17,7 +17,6 @@ readonly class ChatGeneration implements Arrayable
 {
     public function __construct(
         public AssistantMessage $message,
-        public int $index,
         public DateTimeInterface $createdAt,
         public FinishReason $finishReason,
         public mixed $parsedOutput = null,
@@ -28,7 +27,6 @@ readonly class ChatGeneration implements Arrayable
     {
         return new self(
             $message,
-            $this->index,
             $this->createdAt,
             $this->finishReason,
             $this->parsedOutput,
@@ -40,7 +38,6 @@ readonly class ChatGeneration implements Arrayable
     {
         return new self(
             $this->message,
-            $this->index,
             $this->createdAt,
             $this->finishReason,
             $parsedOutput,
@@ -53,7 +50,6 @@ readonly class ChatGeneration implements Arrayable
         // TODO: move to FakeChatGeneration
         return new self(
             message: $message,
-            index: 0,
             createdAt: new DateTimeImmutable(),
             finishReason: $finishReason ?? FinishReason::Stop,
         );
@@ -62,12 +58,11 @@ readonly class ChatGeneration implements Arrayable
     public function toArray(): array
     {
         return [
-            'index' => $this->index,
-            'created_at' => $this->createdAt,
+            'message' => $this->message->toArray(),
             'finish_reason' => $this->finishReason->value,
             'parsed_output' => $this->parsedOutput,
             'output_parser_error' => $this->outputParserError,
-            'message' => $this->message,
+            'created_at' => $this->createdAt,
         ];
     }
 }

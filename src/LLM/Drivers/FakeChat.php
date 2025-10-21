@@ -71,7 +71,7 @@ class FakeChat extends AbstractLLM
 
         $currentGeneration = $currentGeneration->cloneWithMessage($message);
 
-        $result = new ChatResult([$currentGeneration], $usage);
+        $result = new ChatResult($currentGeneration, $usage);
 
         $this->dispatchEvent(new ChatModelEnd($result));
 
