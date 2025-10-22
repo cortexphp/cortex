@@ -13,6 +13,9 @@ use Illuminate\Contracts\Support\Arrayable;
  */
 readonly class ResponseMetadata implements Arrayable
 {
+    /**
+     * @param array<string, mixed> $providerMetadata
+     */
     public function __construct(
         public string $id,
         public string $model,

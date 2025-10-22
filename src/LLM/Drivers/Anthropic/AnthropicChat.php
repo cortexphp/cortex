@@ -52,7 +52,7 @@ class AnthropicChat extends AbstractLLM
     public function __construct(
         protected readonly ClientContract $client,
         protected string $model,
-        protected ModelProvider $modelProvider,
+        protected ModelProvider $modelProvider = ModelProvider::Anthropic,
     ) {
         parent::__construct($model, $modelProvider);
     }

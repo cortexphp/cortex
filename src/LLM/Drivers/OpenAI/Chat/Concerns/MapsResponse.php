@@ -19,8 +19,6 @@ trait MapsResponse
      */
     protected function mapResponse(CreateResponse $response): ChatResult
     {
-        /** @var \Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat $this */
-
         $choice = $response->choices[0];
 
         $usage = $this->mapUsage($response->usage);
@@ -34,7 +32,7 @@ trait MapsResponse
                 // ],
                 toolCalls: $this->mapToolCalls($choice->message->toolCalls),
                 metadata: new ResponseMetadata(
-                    id: $response->id,
+                    id: $response->id ?? 'unknown',
                     model: $response->model,
                     provider: $this->modelProvider,
                     finishReason: $finishReason,

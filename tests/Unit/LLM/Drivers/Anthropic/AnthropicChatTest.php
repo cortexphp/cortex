@@ -10,6 +10,7 @@ use Cortex\Attributes\Tool;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Data\FunctionCall;
+use Cortex\LLM\Data\ChatGeneration;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
@@ -43,8 +44,8 @@ test('it responds to messages', function (): void {
     expect($result)->toBeInstanceOf(ChatResult::class)
         ->and($result->rawResponse)
         ->toBeArray()->not->toBeEmpty()
-        ->and($result->generations)
-        ->toHaveCount(1)
+        ->and($result->generation)
+        ->toBeInstanceOf(ChatGeneration::class)
         ->and($result->generation->message)
         ->toBeInstanceOf(AssistantMessage::class)
         ->and($result->generation->message->content)

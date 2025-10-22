@@ -48,3 +48,12 @@ test('can convert string to llm', function (string $input, string $instance, Mod
         'model' => 'claude-3-7-sonnet-20250219',
     ],
 ]);
+
+test('can convert string to llm with custom separator', function (): void {
+    $llm = Utils::toLLM('openai/gpt-5', '/');
+
+    expect($llm)->toBeInstanceOf(OpenAIChat::class)
+        ->and($llm->getModelProvider())->toBe(ModelProvider::OpenAI)
+        ->and($llm->getModel())->toBe('gpt-5')
+        ->and($llm->getModelInfo()->name)->toBe('gpt-5');
+});
