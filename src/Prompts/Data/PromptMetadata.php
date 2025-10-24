@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Cortex\Prompts\Data;
 
+use Cortex\Facades\LLM;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Tasks\Enums\StructuredOutputMode;
+use Cortex\LLM\Contracts\LLM as LLMContract;
 
 readonly class PromptMetadata
 {
@@ -24,4 +26,40 @@ readonly class PromptMetadata
         public StructuredOutputMode $structuredOutputMode = StructuredOutputMode::Auto,
         public array $additional = [],
     ) {}
+
+    public function toLLM(): LLMContract
+    {
+        $llm = LLM::provider($this->provider);
+
+        if ($this->model !== null) {
+            $llm->withModel($this->model);
+        }
+
+        if ($this->parameters !== []) {
+            $llm->withParameters($this->parameters);
+        }
+
+        if ($this->tools !== []) {
+            $llm->withTools($this->tools);
+        }
+
+        if ($this->structuredOutput !== null) {
+            if ($this->structuredOutput instanceof StructuredOutputConfig) {
+                $llm->withStructuredOutput(
+                    $this->structuredOutput->schema,
+                    $this->structuredOutput->name,
+                    $this->structuredOutput->description,
+                    $this->structuredOutput->strict,
+                    $this->structuredOutputMode,
+                );
+            } else {
+                $llm->withStructuredOutput(
+                    output: $this->structuredOutput,
+                    outputMode: $this->structuredOutputMode,
+                );
+            }
+        }
+
+        return $llm;
+    }
 }

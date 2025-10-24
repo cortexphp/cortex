@@ -40,6 +40,8 @@ trait BuildsPrompts
     }
 
     /**
+     * Define the metadata for the prompt.
+     *
      * @param array<string, mixed> $parameters
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string> $tools
      * @param array<string, mixed> $additional

@@ -94,8 +94,10 @@ trait MapsResponse
 
         $generation = $this->applyOutputParserIfApplicable($generation);
 
-        /** @var array<string, mixed> $rawResponse */
-        $rawResponse = $response->toArray();
+        /** @var array<string, mixed>|null $rawResponse */
+        $rawResponse = $this->includeRaw
+            ? $response->toArray()
+            : null;
 
         return new ChatResult(
             $generation,

@@ -155,7 +155,8 @@ trait MapsStreamResponse
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,
-                    isFinal: $isLastContentChunk,
+                    isFinal: $isLastContentChunk && $usage !== null,
+                    rawChunk: $this->includeRaw ? $chunk->toArray() : null,
                 );
 
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);

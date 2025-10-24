@@ -5,36 +5,63 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Agents;
 
 use Cortex\Agents\Agent;
+use Cortex\Prompts\Prompt;
 use Illuminate\Support\Arr;
 use Cortex\Events\ChatModelEnd;
 use Cortex\Events\ChatModelStart;
+use Cortex\JsonSchema\SchemaFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Event;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Data\Messages\SystemMessage;
 
 use function Cortex\Support\llm;
 use function Cortex\Support\tool;
 
 test('it can create an agent', function (): void {
+    // $agent = new Agent(
+    //     name: 'History Tutor',
+    //     prompt: 'You provide assistance with historical queries. Explain important events and context clearly.',
+    //     llm: llm('ollama', 'qwen2.5:14b'),
+    // );
+
     $agent = new Agent(
-        name: 'History Tutor',
-        prompt: 'You provide assistance with historical queries. Explain important events and context clearly.',
-        llm: llm('ollama', 'qwen2.5:14b'),
+        name: 'Comedian',
+        prompt: Prompt::builder()
+            ->messages([
+                new SystemMessage('You are a comedian.'),
+                new UserMessage('Tell me a joke about {topic}.'),
+            ])
+            ->metadata(
+                provider: 'ollama',
+                model: 'qwen2.5:14b',
+                structuredOutput: SchemaFactory::object()->properties(
+                    SchemaFactory::string('setup')->required(),
+                    SchemaFactory::string('punchline')->required(),
+                ),
+            ),
+        // llm: 'ollama:gpt-oss:20b',
+        // output: SchemaFactory::object()->properties(
+        //     SchemaFactory::string('setup')->required(),
+        //     SchemaFactory::string('punchline')->required(),
+        // ),
     );
 
-    $result = $agent->invoke([
-        new UserMessage('When did sharks first appear?'),
-    ]);
-
-    dd($result);
-
-    // $result = $agent->stream([
+    // $result = $agent->invoke([
     //     new UserMessage('When did sharks first appear?'),
     // ]);
 
-    // foreach ($result as $chunk) {
-    //     dump($chunk->contentSoFar);
-    // }
+    // dd($result);
+
+    $result = $agent->stream(input: [
+        'topic' => 'dragons',
+    ]);
+
+    foreach ($result as $chunk) {
+        dump($chunk->parsedOutput);
+    }
+
+    dd($agent->getMemory()->getMessages()->toArray());
 })->todo();
 
 test('it can create an agent with tools', function (): void {
@@ -49,7 +76,7 @@ test('it can create an agent with tools', function (): void {
     $agent = new Agent(
         name: 'Weather Forecaster',
         prompt: 'You are a weather forecaster. Use the tool to get the weather for a given location.',
-        llm: llm('ollama', 'mistral-small3.1')->ignoreFeatures(),
+        llm: llm('ollama', 'qwen2.5:14b')->ignoreFeatures(),
         tools: [
             tool(
                 'get_weather',
@@ -84,8 +111,7 @@ test('it can create an agent with tools', function (): void {
     ]);
 
     foreach ($result as $chunk) {
-        dump($chunk->type->value);
-        dump($chunk->contentSoFar);
+        dump($chunk->toArray());
     }
 
     dump($agent->getMemory()->getMessages()->toArray());

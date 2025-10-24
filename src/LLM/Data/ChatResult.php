@@ -14,12 +14,12 @@ readonly class ChatResult implements Arrayable
     public mixed $parsedOutput;
 
     /**
-     * @param array<int, mixed> $rawResponse
+     * @param array<int, mixed>|null $rawResponse
      */
     public function __construct(
         public ChatGeneration $generation,
         public Usage $usage,
-        public array $rawResponse = [],
+        public ?array $rawResponse = null,
     ) {
         $this->parsedOutput = $this->generation->parsedOutput;
     }
@@ -38,6 +38,7 @@ readonly class ChatResult implements Arrayable
         return [
             'generation' => $this->generation,
             'usage' => $this->usage,
+            'raw_response' => $this->rawResponse,
         ];
     }
 }

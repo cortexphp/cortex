@@ -80,6 +80,8 @@ abstract class AbstractLLM implements LLM
 
     protected bool $ignoreModelFeatures = false;
 
+    protected bool $includeRaw = false;
+
     public function __construct(
         protected string $model,
         protected ModelProvider $modelProvider,
@@ -410,6 +412,16 @@ abstract class AbstractLLM implements LLM
     public function shouldParseOutput(bool $shouldParseOutput = true): static
     {
         $this->shouldParseOutput = $shouldParseOutput;
+
+        return $this;
+    }
+
+    /**
+     * Set whether the raw provider response should be included in the result.
+     */
+    public function includeRaw(bool $includeRaw = true): static
+    {
+        $this->includeRaw = $includeRaw;
 
         return $this;
     }

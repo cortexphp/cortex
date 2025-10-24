@@ -15,6 +15,9 @@ use Cortex\LLM\Data\Messages\AssistantMessage;
  */
 readonly class ChatGenerationChunk implements Arrayable
 {
+    /**
+     * @param array<string, mixed>|null $rawChunk
+     */
     public function __construct(
         public string $id,
         public AssistantMessage $message,
@@ -26,6 +29,7 @@ readonly class ChatGenerationChunk implements Arrayable
         public bool $isFinal = false,
         public mixed $parsedOutput = null,
         public ?string $outputParserError = null,
+        public ?array $rawChunk = null,
     ) {}
 
     public function cloneWithParsedOutput(mixed $parsedOutput): self
@@ -57,6 +61,7 @@ readonly class ChatGenerationChunk implements Arrayable
             'parsed_output' => $this->parsedOutput,
             'output_parser_error' => $this->outputParserError,
             'created_at' => $this->createdAt,
+            'raw_chunk' => $this->rawChunk,
         ];
     }
 }

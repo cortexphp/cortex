@@ -73,7 +73,10 @@ class Agent implements Pipeable
 
         $this->memory = new ChatMemory(new InMemoryStore($this->prompt->messages->withoutPlaceholders()));
         $this->usage = Usage::empty();
-        $this->llm = Utils::toLLM($llm);
+
+        $this->llm = $llm !== null
+            ? Utils::toLLM($llm)
+            : $this->prompt->metadata?->toLLM() ?? Utils::toLLM($llm);
 
         if ($this->tools !== []) {
             $this->llm->withTools($this->tools, $this->toolChoice);

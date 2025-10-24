@@ -47,10 +47,15 @@ trait MapsResponse
 
         $generation = $this->applyOutputParserIfApplicable($generation);
 
+        /** @var array<string, mixed>|null $rawResponse */
+        $rawResponse = $this->includeRaw
+            ? $response->toArray()
+            : null;
+
         return new ChatResult(
             $generation,
             $usage,
-            $response->toArray(), // @phpstan-ignore argument.type
+            $rawResponse, // @phpstan-ignore argument.type
         );
     }
 }

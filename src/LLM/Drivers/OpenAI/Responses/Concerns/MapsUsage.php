@@ -22,8 +22,8 @@ trait MapsUsage
         return new Usage(
             promptTokens: $usage->inputTokens,
             completionTokens: $usage->outputTokens,
-            cachedTokens: $usage->inputTokensDetails?->cachedTokens,
-            reasoningTokens: $usage->outputTokensDetails?->reasoningTokens,
+            cachedTokens: $usage->inputTokensDetails->cachedTokens,
+            reasoningTokens: $usage->outputTokensDetails->reasoningTokens,
             totalTokens: $usage->totalTokens,
             inputCost: $this->modelProvider->inputCostForTokens($this->model, $usage->inputTokens),
             outputCost: $this->modelProvider->outputCostForTokens($this->model, $usage->outputTokens),

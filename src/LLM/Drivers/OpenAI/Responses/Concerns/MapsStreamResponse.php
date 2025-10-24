@@ -176,6 +176,11 @@ trait MapsStreamResponse
                 // Determine chunk type
                 $chunkType = $this->resolveResponsesChunkType($event, $currentDelta, $contentSoFar, $finishReason);
 
+                /** @var array<string, mixed>|null $rawChunk */
+                $rawChunk = $this->includeRaw
+                    ? $streamChunk->toArray()
+                    : null;
+
                 $chatGenerationChunk = new ChatGenerationChunk(
                     id: $responseId ?? 'unknown',
                     message: new AssistantMessage(
@@ -198,6 +203,7 @@ trait MapsStreamResponse
                     usage: $responseUsage,
                     contentSoFar: $contentSoFar,
                     isFinal: $isFinal,
+                    rawChunk: $rawChunk,
                 );
 
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);

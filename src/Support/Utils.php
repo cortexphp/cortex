@@ -100,7 +100,13 @@ class Utils
                 ? null
                 : $split->last();
 
-            return LLM::provider($provider)->withModel($model);
+            $llm = LLM::provider($provider);
+
+            if ($model !== null) {
+                $llm->withModel($model);
+            }
+
+            return $llm;
         }
 
         return $provider instanceof LLMContract
