@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Tasks\Stages;
 
 use Closure;
-use Cortex\Contracts\Memory;
+use Cortex\Contracts\ChatMemory;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Support\Traits\CanPipe;
@@ -17,7 +17,7 @@ class AddMessageToMemory implements Pipeable
     use CanPipe;
 
     public function __construct(
-        protected Memory $memory,
+        protected ChatMemory $memory,
     ) {}
 
     public function handlePipeable(mixed $payload, Closure $next): mixed

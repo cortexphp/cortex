@@ -81,6 +81,16 @@ $result = Cortex::llm('anthropic', 'claude-3-5-sonnet-20240620')
         new UserMessage('What is the capital of France?'),
     ]);
 
+// Run an agent with only input parameters
+$agent = Cortex::agent('joke_generator')
+    ->prompt('You are a joke generator. You generate jokes about {topic}.')
+    ->llm('ollama:gpt-oss:20b')
+    ->build();
+
+$result = $agent->invoke(input: [
+    'topic' => 'programming',
+]);
+
 // Run a task
 $jokeGenerator = Cortex::task('joke_generator')
     ->llm('ollama', 'llama3.2')

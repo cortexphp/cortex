@@ -12,6 +12,7 @@ use Cortex\LLM\Streaming\AgUiDataStream;
 use Cortex\LLM\Streaming\VercelDataStream;
 use Cortex\LLM\Streaming\VercelTextStream;
 use Cortex\LLM\Contracts\StreamingProtocol;
+use Cortex\LLM\Streaming\DefaultDataStream;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -25,7 +26,7 @@ class ChatStreamResult extends LazyCollection
      */
     public function streamResponse(): StreamedResponse
     {
-        return $this->toStreamedResponse(new VercelDataStream());
+        return $this->toStreamedResponse(new DefaultDataStream());
     }
 
     /**
@@ -34,9 +35,14 @@ class ChatStreamResult extends LazyCollection
      *
      * @see https://sdk.vercel.ai/docs/ai-sdk-core/generating-text
      */
-    public function textStreamResponse(): StreamedResponse
+    public function vercelTextStreamResponse(): StreamedResponse
     {
         return $this->toStreamedResponse(new VercelTextStream());
+    }
+
+    public function vercelDataStreamResponse(): StreamedResponse
+    {
+        return $this->toStreamedResponse(new VercelDataStream());
     }
 
     /**

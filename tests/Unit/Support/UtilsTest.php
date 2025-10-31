@@ -10,7 +10,7 @@ use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 
 test('can convert string to llm', function (string $input, string $instance, ModelProvider $provider, string $model): void {
-    $llm = Utils::toLLM($input);
+    $llm = Utils::llm($input);
 
     expect($llm)->toBeInstanceOf($instance)
         ->and($llm->getModelProvider())->toBe($provider)
@@ -50,7 +50,7 @@ test('can convert string to llm', function (string $input, string $instance, Mod
 ]);
 
 test('can convert string to llm with custom separator', function (): void {
-    $llm = Utils::toLLM('openai/gpt-5', '/');
+    $llm = Utils::llm('openai/gpt-5', '/');
 
     expect($llm)->toBeInstanceOf(OpenAIChat::class)
         ->and($llm->getModelProvider())->toBe(ModelProvider::OpenAI)

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Cortex\Memory;
 
-use Cortex\Contracts\Memory;
 use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\Contracts\ChatMemory as ChatMemoryContract;
 
-class ChatMemory implements Memory
+class ChatMemory implements ChatMemoryContract
 {
     /**
      * @var array<string, mixed>

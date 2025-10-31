@@ -9,9 +9,12 @@ use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
+use Cortex\Contracts\ToolKit;
 use Cortex\Memory\ChatMemory;
 use Cortex\Contracts\Pipeable;
+use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
+use Cortex\Memory\Contracts\Store;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Memory\Stores\InMemoryStore;
@@ -25,6 +28,7 @@ use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
+use Cortex\Contracts\ChatMemory as ChatMemoryContract;
 
 class Agent implements Pipeable
 {
@@ -32,13 +36,13 @@ class Agent implements Pipeable
 
     protected ChatPromptTemplate $prompt;
 
-    protected ChatMemory $memory;
+    protected ChatMemoryContract $memory;
 
     protected Usage $usage;
 
     /**
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema $output
-     * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string> $tools
+     * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
      * @param array<string, mixed> $initialPromptVariables
      */
     public function __construct(
@@ -46,49 +50,26 @@ class Agent implements Pipeable
         ChatPromptTemplate|ChatPromptBuilder|string|null $prompt = null,
         LLMContract|string|null $llm = null,
         protected ?string $description = null,
-        protected array $tools = [],
+        protected array|ToolKit $tools = [],
         protected ToolChoice|string $toolChoice = ToolChoice::Auto,
         protected ObjectSchema|string|null $output = null,
+        protected ?Store $memoryStore = null,
         protected array $initialPromptVariables = [],
         protected int $maxSteps = 5,
         protected bool $strict = true,
     ) {
-        if ($prompt !== null) {
-            $this->prompt = match (true) {
-                is_string($prompt) => Prompt::builder('chat')
-                    ->messages([new SystemMessage($prompt)])
-                    ->strict($this->strict)
-                    ->initialVariables($this->initialPromptVariables)
-                    ->build(),
-                $prompt instanceof ChatPromptBuilder => $prompt->build(),
-                default => $prompt,
-            };
-
-            $this->prompt->addMessage(new MessagePlaceholder('messages'));
-        } else {
-            $this->prompt = new ChatPromptTemplate([
-                new MessagePlaceholder('messages'),
-            ], $this->initialPromptVariables);
-        }
-
-        $this->memory = new ChatMemory(new InMemoryStore($this->prompt->messages->withoutPlaceholders()));
+        $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
+        $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
+        $this->llm = self::buildLLM(
+            $this->prompt,
+            $this->name,
+            $llm,
+            $this->tools,
+            $this->toolChoice,
+            $this->output,
+            $this->strict,
+        );
         $this->usage = Usage::empty();
-
-        $this->llm = $llm !== null
-            ? Utils::toLLM($llm)
-            : $this->prompt->metadata?->toLLM() ?? Utils::toLLM($llm);
-
-        if ($this->tools !== []) {
-            $this->llm->withTools($this->tools, $this->toolChoice);
-        }
-
-        if ($this->output !== null) {
-            $this->llm->withStructuredOutput(
-                output: $this->output,
-                name: $this->name,
-                strict: $this->strict,
-            );
-        }
     }
 
     public function pipeline(bool $shouldParseOutput = true): Pipeline
@@ -124,7 +105,7 @@ class Agent implements Pipeable
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      */
-    public function invoke(array $messages = [], array $input = []): mixed
+    public function invoke(array $messages = [], array $input = []): ChatResult
     {
         // $this->id ??= $this->generateId();
         $this->memory->setVariables([
@@ -135,10 +116,13 @@ class Agent implements Pipeable
         $messages = $this->memory->getMessages()->merge($messages);
         $this->memory->setMessages($messages);
 
-        return $this->pipeline()->invoke([
+        /** @var \Cortex\LLM\Data\ChatResult $result */
+        $result = $this->pipeline()->invoke([
             ...$input,
             'messages' => $this->memory->getMessages(),
         ]);
+
+        return $result;
     }
 
     /**
@@ -185,7 +169,7 @@ class Agent implements Pipeable
             default => throw new PipelineException('Invalid input for agent.'),
         };
 
-        return $next($this->invoke($payload));
+        return $next($this->invoke(input: $payload));
     }
 
     public function getName(): string
@@ -208,7 +192,9 @@ class Agent implements Pipeable
      */
     public function getTools(): array
     {
-        return $this->tools;
+        return $this->tools instanceof ToolKit
+            ? $this->tools->getTools()
+            : $this->tools;
     }
 
     public function getLLM(): LLMContract
@@ -224,5 +210,75 @@ class Agent implements Pipeable
     public function getUsage(): Usage
     {
         return $this->usage;
+    }
+
+    /**
+     * Build the prompt template for the agent.
+     */
+    protected static function buildPromptTemplate(
+        ChatPromptTemplate|ChatPromptBuilder|string|null $prompt = null,
+        bool $strict = true,
+        array $initialPromptVariables = [],
+    ): ChatPromptTemplate {
+        $promptTemplate = match (true) {
+            $prompt === null => new ChatPromptTemplate([], $initialPromptVariables),
+            is_string($prompt) => Prompt::builder('chat')
+                ->messages([new SystemMessage($prompt)])
+                ->strict($strict)
+                ->initialVariables($initialPromptVariables)
+                ->build(),
+            $prompt instanceof ChatPromptBuilder => $prompt->build(),
+            default => $prompt,
+        };
+
+        $promptTemplate->addMessage(new MessagePlaceholder('messages'));
+
+        return $promptTemplate;
+    }
+
+    /**
+     * Build the memory instance for the agent.
+     */
+    protected static function buildMemory(ChatPromptTemplate $prompt, ?Store $memoryStore = null): ChatMemoryContract
+    {
+        $store = $memoryStore ?? new InMemoryStore();
+        $store->setMessages($prompt->messages->withoutPlaceholders());
+
+        return new ChatMemory($store);
+    }
+
+    /**
+     * Build the LLM instance for the agent.
+     */
+    protected static function buildLLM(
+        ChatPromptTemplate $prompt,
+        string $name,
+        ?LLMContract $llm = null,
+        array $tools = [],
+        ToolChoice|string $toolChoice = ToolChoice::Auto,
+        ObjectSchema|string|null $output = null,
+        bool $strict = true,
+    ): LLMContract {
+        $llm = $llm !== null
+            ? Utils::llm($llm)
+            : $prompt->metadata?->llm() ?? Utils::llm($llm);
+
+        // The LLM instance will already contain the configuration from
+        // the prompt metadata if it was provided.
+        // Below those can be overridden.
+
+        if ($tools !== []) {
+            $llm->withTools($tools, $toolChoice);
+        }
+
+        if ($output !== null) {
+            $llm->withStructuredOutput(
+                output: $output,
+                name: $name,
+                strict: $strict,
+            );
+        }
+
+        return $llm;
     }
 }

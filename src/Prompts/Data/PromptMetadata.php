@@ -27,7 +27,7 @@ readonly class PromptMetadata
         public array $additional = [],
     ) {}
 
-    public function toLLM(): LLMContract
+    public function llm(): LLMContract
     {
         $llm = LLM::provider($this->provider);
 

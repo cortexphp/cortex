@@ -9,6 +9,7 @@ use BackedEnum;
 use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\Tools\SchemaTool;
+use Cortex\Contracts\ToolKit;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\LLM\Data\ToolConfig;
@@ -89,10 +90,6 @@ abstract class AbstractLLM implements LLM
         [$this->modelInfo, $this->features] = static::loadModelInfo($modelProvider, $model);
     }
 
-    // IDEA:
-    // Could have a third param which is StageMetadata
-    // where it includes the class path of the next/previous stage
-
     public function handlePipeable(mixed $payload, Closure $next): mixed
     {
         // Invoke the LLM with the given input
@@ -127,11 +124,15 @@ abstract class AbstractLLM implements LLM
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Contracts\Schema|\Closure|string> $tools
      */
     public function withTools(
-        array $tools,
+        array|ToolKit $tools,
         ToolChoice|string $toolChoice = ToolChoice::Auto,
         bool $allowParallelToolCalls = true,
     ): static {
         $this->supportsFeatureOrFail(ModelFeature::ToolCalling);
+
+        $tools = $tools instanceof ToolKit
+            ? $tools->getTools()
+            : $tools;
 
         $this->toolConfig = $tools === []
             ? null

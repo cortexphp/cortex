@@ -10,6 +10,8 @@ use Cortex\JsonSchema\Types\ObjectSchema;
 
 class SchemaTool extends AbstractTool
 {
+    public const string NAME = 'schema_output';
+
     public function __construct(
         protected ObjectSchema $schema,
         protected ?string $name = null,
@@ -18,9 +20,10 @@ class SchemaTool extends AbstractTool
 
     public function name(): string
     {
-        return $this->name
-            ?? $this->schema->getTitle()
-            ?? 'schema_output';
+        return self::NAME;
+        // return $this->name
+        //     ?? $this->schema->getTitle()
+        //     ?? 'schema_output';
     }
 
     public function description(): string

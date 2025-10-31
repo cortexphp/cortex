@@ -91,7 +91,7 @@ class Utils
     /**
      * Convert the given provider to an LLM instance.
      */
-    public static function toLLM(LLMContract|string|null $provider, string $separator = ':'): LLMContract
+    public static function llm(LLMContract|string|null $provider, string $separator = ':'): LLMContract
     {
         if (is_string($provider)) {
             $split = Str::of($provider)->explode($separator, 2);

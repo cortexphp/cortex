@@ -7,6 +7,7 @@ namespace Cortex;
 use Cortex\Facades\LLM;
 use Cortex\Prompts\Prompt;
 use Cortex\Facades\Embeddings;
+use Cortex\Agents\AgentBuilder;
 use Cortex\Tasks\Enums\TaskType;
 use Cortex\Tasks\Builders\TextTaskBuilder;
 use Cortex\Prompts\Contracts\PromptBuilder;
@@ -75,5 +76,15 @@ class Cortex
         }
 
         return $builder;
+    }
+
+    /**
+     * Create a new task builder with the given name and type.
+     */
+    public static function agent(string $name): AgentBuilder
+    {
+        $builder = new AgentBuilder();
+
+        return $builder->name($name);
     }
 }

@@ -33,6 +33,17 @@ readonly class ChatResult implements Arrayable
         );
     }
 
+    public function content(): mixed
+    {
+        return $this->generation->parsedOutput
+            ?? $this->generation->message->content();
+    }
+
+    public function text(): ?string
+    {
+        return $this->generation->message->text();
+    }
+
     public function toArray(): array
     {
         return [

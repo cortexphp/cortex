@@ -8,7 +8,7 @@ use Closure;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\LLM\Data\Usage;
-use Cortex\Contracts\Memory;
+use Cortex\Contracts\ChatMemory;
 use Cortex\Memory\ChatMemory;
 use Cortex\Contracts\Pipeable;
 use Cortex\Tasks\Contracts\Task;
@@ -202,7 +202,7 @@ abstract class AbstractTask implements Task, Pipeable
         return $next($this->invoke($payload));
     }
 
-    public function memory(): Memory
+    public function memory(): ChatMemory
     {
         return $this->memory;
     }

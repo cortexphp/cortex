@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Tasks\Contracts;
 
 use Cortex\LLM\Data\Usage;
-use Cortex\Contracts\Memory;
+use Cortex\Contracts\ChatMemory;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Contracts\Pipeable;
 use Cortex\Contracts\OutputParser;
@@ -58,7 +58,7 @@ interface Task extends Pipeable
     /**
      * Get the message memory for the task.
      */
-    public function memory(): Memory;
+    public function memory(): ChatMemory;
 
     /**
      * Get the usage for the task.

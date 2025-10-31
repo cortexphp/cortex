@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Memory;
 
-use Cortex\Contracts\Memory;
+use Cortex\Contracts\ChatMemory;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
@@ -14,7 +14,7 @@ use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 
-class ChatSummaryMemory implements Memory
+class ChatSummaryMemory implements ChatMemory
 {
     /**
      * @var array<string, mixed>

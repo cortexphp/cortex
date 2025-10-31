@@ -7,7 +7,7 @@ namespace Cortex\Contracts;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Data\Messages\MessageCollection;
 
-interface Memory
+interface ChatMemory
 {
     /**
      * Get the messages from the memory instance.
@@ -25,6 +25,11 @@ interface Memory
      * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message> $messages
      */
     public function addMessages(MessageCollection|array $messages): void;
+
+    /**
+     * Set the messages in the memory instance.
+     */
+    public function setMessages(MessageCollection $messages): static;
 
     /**
      * Set the variables for the memory instance.

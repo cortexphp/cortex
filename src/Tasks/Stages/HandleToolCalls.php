@@ -6,7 +6,7 @@ namespace Cortex\Tasks\Stages;
 
 use Closure;
 use Cortex\Pipeline;
-use Cortex\Contracts\Memory;
+use Cortex\Contracts\ChatMemory;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Support\Traits\CanPipe;
@@ -26,7 +26,7 @@ class HandleToolCalls implements Pipeable
      */
     public function __construct(
         protected Collection $tools,
-        protected Memory $memory,
+        protected ChatMemory $memory,
         protected Pipeline $executionPipeline,
         protected int $maxIterations,
     ) {}
