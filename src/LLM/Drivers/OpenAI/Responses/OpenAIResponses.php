@@ -37,8 +37,9 @@ class OpenAIResponses extends AbstractLLM
         protected readonly ClientContract $client,
         protected string $model,
         protected ModelProvider $modelProvider = ModelProvider::OpenAI,
+        protected bool $ignoreModelFeatures = false,
     ) {
-        parent::__construct($model, $modelProvider);
+        parent::__construct($model, $modelProvider, $ignoreModelFeatures);
     }
 
     public function invoke(

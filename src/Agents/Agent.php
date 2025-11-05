@@ -11,12 +11,16 @@ use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
 use Cortex\Contracts\ToolKit;
 use Cortex\Memory\ChatMemory;
+use UnexpectedValueException;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Memory\Contracts\Store;
+use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
+use Cortex\Exceptions\GenericException;
+use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\Exceptions\PipelineException;
 use Cortex\Agents\Stages\HandleToolCalls;
@@ -41,9 +45,12 @@ class Agent implements Pipeable
 
     protected Usage $usage;
 
+    protected ObjectSchema|string|null $output = null;
+
     /**
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema $output
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
+     * @param class-string<\BackedEnum>|class-string|Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\Schema>|null $output
      * @param array<string, mixed> $initialPromptVariables
      */
     public function __construct(
@@ -53,7 +60,7 @@ class Agent implements Pipeable
         protected ?string $description = null,
         protected array|ToolKit $tools = [],
         protected ToolChoice|string $toolChoice = ToolChoice::Auto,
-        protected ObjectSchema|string|null $output = null,
+        ObjectSchema|array|string|null $output = null,
         protected StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
         protected ?Store $memoryStore = null,
         protected array $initialPromptVariables = [],
@@ -62,6 +69,7 @@ class Agent implements Pipeable
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
         $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
+        $this->output = self::buildOutput($output);
         $this->llm = self::buildLLM(
             $this->prompt,
             $this->name,
@@ -285,5 +293,25 @@ class Agent implements Pipeable
         }
 
         return $llm;
+    }
+
+    /**
+     * Build the output schema for the agent.
+     *
+     * @throws \Cortex\Exceptions\GenericException
+     */
+    protected static function buildOutput(ObjectSchema|array|string|null $output): ObjectSchema|string|null
+    {
+        if (is_array($output)) {
+            try {
+                collect($output)->ensure(Schema::class);
+            } catch (UnexpectedValueException $e) {
+                throw new GenericException('Invalid output schema: ' . $e->getMessage(), previous: $e);
+            }
+
+            return SchemaFactory::object()->properties(...$output);
+        }
+
+        return $output;
     }
 }

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Facade;
 
 /**
  * @method static \Cortex\Agents\Agent get(string $name)
- * @method static void register(string $name, \Cortex\Agents\Agent|string $agent)
+ * @method static void register(\Cortex\Agents\Agent|class-string<\Cortex\Agents\AbstractAgentBuilder> $agent, ?string $nameOverride = null)
  * @method static bool has(string $name)
  * @method static array<int, string> names()
  *

@@ -163,6 +163,11 @@ interface LLM extends Pipeable
     public function getModelInfo(): ?ModelInfo;
 
     /**
+     * Set whether the raw provider response should be included in the result, if available.
+     */
+    public function includeRaw(bool $includeRaw = true): static;
+
+    /**
      * Set whether the output should be parsed.
      * This may be set to false when called in a pipeline context and output parsing
      * is done as part of the next pipeable.

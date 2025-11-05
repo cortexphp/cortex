@@ -19,9 +19,9 @@ use Cortex\Prompts\Templates\ChatPromptTemplate;
 
 class WeatherAgent extends AbstractAgentBuilder
 {
-    public function name(): string
+    public static function name(): string
     {
-        return 'weather_agent';
+        return 'weather';
     }
 
     public function prompt(): ChatPromptTemplate|ChatPromptBuilder|string

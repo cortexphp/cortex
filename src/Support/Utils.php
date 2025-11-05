@@ -24,6 +24,8 @@ class Utils
 {
     protected const string VARIABLE_REGEX = '/\{(\w+)\}/';
 
+    public const string SHORTCUT_SEPARATOR = '/';
+
     /**
      * @param array<string, mixed> $variables
      */
@@ -89,12 +91,23 @@ class Utils
     }
 
     /**
+     * Determine if the given string is an LLM shortcut.
+     */
+    public static function isLLMShortcut(string $input): bool
+    {
+        $values = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
+
+        return $values->count() > 1
+            && config(sprintf('cortex.llm.%s', $values->first())) !== null;
+    }
+
+    /**
      * Convert the given provider to an LLM instance.
      */
-    public static function llm(LLMContract|string|null $provider, string $separator = '/'): LLMContract
+    public static function llm(LLMContract|string|null $provider): LLMContract
     {
         if (is_string($provider)) {
-            $split = Str::of($provider)->explode($separator, 2);
+            $split = Str::of($provider)->explode(self::SHORTCUT_SEPARATOR, 2);
             $provider = $split->first();
             $model = $split->count() === 1
                 ? null

@@ -7,6 +7,7 @@ namespace Cortex;
 use Closure;
 use Cortex\Facades\LLM;
 use Cortex\Agents\Agent;
+use Cortex\Support\Utils;
 use Cortex\Prompts\Prompt;
 use Cortex\Facades\Embeddings;
 use Cortex\Facades\AgentRegistry;
@@ -44,7 +45,12 @@ class Cortex
      */
     public static function llm(?string $provider = null, Closure|string|null $model = null): LLMContract
     {
-        $llm = LLM::provider($provider);
+        // Check if shortcut string is provided
+        if ($provider !== null && Utils::isLLMShortcut($provider)) {
+            $llm = Utils::llm($provider);
+        } else {
+            $llm = LLM::provider($provider);
+        }
 
         if ($model instanceof Closure) {
             $llm = $model($llm);
@@ -90,10 +96,10 @@ class Cortex
     /**
      * Register an agent instance or class.
      *
-     * @param Agent|class-string<AbstractAgentBuilder> $agent
+     * @param \Cortex\Agents\Agent|class-string<\Cortex\Agents\AbstractAgentBuilder> $agent
      */
-    public static function registerAgent(string $name, Agent|string $agent): void
+    public static function registerAgent(Agent|string $agent, ?string $nameOverride = null): void
     {
-        AgentRegistry::register($name, $agent);
+        AgentRegistry::register($agent, $nameOverride);
     }
 }

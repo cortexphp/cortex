@@ -72,6 +72,7 @@ class LLMManager extends Manager
             $this->buildOpenAIClient($config),
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
+            $this->config->get('cortex.model_info.ignore_features', false),
         );
 
         $driver->withParameters(Arr::get($config, 'default_parameters', []));
@@ -91,6 +92,7 @@ class LLMManager extends Manager
             $this->buildOpenAIClient($config),
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
+            $this->config->get('cortex.model_info.ignore_features', false),
         );
 
         $driver->withParameters(Arr::get($config, 'default_parameters', []));
@@ -130,6 +132,7 @@ class LLMManager extends Manager
             $client->make(),
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
+            $this->config->get('cortex.model_info.ignore_features', false),
         );
 
         $driver->withParameters(

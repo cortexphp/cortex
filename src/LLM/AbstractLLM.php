@@ -79,15 +79,16 @@ abstract class AbstractLLM implements LLM
      */
     protected array $features = [];
 
-    protected bool $ignoreModelFeatures = false;
-
     protected bool $includeRaw = false;
 
     public function __construct(
         protected string $model,
         protected ModelProvider $modelProvider,
+        protected bool $ignoreModelFeatures = false,
     ) {
-        [$this->modelInfo, $this->features] = static::loadModelInfo($modelProvider, $model);
+        if (! $ignoreModelFeatures) {
+            [$this->modelInfo, $this->features] = static::loadModelInfo($modelProvider, $model);
+        }
     }
 
     public function handlePipeable(mixed $payload, Closure $next): mixed
@@ -228,7 +229,10 @@ abstract class AbstractLLM implements LLM
     public function withModel(string $model): static
     {
         $this->model = $model;
-        [$this->modelInfo, $this->features] = static::loadModelInfo($this->modelProvider, $model);
+
+        if (! $this->ignoreModelFeatures) {
+            [$this->modelInfo, $this->features] = static::loadModelInfo($this->modelProvider, $model);
+        }
 
         return $this;
     }
@@ -417,9 +421,6 @@ abstract class AbstractLLM implements LLM
         return $this;
     }
 
-    /**
-     * Set whether the raw provider response should be included in the result.
-     */
     public function includeRaw(bool $includeRaw = true): static
     {
         $this->includeRaw = $includeRaw;

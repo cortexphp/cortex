@@ -6,14 +6,13 @@ namespace Cortex\Support;
 
 use Closure;
 use Cortex\Cortex;
+use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Tools\ClosureTool;
-use Cortex\Tasks\Enums\TaskType;
-use Cortex\Tasks\Builders\TextTaskBuilder;
 use Cortex\Prompts\Contracts\PromptBuilder;
+use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
-use Cortex\Tasks\Builders\StructuredTaskBuilder;
 
 /**
  * Helper function to create a chat prompt builder.
@@ -30,17 +29,19 @@ function prompt(MessageCollection|array|string|null $messages): Prompt|PromptBui
 /**
  * Helper function to create an LLM instance.
  */
-function llm(?string $provider = null, ?string $model = null): LLM
+function llm(?string $provider = null, Closure|string|null $model = null): LLM
 {
     return Cortex::llm($provider, $model);
 }
 
 /**
- * Helper function to build tasks.
+ * Helper function to get an agent instance from the registry.
+ *
+ * @return ($name is null ? \Cortex\Agents\Prebuilt\GenericAgentBuilder : \Cortex\Agents\Agent)
  */
-function task(?string $name = null, TaskType $type = TaskType::Text): TextTaskBuilder|StructuredTaskBuilder
+function agent(?string $name = null): Agent|GenericAgentBuilder
 {
-    return Cortex::task($name, $type);
+    return Cortex::agent($name);
 }
 
 /**

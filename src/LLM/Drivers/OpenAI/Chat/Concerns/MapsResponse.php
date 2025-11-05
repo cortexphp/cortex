@@ -23,6 +23,7 @@ trait MapsResponse
 
         $usage = $this->mapUsage($response->usage);
         $finishReason = $this->mapFinishReason($choice->finishReason);
+        $meta = $response->meta();
 
         $generation = new ChatGeneration(
             message: new AssistantMessage(
@@ -37,7 +38,8 @@ trait MapsResponse
                     provider: $this->modelProvider,
                     finishReason: $finishReason,
                     usage: $usage,
-                    providerMetadata: $response->meta()->toArray(),
+                    processingTime: $meta->openai->processingMs,
+                    providerMetadata: $meta->toArray(),
                 ),
                 id: $response->id,
             ),

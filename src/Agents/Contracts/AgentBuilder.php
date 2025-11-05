@@ -19,7 +19,7 @@ interface AgentBuilder
     /**
      * Specify the name of the agent.
      */
-    public function name(): string;
+    public static function name(): string;
 
     /**
      * Specify the prompt for the agent.

@@ -20,7 +20,7 @@ class Registry
      *
      * @param Agent|class-string<AbstractAgentBuilder> $agent
      */
-    public function register(string $name, Agent|string $agent): void
+    public function register(Agent|string $agent, ?string $nameOverride = null): void
     {
         if (is_string($agent)) {
             if (! class_exists($agent)) {
@@ -38,9 +38,13 @@ class Registry
                     ),
                 );
             }
+
+            $name = $agent::name();
+        } else {
+            $name = $agent->getName();
         }
 
-        $this->agents[$name] = $agent;
+        $this->agents[$nameOverride ?? $name] = $agent;
     }
 
     /**

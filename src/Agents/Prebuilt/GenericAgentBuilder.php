@@ -17,7 +17,7 @@ use Cortex\Prompts\Templates\ChatPromptTemplate;
 
 class GenericAgentBuilder extends AbstractAgentBuilder
 {
-    protected string $name = 'generic_agent';
+    protected static string $name = 'generic_agent';
 
     protected ChatPromptTemplate|ChatPromptBuilder|string $prompt;
 
@@ -48,9 +48,9 @@ class GenericAgentBuilder extends AbstractAgentBuilder
      */
     protected array $initialPromptVariables = [];
 
-    public function name(): string
+    public static function name(): string
     {
-        return $this->name;
+        return static::$name;
     }
 
     public function prompt(): ChatPromptTemplate|ChatPromptBuilder|string
@@ -106,7 +106,7 @@ class GenericAgentBuilder extends AbstractAgentBuilder
 
     public function withName(string $name): self
     {
-        $this->name = $name;
+        static::$name = $name;
 
         return $this;
     }
