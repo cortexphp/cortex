@@ -32,13 +32,13 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\OutputParsers\EnumOutputParser;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\OutputParsers\ClassOutputParser;
 use Cortex\Support\Traits\DispatchesEvents;
 use Cortex\Exceptions\OutputParserException;
-use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\OutputParsers\StructuredOutputParser;
 

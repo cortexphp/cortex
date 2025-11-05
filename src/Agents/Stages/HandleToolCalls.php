@@ -6,9 +6,9 @@ namespace Cortex\Agents\Stages;
 
 use Closure;
 use Cortex\Pipeline;
-use Cortex\Contracts\ChatMemory;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\Contracts\ChatMemory;
 use Cortex\Support\Traits\CanPipe;
 use Illuminate\Support\Collection;
 use Cortex\LLM\Data\ChatGeneration;

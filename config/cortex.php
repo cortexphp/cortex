@@ -327,6 +327,48 @@ return [
     ],
 
     /*
+    |--------------------------------------------------------------------------
+    | Agents
+    |--------------------------------------------------------------------------
+    |
+    | Configure agent auto-discovery from your Laravel application.
+    | All agents must extend the AbstractAgent class.
+    |
+    | Agents can be registered in two ways:
+    |
+    | 1. Auto-discovery: Automatically discover agents from the configured path
+    | 2. Manual registration: Use Agent::register() or AgentRegistry::register()
+    |
+    | Example manual registration in service provider:
+    | use Cortex\Facades\Agent;
+    |
+    | public function boot(): void
+    | {
+    |     Agent::register('weather', App\Agents\WeatherAgent::class);
+    |     // Or with an instance:
+    |     Agent::register('custom', new Agent(...));
+    | }
+    |
+    | Usage:
+    | $agent = Cortex::agent('weather-agent');
+    | $result = $agent->invoke([], ['location' => 'New York']);
+    |
+    */
+    'agents' => [
+        /*
+         * Enable automatic discovery of agents from the configured path.
+         */
+        'auto_discover' => env('CORTEX_AGENTS_AUTO_DISCOVER', true),
+
+        /*
+         * The directory path where agents are located.
+         * Defaults to app_path('Agents').
+         * Agents will be discovered from this directory and its subdirectories.
+         */
+        'path' => env('CORTEX_AGENTS_PATH', null),
+    ],
+
+    /*
      * Configure the cache settings.
      */
     'cache' => [

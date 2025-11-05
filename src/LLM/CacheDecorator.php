@@ -18,8 +18,8 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\StructuredOutputConfig;
-use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Support\Traits\DiscoversPsrImplementations;
 

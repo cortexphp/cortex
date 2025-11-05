@@ -21,6 +21,7 @@ use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\Exceptions\PipelineException;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Illuminate\Contracts\Support\Arrayable;
 use Cortex\Agents\Stages\AddMessageToMemory;
@@ -53,6 +54,7 @@ class Agent implements Pipeable
         protected array|ToolKit $tools = [],
         protected ToolChoice|string $toolChoice = ToolChoice::Auto,
         protected ObjectSchema|string|null $output = null,
+        protected StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
         protected ?Store $memoryStore = null,
         protected array $initialPromptVariables = [],
         protected int $maxSteps = 5,
@@ -67,6 +69,7 @@ class Agent implements Pipeable
             $this->tools,
             $this->toolChoice,
             $this->output,
+            $this->outputMode,
             $this->strict,
         );
         $this->usage = Usage::empty();
@@ -117,7 +120,7 @@ class Agent implements Pipeable
         $this->memory->setMessages($messages);
 
         /** @var \Cortex\LLM\Data\ChatResult $result */
-        $result = $this->pipeline()->invoke([
+        $result = $this->pipeline()->disableStreaming()->invoke([
             ...$input,
             'messages' => $this->memory->getMessages(),
         ]);
@@ -253,10 +256,11 @@ class Agent implements Pipeable
     protected static function buildLLM(
         ChatPromptTemplate $prompt,
         string $name,
-        ?LLMContract $llm = null,
+        LLMContract|string|null $llm = null,
         array $tools = [],
         ToolChoice|string $toolChoice = ToolChoice::Auto,
         ObjectSchema|string|null $output = null,
+        StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
         bool $strict = true,
     ): LLMContract {
         $llm = $llm !== null
@@ -276,6 +280,7 @@ class Agent implements Pipeable
                 output: $output,
                 name: $name,
                 strict: $strict,
+                outputMode: $outputMode,
             );
         }
 

@@ -8,8 +8,8 @@ use Closure;
 use Cortex\Pipeline;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\StructuredOutputConfig;
-use Cortex\Tasks\Enums\StructuredOutputMode;
 
 interface PromptBuilder
 {

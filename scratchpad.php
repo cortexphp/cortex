@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Cortex\Cortex;
+use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Tools\Prebuilt\WeatherTool;
+use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 
@@ -81,27 +84,42 @@ $result = Cortex::llm('anthropic', 'claude-3-5-sonnet-20240620')
         new UserMessage('What is the capital of France?'),
     ]);
 
-// Run an agent with only input parameters
-$agent = Cortex::agent('joke_generator')
-    ->prompt('You are a joke generator. You generate jokes about {topic}.')
-    ->llm('ollama:gpt-oss:20b')
-    ->build();
+$jokeAgent = new Agent(
+    name: 'joke_generator',
+    prompt: 'You are a joke generator. You generate jokes about {topic}.',
+    llm: 'ollama:gpt-oss:20b',
+);
 
-$result = $agent->invoke(input: [
+$result = $jokeAgent->invoke(input: [
     'topic' => 'programming',
 ]);
 
-// Run a task
-$jokeGenerator = Cortex::task('joke_generator')
-    ->llm('ollama', 'llama3.2')
-    ->user('Tell me a joke about {topic}')
-    ->output(SchemaFactory::object()->properties(
-        SchemaFactory::string('joke'),
-        SchemaFactory::string('punchline'),
-    ));
+$weatherAgent = WeatherAgent::make()->invoke(input: [
+    'location' => 'Paris',
+]);
 
-$result = $jokeGenerator([
-    'topic' => 'programming',
+Cortex::registerAgent('weather_agent', WeatherAgent::class);
+
+Cortex::agent('weather_agent')->invoke(input: [
+    'location' => 'Paris',
+]);
+
+$agent = Cortex::agent()
+    ->withName('weather_agent')
+    ->withPrompt('You are a weather agent. You tell the weather in {location}.')
+    ->withLLM('ollama:gpt-oss:20b')
+    ->withTools([
+        WeatherTool::class,
+    ])
+    ->withOutput(SchemaFactory::object()->properties(
+        SchemaFactory::string('location')->required(),
+        SchemaFactory::string('summary')->required(),
+    ))
+    ->withMaxSteps(3)
+    ->withStrict(true);
+
+$result = $agent->invoke(input: [
+    'location' => 'London',
 ]);
 
 $result = Cortex::embeddings('openai')

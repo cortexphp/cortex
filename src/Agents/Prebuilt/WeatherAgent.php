@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace Cortex\Agents\Prebuilt;
 
+use Override;
 use Cortex\Cortex;
+use Cortex\Contracts\ToolKit;
 use Cortex\LLM\Contracts\LLM;
-use Cortex\Agents\AbstractAgent;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Tools\Prebuilt\WeatherTool;
+use Cortex\Agents\AbstractAgentBuilder;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 
-class WeatherAgent extends AbstractAgent
+class WeatherAgent extends AbstractAgentBuilder
 {
     public function name(): string
     {
@@ -30,12 +32,13 @@ class WeatherAgent extends AbstractAgent
         ]);
     }
 
-    public function llm(): ?LLM
+    public function llm(): LLM|string|null
     {
         return Cortex::llm('ollama', 'gpt-oss:20b')->ignoreFeatures();
     }
 
-    public function tools(): array
+    #[Override]
+    public function tools(): array|ToolKit
     {
         return [
             WeatherTool::class,

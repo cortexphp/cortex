@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Cortex\Memory;
 
-use Cortex\Contracts\ChatMemory;
 use Cortex\LLM\Contracts\LLM;
+use Cortex\Contracts\ChatMemory;
 use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
 use Cortex\Memory\Stores\InMemoryStore;

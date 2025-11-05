@@ -12,9 +12,9 @@ use Cortex\JsonSchema\SchemaFactory;
 use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Prompts\Contracts\PromptTemplate;
-use Cortex\Tasks\Enums\StructuredOutputMode;
 
 trait BuildsPrompts
 {

@@ -6,8 +6,8 @@ namespace Cortex\Prompts\Data;
 
 use Cortex\Facades\LLM;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\StructuredOutputConfig;
-use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Contracts\LLM as LLMContract;
 
 readonly class PromptMetadata

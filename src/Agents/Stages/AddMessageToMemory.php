@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Cortex\Agents\Stages;
 
 use Closure;
-use Cortex\Contracts\ChatMemory;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\Contracts\ChatMemory;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGeneration;
 use Cortex\LLM\Data\ChatGenerationChunk;

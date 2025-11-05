@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Cortex;
 
+use Closure;
 use Cortex\Facades\LLM;
+use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Cortex\Facades\Embeddings;
-use Cortex\Agents\AgentBuilder;
-use Cortex\Tasks\Enums\TaskType;
-use Cortex\Tasks\Builders\TextTaskBuilder;
+use Cortex\Facades\AgentRegistry;
 use Cortex\Prompts\Contracts\PromptBuilder;
 use Cortex\LLM\Contracts\LLM as LLMContract;
+use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
-use Cortex\Tasks\Builders\StructuredTaskBuilder;
 use Cortex\Embeddings\Contracts\Embeddings as EmbeddingsContract;
 
 class Cortex
@@ -39,23 +39,34 @@ class Cortex
 
     /**
      * Create an LLM instance.
+     *
+     * @param string|Closure<\Cortex\LLM\Contracts\LLM>|null $model
      */
-    public static function llm(?string $provider = null, ?string $model = null): LLMContract
+    public static function llm(?string $provider = null, Closure|string|null $model = null): LLMContract
     {
         $llm = LLM::provider($provider);
 
-        if ($model !== null) {
+        if ($model instanceof Closure) {
+            $llm = $model($llm);
+        } elseif (is_string($model)) {
             $llm->withModel($model);
         }
 
         return $llm;
     }
 
-    public static function embeddings(?string $driver = null, ?string $model = null): EmbeddingsContract
+    /**
+     * Create an embeddings instance.
+     *
+     * @param string|Closure<\Cortex\Embeddings\Contracts\Embeddings>|null $model
+     */
+    public static function embeddings(?string $driver = null, Closure|string|null $model = null): EmbeddingsContract
     {
         $embeddings = Embeddings::driver($driver);
 
-        if ($model !== null) {
+        if ($model instanceof Closure) {
+            $embeddings = $model($embeddings);
+        } elseif (is_string($model)) {
             $embeddings->withModel($model);
         }
 
@@ -63,28 +74,26 @@ class Cortex
     }
 
     /**
-     * Create a new task builder with the given name and type.
+     * Get an agent instance from the registry by name.
+     *
+     * @return ($name is null ? \Cortex\Agents\Prebuilt\GenericAgentBuilder : \Cortex\Agents\Agent)
      */
-    public static function task(
-        ?string $name = null,
-        TaskType $type = TaskType::Text,
-    ): TextTaskBuilder|StructuredTaskBuilder {
-        $builder = $type->builder();
-
-        if ($name !== null) {
-            $builder->name($name);
+    public static function agent(?string $name = null): Agent|GenericAgentBuilder
+    {
+        if ($name === null) {
+            return new GenericAgentBuilder();
         }
 
-        return $builder;
+        return AgentRegistry::get($name);
     }
 
     /**
-     * Create a new task builder with the given name and type.
+     * Register an agent instance or class.
+     *
+     * @param Agent|class-string<AbstractAgentBuilder> $agent
      */
-    public static function agent(string $name): AgentBuilder
+    public static function registerAgent(string $name, Agent|string $agent): void
     {
-        $builder = new AgentBuilder();
-
-        return $builder->name($name);
+        AgentRegistry::register($name, $agent);
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Cortex\Tasks\Enums;
+namespace Cortex\LLM\Enums;
 
 enum StructuredOutputMode: string
 {

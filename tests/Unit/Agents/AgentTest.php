@@ -8,16 +8,16 @@ use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Illuminate\Support\Arr;
 use Cortex\Events\ChatModelEnd;
-use function Cortex\Support\llm;
 use Cortex\Events\ChatModelStart;
-use function Cortex\Support\tool;
 use Cortex\JsonSchema\SchemaFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Event;
-
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
+
+use function Cortex\Support\llm;
+use function Cortex\Support\tool;
 
 test('it can create an agent', function (): void {
     // $agent = new Agent(
@@ -176,7 +176,7 @@ test('it can create an agent with a prompt instance', function (): void {
 })->todo();
 
 test('it can create an agent from a contract', function (): void {
-    $result = WeatherAgent::invoke(input: [
+    $result = WeatherAgent::make()->invoke(input: [
         'location' => 'Manchester',
     ]);
 

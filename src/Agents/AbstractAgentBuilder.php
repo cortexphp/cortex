@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\Agents;
+
+use Cortex\Contracts\ToolKit;
+use Cortex\LLM\Contracts\LLM;
+use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ToolChoice;
+use Cortex\Memory\Contracts\Store;
+use Cortex\LLM\Data\ChatStreamResult;
+use Cortex\Agents\Contracts\AgentBuilder;
+use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Enums\StructuredOutputMode;
+
+abstract class AbstractAgentBuilder implements AgentBuilder
+{
+    public function llm(): LLM|string|null
+    {
+        return null;
+    }
+
+    /**
+     * @return array<int, \Cortex\LLM\Contracts\Tool|\Closure|class-string<\Cortex\LLM\Contracts\Tool>>
+     */
+    public function tools(): array|ToolKit
+    {
+        return [];
+    }
+
+    public function toolChoice(): ToolChoice|string
+    {
+        return ToolChoice::Auto;
+    }
+
+    public function output(): ObjectSchema|string|null
+    {
+        return null;
+    }
+
+    public function outputMode(): StructuredOutputMode
+    {
+        return StructuredOutputMode::Auto;
+    }
+
+    public function memoryStore(): ?Store
+    {
+        return null;
+    }
+
+    public function maxSteps(): int
+    {
+        return 5;
+    }
+
+    public function strict(): bool
+    {
+        return true;
+    }
+
+    public function initialPromptVariables(): array
+    {
+        return [];
+    }
+
+    public function build(): Agent
+    {
+        return new Agent(
+            name: $this->name(),
+            prompt: $this->prompt(),
+            llm: $this->llm(),
+            tools: $this->tools(),
+            toolChoice: $this->toolChoice(),
+            output: $this->output(),
+            outputMode: $this->outputMode(),
+            memoryStore: $this->memoryStore(),
+            initialPromptVariables: $this->initialPromptVariables(),
+            maxSteps: $this->maxSteps(),
+            strict: $this->strict(),
+        );
+    }
+
+    /**
+     * Convenience method to make an agent instance using the methods defined in this class.
+     */
+    public static function make(array $parameters = []): Agent
+    {
+        $builder = app(static::class, $parameters);
+
+        return $builder->build();
+    }
+
+    /**
+     * Convenience method to invoke the built agent instance..
+     *
+     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param array<string, mixed> $input
+     */
+    public function invoke(array $messages = [], array $input = []): ChatResult
+    {
+        return $this->build()->invoke($messages, $input);
+    }
+
+    /**
+     * Convenience method to stream from the built agent instance.
+     *
+     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param array<string, mixed> $input
+     */
+    public function stream(array $messages = [], array $input = []): ChatStreamResult
+    {
+        return $this->build()->stream($messages, $input);
+    }
+}

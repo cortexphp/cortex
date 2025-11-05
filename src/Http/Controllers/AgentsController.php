@@ -4,21 +4,26 @@ declare(strict_types=1);
 
 namespace Cortex\Http\Controllers;
 
-use Illuminate\Support\Str;
+use Exception;
+use Throwable;
+use Cortex\Cortex;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
-use Cortex\Agents\Prebuilt\WeatherAgent;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgentsController extends Controller
 {
     public function invoke(string $agent, Request $request): JsonResponse
     {
-        $agent = WeatherAgent::make();
-        $result = $agent->invoke(input: [
-            'location' => $request->input('location'),
-        ]);
+        try {
+            $agent = Cortex::agent($agent);
+            $result = $agent->invoke(input: $request->all());
+        } catch (Throwable $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+            ], 500);
+        }
 
         return response()->json([
             'result' => $result,
@@ -29,13 +34,11 @@ class AgentsController extends Controller
 
     public function stream(string $agent, Request $request): StreamedResponse
     {
-        $result = WeatherAgent::stream(input: [
-            'location' => $request->input('location'),
-        ]);
+        $result = Cortex::agent($agent)->stream(input: $request->all());
 
         try {
             return $result->streamResponse();
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             dd($e);
         }
     }

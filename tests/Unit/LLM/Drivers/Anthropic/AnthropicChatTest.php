@@ -17,7 +17,7 @@ use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
-use Cortex\Tasks\Enums\StructuredOutputMode;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Anthropic\Responses\Meta\MetaInformation;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;

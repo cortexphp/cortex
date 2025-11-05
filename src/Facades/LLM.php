@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Cortex\LLM\Contracts\LLM withTemperature(float $temperature)
  * @method static \Cortex\LLM\Contracts\LLM withMaxTokens(int $maxTokens)
  * @method static \Cortex\LLM\Contracts\LLM withTools(array<int, \Cortex\LLM\Contracts\Tool|\Closure|string> $tools, string $toolChoice = 'auto')
- * @method static \Cortex\LLM\Contracts\LLM withStructuredOutput(\Cortex\JsonSchema\Types\ObjectSchema|string $output, ?string $name = null, ?string $description = null, bool $strict = true, \Cortex\Tasks\Enums\StructuredOutputMode $outputMode = \Cortex\Tasks\Enums\StructuredOutputMode::Auto)
+ * @method static \Cortex\LLM\Contracts\LLM withStructuredOutput(\Cortex\JsonSchema\Types\ObjectSchema|string $output, ?string $name = null, ?string $description = null, bool $strict = true, \Cortex\LLM\Enums\StructuredOutputMode $outputMode = \Cortex\LLM\Enums\StructuredOutputMode::Auto)
  * @method static \Cortex\LLM\Contracts\LLM supportsFeature(\Cortex\ModelInfo\Enums\ModelFeature $feature)
  * @method static \Cortex\LLM\Contracts\LLM withStreaming(bool $streaming = true)
  * @method static \Cortex\LLM\Contracts\LLM withCaching(bool $useCache = true)

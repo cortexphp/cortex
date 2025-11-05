@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Cortex\Agents\Contracts;
 
+use Cortex\Agents\Agent;
+use Cortex\Contracts\ToolKit;
 use Cortex\LLM\Contracts\LLM;
+use Cortex\LLM\Enums\ToolChoice;
+use Cortex\Memory\Contracts\Store;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 
-interface Agent
+interface AgentBuilder
 {
     /**
      * Specify the name of the agent.
@@ -24,14 +29,19 @@ interface Agent
     /**
      * Specify the LLM for the agent.
      */
-    public function llm(): ?LLM;
+    public function llm(): LLM|string|null;
 
     /**
      * Specify the tools for the agent.
      *
-     * @return array<int, \Cortex\LLM\Contracts\Tool|\Closure|class-string<\Cortex\LLM\Contracts\Tool>>
+     * @return array<int, \Cortex\LLM\Contracts\Tool|\Closure|class-string<\Cortex\LLM\Contracts\Tool>>|\Cortex\Contracts\ToolKit
      */
-    public function tools(): array;
+    public function tools(): array|ToolKit;
+
+    /**
+     * Specify the tool choice for the agent.
+     */
+    public function toolChoice(): ToolChoice|string;
 
     /**
      * Specify the output schema or class string that the LLM should output.
@@ -39,6 +49,11 @@ interface Agent
      * @return class-string<\BackedEnum>|class-string|Cortex\JsonSchema\Types\ObjectSchema|null
      */
     public function output(): ObjectSchema|string|null;
+
+    /**
+     * Specify the structured output mode for the agent.
+     */
+    public function outputMode(): StructuredOutputMode;
 
     /**
      * Specify the maximum number of steps the agent should take.
@@ -54,4 +69,14 @@ interface Agent
      * Specify the initial prompt variables.
      */
     public function initialPromptVariables(): array;
+
+    /**
+     * Specify the memory store for the agent.
+     */
+    public function memoryStore(): ?Store;
+
+    /**
+     * Build the agent instance using the methods defined in this class.
+     */
+    public function build(): Agent;
 }

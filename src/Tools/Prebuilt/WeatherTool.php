@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cortex\Tools\Prebuilt;
 
-use Illuminate\Support\Arr;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\Tools\AbstractTool;
 use Cortex\JsonSchema\SchemaFactory;
@@ -42,7 +41,7 @@ class WeatherTool extends AbstractTool
             'name' => $arguments['location'],
             'count' => 1,
             'language' => 'en',
-            'format' => 'json'
+            'format' => 'json',
         ]);
 
         $latitude = $geocodeResponse->json('results.0.latitude');
