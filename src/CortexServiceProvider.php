@@ -15,7 +15,9 @@ use Spatie\LaravelPackageTools\Package;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\Embeddings\EmbeddingsManager;
 use Cortex\Prompts\PromptFactoryManager;
+use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\Embeddings\Contracts\Embeddings;
+use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Contracts\PromptFactory;
 use Illuminate\Contracts\Container\Container;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -43,6 +45,7 @@ class CortexServiceProvider extends PackageServiceProvider
     {
         // TODO: just testing
         Cortex::registerAgent(WeatherAgent::class);
+
         Cortex::registerAgent(new Agent(
             name: 'holiday_generator',
             prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
@@ -52,6 +55,7 @@ class CortexServiceProvider extends PackageServiceProvider
                 SchemaFactory::string('description')->required(),
             ),
         ));
+
         Cortex::registerAgent(new Agent(
             name: 'quote_of_the_day',
             prompt: 'Generate a quote of the day about {topic}.',
@@ -62,6 +66,24 @@ class CortexServiceProvider extends PackageServiceProvider
                     ->required(),
                 SchemaFactory::string('author')->required(),
             ],
+        ));
+
+        Cortex::registerAgent(new Agent(
+            name: 'comedian',
+            prompt: Cortex::prompt()
+                ->builder()
+                ->messages([
+                    new SystemMessage('You are a comedian.'),
+                    new UserMessage('Tell me a joke about {topic}.'),
+                ])
+                ->metadata(
+                    provider: 'ollama',
+                    model: 'phi4',
+                    structuredOutput: SchemaFactory::object()->properties(
+                        SchemaFactory::string('setup')->required(),
+                        SchemaFactory::string('punchline')->required(),
+                    ),
+                ),
         ));
     }
 

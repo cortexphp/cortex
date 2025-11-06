@@ -41,11 +41,6 @@ test('it can create an agent', function (): void {
                     SchemaFactory::string('punchline')->required(),
                 ),
             ),
-        // llm: 'ollama:gpt-oss:20b',
-        // output: SchemaFactory::object()->properties(
-        //     SchemaFactory::string('setup')->required(),
-        //     SchemaFactory::string('punchline')->required(),
-        // ),
     );
 
     // $result = $agent->invoke([
