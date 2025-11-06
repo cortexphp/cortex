@@ -58,10 +58,10 @@ class CortexServiceProvider extends PackageServiceProvider
             llm: 'ollama/phi4',
             output: [
                 SchemaFactory::string('quote')
-                    ->description('Don\'t include the author in the quote. Just a single sentence.')
+                    ->description("Don't include the author in the quote. Just a single sentence.")
                     ->required(),
                 SchemaFactory::string('author')->required(),
-            ]
+            ],
         ));
     }
 
