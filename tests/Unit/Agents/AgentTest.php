@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Agents;
 
+use Cortex\Cortex;
+use Cortex\Pipeline;
 use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Illuminate\Support\Arr;
@@ -171,9 +173,27 @@ test('it can create an agent with a prompt instance', function (): void {
 })->todo();
 
 test('it can create an agent from a contract', function (): void {
-    $result = WeatherAgent::make()->invoke(input: [
+    // $result = WeatherAgent::make()->invoke(input: [
+    //     'location' => 'Manchester',
+    // ]);
+
+    $weatherAgent = WeatherAgent::make();
+    $umbrellaAgent = new Agent(
+        name: 'umbrella-agent',
+        prompt: Cortex::prompt([
+            new UserMessage('You are a helpful assistant that determines if an umbrella is needed based on the following information: {summary}'),
+        ])->strict(false),
+        llm: 'ollama/gpt-oss:20b',
+        output: [
+            SchemaFactory::boolean('umbrella_needed')->required(),
+        ],
+    );
+
+    // dd(array_map(fn(object $stage): string => get_class($stage), $weatherAgent->pipe($umbrellaAgent)->getStages()));
+
+    $umbrellaNeededResult = $weatherAgent->pipe($umbrellaAgent)->invoke([
         'location' => 'Manchester',
     ]);
 
-    dd($result->content());
+    dd($umbrellaNeededResult);
 })->todo();

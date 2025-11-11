@@ -18,7 +18,7 @@ class Registry
     /**
      * Register an agent instance or class.
      *
-     * @param Agent|class-string<AbstractAgentBuilder> $agent
+     * @param \Cortex\Agents\Agent|class-string<\Cortex\Agents\AbstractAgentBuilder> $agent
      */
     public function register(Agent|string $agent, ?string $nameOverride = null): void
     {
@@ -29,6 +29,7 @@ class Registry
                 );
             }
 
+            // @phpstan-ignore function.alreadyNarrowedType
             if (! is_subclass_of($agent, AbstractAgentBuilder::class)) {
                 throw new InvalidArgumentException(
                     sprintf(

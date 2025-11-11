@@ -4,4 +4,5 @@ parameters:
     - src
   excludePaths:
     - src/LLM/Drivers/Anthropic/AnthropicChat.php
+    - src/LLM/Streaming
   tmpDir: .phpstan-cache

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\LLM\Drivers\OpenAI\Responses\Concerns;
 
 use Generator;
+use JsonException;
 use DateTimeImmutable;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Enums\ChunkType;
@@ -25,7 +26,6 @@ use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use OpenAI\Responses\Responses\Output\OutputReasoning;
 use OpenAI\Responses\Responses\Streaming\OutputTextDelta;
 use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
-use Symfony\Component\HttpFoundation\Exception\JsonException;
 use OpenAI\Responses\Responses\Streaming\ReasoningSummaryTextDelta;
 use OpenAI\Responses\Responses\Streaming\FunctionCallArgumentsDelta;
 
@@ -42,8 +42,6 @@ trait MapsStreamResponse
     protected function mapStreamResponse(StreamResponse $response): ChatStreamResult
     {
         return new ChatStreamResult(function () use ($response): Generator {
-            /** @var \Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses $this */
-
             $contentSoFar = '';
             $toolCallsSoFar = [];
             $reasoningSoFar = [];

@@ -9,20 +9,22 @@ use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
+use Illuminate\Support\Str;
 use Cortex\Contracts\ToolKit;
 use Cortex\Memory\ChatMemory;
 use UnexpectedValueException;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
+use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
+use Cortex\Support\Traits\CanPipe;
 use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\GenericException;
 use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\Memory\Stores\InMemoryStore;
-use Cortex\Exceptions\PipelineException;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
@@ -31,12 +33,17 @@ use Illuminate\Contracts\Support\Arrayable;
 use Cortex\Agents\Stages\AddMessageToMemory;
 use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
+use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 use Cortex\Contracts\ChatMemory as ChatMemoryContract;
 
 class Agent implements Pipeable
 {
+    use CanPipe;
+
+    protected ?string $runId = null;
+
     protected LLMContract $llm;
 
     protected ChatPromptTemplate $prompt;
@@ -47,10 +54,12 @@ class Agent implements Pipeable
 
     protected ObjectSchema|string|null $output = null;
 
+    protected Pipeline $pipeline;
+
     /**
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema $output
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
-     * @param class-string<\BackedEnum>|class-string|Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\Schema>|null $output
+     * @param class-string|class-string<\BackedEnum>|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\Schema>|null $output
      * @param array<string, mixed> $initialPromptVariables
      */
     public function __construct(
@@ -81,6 +90,7 @@ class Agent implements Pipeable
             $this->strict,
         );
         $this->usage = Usage::empty();
+        $this->pipeline = $this->pipeline();
     }
 
     public function pipeline(bool $shouldParseOutput = true): Pipeline
@@ -118,7 +128,8 @@ class Agent implements Pipeable
      */
     public function invoke(array $messages = [], array $input = []): ChatResult
     {
-        // $this->id ??= $this->generateId();
+        // dump($input);
+        $this->runId = Str::uuid7()->toString();
         $this->memory->setVariables([
             ...$this->initialPromptVariables,
             ...$input,
@@ -128,7 +139,7 @@ class Agent implements Pipeable
         $this->memory->setMessages($messages);
 
         /** @var \Cortex\LLM\Data\ChatResult $result */
-        $result = $this->pipeline()->disableStreaming()->invoke([
+        $result = $this->pipeline->invoke([
             ...$input,
             'messages' => $this->memory->getMessages(),
         ]);
@@ -142,7 +153,7 @@ class Agent implements Pipeable
      */
     public function stream(array $messages = [], array $input = []): ChatStreamResult
     {
-        // $this->id ??= $this->generateId();
+        $this->runId = Str::uuid7()->toString();
         $this->memory->setVariables([
             ...$this->initialPromptVariables,
             ...$input,
@@ -152,7 +163,7 @@ class Agent implements Pipeable
         $this->memory->setMessages($messages);
 
         /** @var \Cortex\LLM\Data\ChatStreamResult $result */
-        $result = $this->pipeline()->stream([
+        $result = $this->pipeline->stream([
             ...$input,
             'messages' => $this->memory->getMessages(),
         ]);
@@ -165,22 +176,23 @@ class Agent implements Pipeable
         return $result;
     }
 
-    public function pipe(Pipeable|callable $pipeable): Pipeline
-    {
-        return $this->pipeline()->pipe($pipeable);
-    }
-
     public function handlePipeable(mixed $payload, Closure $next): mixed
     {
-        $payload = match (true) {
+        $messages = match (true) {
+            $payload instanceof MessageCollection => $payload->all(),
+            $payload instanceof Message => [$payload],
+            default => [],
+        };
+
+        $input = match (true) {
             $payload === null => [],
             is_array($payload) => $payload,
             $payload instanceof Arrayable => $payload->toArray(),
             is_object($payload) => get_object_vars($payload),
-            default => throw new PipelineException('Invalid input for agent.'),
+            default => [],
         };
 
-        return $next($this->invoke(input: $payload));
+        return $next($this->invoke($messages, $input));
     }
 
     public function getName(): string
@@ -213,7 +225,7 @@ class Agent implements Pipeable
         return $this->llm;
     }
 
-    public function getMemory(): ChatMemory
+    public function getMemory(): ChatMemoryContract
     {
         return $this->memory;
     }
@@ -223,8 +235,15 @@ class Agent implements Pipeable
         return $this->usage;
     }
 
+    public function getRunId(): string
+    {
+        return $this->runId;
+    }
+
     /**
      * Build the prompt template for the agent.
+     *
+     * @param array<string, mixed> $initialPromptVariables
      */
     protected static function buildPromptTemplate(
         ChatPromptTemplate|ChatPromptBuilder|string|null $prompt = null,
@@ -260,12 +279,14 @@ class Agent implements Pipeable
 
     /**
      * Build the LLM instance for the agent.
+     *
+     * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
      */
     protected static function buildLLM(
         ChatPromptTemplate $prompt,
         string $name,
         LLMContract|string|null $llm = null,
-        array $tools = [],
+        array|ToolKit $tools = [],
         ToolChoice|string $toolChoice = ToolChoice::Auto,
         ObjectSchema|string|null $output = null,
         StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
@@ -297,6 +318,8 @@ class Agent implements Pipeable
 
     /**
      * Build the output schema for the agent.
+     *
+     * @param class-string|class-string<\BackedEnum>|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\Schema>|null $output
      *
      * @throws \Cortex\Exceptions\GenericException
      */

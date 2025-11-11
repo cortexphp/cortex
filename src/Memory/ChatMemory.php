@@ -26,9 +26,6 @@ class ChatMemory implements ChatMemoryContract
         protected ?int $limit = null,
     ) {}
 
-    /**
-     * Add a message to the memory.
-     */
     public function addMessage(Message $message): void
     {
         $this->store->addMessage($message);
@@ -44,9 +41,6 @@ class ChatMemory implements ChatMemoryContract
         $this->store->addMessages($messages);
     }
 
-    /**
-     * Get the messages from memory.
-     */
     public function getMessages(): MessageCollection
     {
         $messages = $this->store->getMessages()->replaceVariables($this->variables);

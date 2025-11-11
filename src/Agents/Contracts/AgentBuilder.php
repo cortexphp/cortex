@@ -46,7 +46,7 @@ interface AgentBuilder
     /**
      * Specify the output schema or class string that the LLM should output.
      *
-     * @return class-string<\BackedEnum>|class-string|Cortex\JsonSchema\Types\ObjectSchema|null
+     * @return class-string<\BackedEnum>|class-string|\Cortex\JsonSchema\Types\ObjectSchema|null
      */
     public function output(): ObjectSchema|string|null;
 
@@ -67,6 +67,8 @@ interface AgentBuilder
 
     /**
      * Specify the initial prompt variables.
+     *
+     * @return array<string, mixed>
      */
     public function initialPromptVariables(): array;
 

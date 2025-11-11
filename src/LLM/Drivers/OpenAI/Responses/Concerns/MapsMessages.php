@@ -32,7 +32,7 @@ trait MapsMessages
                 if ($message instanceof ToolMessage) {
                     return [
                         'role' => $message->role->value,
-                        'content' => $this->mapContentForResponsesAPI($message->content()),
+                        'content' => $message->content(),
                         'tool_call_id' => $message->id,
                     ];
                 }
@@ -45,7 +45,7 @@ trait MapsMessages
 
                     // Add content if present
                     if ($message->content() !== null) {
-                        $baseMessage['content'] = $this->mapContentForResponsesAPI($message->content());
+                        $baseMessage['content'] = $message->content();
                     }
 
                     // Add tool calls

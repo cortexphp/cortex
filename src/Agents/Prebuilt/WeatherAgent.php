@@ -29,7 +29,7 @@ class WeatherAgent extends AbstractAgentBuilder
         return Cortex::prompt([
             new SystemMessage('You are a weather agent. Output in sentences.'),
             new UserMessage('What is the weather in {location}?'),
-        ]);
+        ])->strict(false);
     }
 
     public function llm(): LLM|string|null

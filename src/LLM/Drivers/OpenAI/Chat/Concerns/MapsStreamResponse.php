@@ -35,11 +35,12 @@ trait MapsStreamResponse
     protected function mapStreamResponse(StreamResponse $response): ChatStreamResult
     {
         return new ChatStreamResult(function () use ($response): Generator {
-            /** @var \Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat $this */
-
             $contentSoFar = '';
             $toolCallsSoFar = [];
             $isActiveText = false;
+            $finishReason = null;
+            $chunkType = null;
+            $isLastContentChunk = false;
 
             /** @var \OpenAI\Responses\Chat\CreateStreamedResponse $chunk */
             foreach ($response as $chunk) {

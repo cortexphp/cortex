@@ -239,6 +239,13 @@ class CacheDecorator implements LLM
         return $this->llm->getModelInfo();
     }
 
+    public function includeRaw(bool $includeRaw = true): static
+    {
+        $this->llm = $this->llm->includeRaw($includeRaw);
+
+        return $this;
+    }
+
     /**
      * @param array<int, mixed> $arguments
      */

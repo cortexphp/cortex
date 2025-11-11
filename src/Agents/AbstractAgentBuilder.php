@@ -59,6 +59,9 @@ abstract class AbstractAgentBuilder implements AgentBuilder
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function initialPromptVariables(): array
     {
         return [];
@@ -83,6 +86,8 @@ abstract class AbstractAgentBuilder implements AgentBuilder
 
     /**
      * Convenience method to make an agent instance using the methods defined in this class.
+     *
+     * @param array<string, mixed> $parameters
      */
     public static function make(array $parameters = []): Agent
     {

@@ -40,8 +40,6 @@ class Cortex
 
     /**
      * Create an LLM instance.
-     *
-     * @param string|Closure<\Cortex\LLM\Contracts\LLM>|null $model
      */
     public static function llm(?string $provider = null, Closure|string|null $model = null): LLMContract
     {
@@ -59,24 +57,6 @@ class Cortex
         }
 
         return $llm;
-    }
-
-    /**
-     * Create an embeddings instance.
-     *
-     * @param string|Closure<\Cortex\Embeddings\Contracts\Embeddings>|null $model
-     */
-    public static function embeddings(?string $driver = null, Closure|string|null $model = null): EmbeddingsContract
-    {
-        $embeddings = Embeddings::driver($driver);
-
-        if ($model instanceof Closure) {
-            $embeddings = $model($embeddings);
-        } elseif (is_string($model)) {
-            $embeddings->withModel($model);
-        }
-
-        return $embeddings;
     }
 
     /**
@@ -101,5 +81,21 @@ class Cortex
     public static function registerAgent(Agent|string $agent, ?string $nameOverride = null): void
     {
         AgentRegistry::register($agent, $nameOverride);
+    }
+
+    /**
+     * Create an embeddings instance.
+     */
+    public static function embeddings(?string $driver = null, Closure|string|null $model = null): EmbeddingsContract
+    {
+        $embeddings = Embeddings::driver($driver);
+
+        if ($model instanceof Closure) {
+            $embeddings = $model($embeddings);
+        } elseif (is_string($model)) {
+            $embeddings->withModel($model);
+        }
+
+        return $embeddings;
     }
 }

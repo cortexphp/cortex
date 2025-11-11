@@ -80,6 +80,13 @@ class ChatSummaryMemory implements ChatMemory
         return new MessageCollection([$result->generation->message]);
     }
 
+    public function setMessages(MessageCollection $messages): static
+    {
+        $this->store->setMessages($messages);
+
+        return $this;
+    }
+
     /**
      * @param array<string, mixed> $variables
      */

@@ -31,7 +31,7 @@ class GenericAgentBuilder extends AbstractAgentBuilder
     protected ToolChoice|string $toolChoice = ToolChoice::Auto;
 
     /**
-     * @var class-string<\BackedEnum>|class-string|Cortex\JsonSchema\Types\ObjectSchema|null
+     * @var class-string<\BackedEnum>|class-string|\Cortex\JsonSchema\Types\ObjectSchema|null
      */
     protected ObjectSchema|string|null $output = null;
 
@@ -125,10 +125,16 @@ class GenericAgentBuilder extends AbstractAgentBuilder
         return $this;
     }
 
-    public function withTools(array $tools, ToolChoice|string $toolChoice = ToolChoice::Auto): self
+    /**
+     * @param array<array-key, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
+     */
+    public function withTools(array|ToolKit $tools, ToolChoice|string|null $toolChoice = null): self
     {
         $this->tools = $tools;
-        $this->withToolChoice($toolChoice);
+
+        if ($toolChoice !== null) {
+            $this->withToolChoice($toolChoice);
+        }
 
         return $this;
     }
@@ -140,10 +146,13 @@ class GenericAgentBuilder extends AbstractAgentBuilder
         return $this;
     }
 
-    public function withOutput(ObjectSchema|string|null $output, StructuredOutputMode $outputMode = StructuredOutputMode::Auto): self
+    public function withOutput(ObjectSchema|string|null $output, ?StructuredOutputMode $outputMode = null): self
     {
         $this->output = $output;
-        $this->withOutputMode($outputMode);
+
+        if ($outputMode !== null) {
+            $this->withOutputMode($outputMode);
+        }
 
         return $this;
     }
@@ -176,6 +185,9 @@ class GenericAgentBuilder extends AbstractAgentBuilder
         return $this;
     }
 
+    /**
+     * @param array<string, mixed> $initialPromptVariables
+     */
     public function withInitialPromptVariables(array $initialPromptVariables): self
     {
         $this->initialPromptVariables = $initialPromptVariables;
