@@ -7,12 +7,12 @@ namespace Cortex\Tests\Unit\LLM\Drivers\OpenAI;
 use Cortex\Cortex;
 use Cortex\LLM\Data\Usage;
 use Cortex\Attributes\Tool;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -153,9 +153,9 @@ test('it can use structured output', function (): void {
     $llm->addFeature(ModelFeature::StructuredOutput);
 
     $llm->withStructuredOutput(
-        SchemaFactory::object()->properties(
-            SchemaFactory::string('name'),
-            SchemaFactory::integer('age'),
+        Schema::object()->properties(
+            Schema::string('name'),
+            Schema::integer('age'),
         ),
         name: 'Person',
         description: 'A person with a name and age',
@@ -203,9 +203,9 @@ test('it can use structured output using the schema tool', function (): void {
 
     $llm->addFeature(ModelFeature::ToolCalling);
 
-    $schema = SchemaFactory::object('Person')->properties(
-        SchemaFactory::string('name'),
-        SchemaFactory::integer('age'),
+    $schema = Schema::object('Person')->properties(
+        Schema::string('name'),
+        Schema::integer('age'),
     );
 
     $llm->withStructuredOutput($schema, outputMode: StructuredOutputMode::Tool);

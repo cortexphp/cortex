@@ -12,6 +12,7 @@ use Cortex\LLM\Contracts\Tool;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\LLM\Contracts\Message;
+use Cortex\Pipeline\RuntimeContext;
 use Psr\SimpleCache\CacheInterface;
 use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -19,7 +20,6 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Enums\StructuredOutputMode;
-use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Support\Traits\DiscoversPsrImplementations;
 
@@ -83,17 +83,6 @@ class CacheDecorator implements LLM
     public function addTool(Tool|Closure|string $tool, ToolChoice|string $toolChoice = ToolChoice::Auto): static
     {
         $this->llm = $this->llm->addTool($tool, $toolChoice);
-
-        return $this;
-    }
-
-    public function withStructuredOutputConfig(
-        ObjectSchema|StructuredOutputConfig $schema,
-        ?string $name = null,
-        ?string $description = null,
-        bool $strict = true,
-    ): static {
-        $this->llm = $this->llm->withStructuredOutputConfig($schema, $name, $description, $strict);
 
         return $this;
     }
@@ -188,9 +177,9 @@ class CacheDecorator implements LLM
         return $this->llm->shouldCache();
     }
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
     {
-        return $this->llm->handlePipeable($payload, $next);
+        return $this->llm->handlePipeable($payload, $context, $next);
     }
 
     public function pipe(Pipeable|callable $next): Pipeline

@@ -6,9 +6,9 @@ use Cortex\Cortex;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\Facades\ModelInfo;
+use Cortex\JsonSchema\Schema;
 use Cortex\Tasks\Enums\TaskType;
 use Cortex\Events\ChatModelStart;
-use Cortex\JsonSchema\SchemaFactory;
 use Illuminate\Support\Facades\Event;
 use Cortex\JsonSchema\Types\StringSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -51,7 +51,7 @@ test('vision', function (): void {
         fn(LLMContract $llm): \Cortex\LLM\Contracts\LLM => $llm
             ->withModel('gemma3:12b')
             ->withStructuredOutput(
-                SchemaFactory::object()->properties(SchemaFactory::string('description')->required()),
+                Schema::object()->properties(Schema::string('description')->required()),
             ),
     );
 
@@ -116,7 +116,7 @@ test('piping tasks with structured output', function (): void {
     $generateStoryIdea = $prompt->llm('openai', function (LLMContract $llm): LLMContract {
         return $llm->withModel('gpt-4o-mini')
             ->withStructuredOutput(
-                output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
+                output: Schema::object()->properties(Schema::string('story_idea')->required()),
                 outputMode: StructuredOutputMode::Auto,
             );
     });
@@ -126,7 +126,7 @@ test('piping tasks with structured output', function (): void {
     //             // ->withModel('xai/grok-3-mini')
     //             // ->withModel('mistral-small3.1')
     //             ->withStructuredOutput(
-    //                 output: SchemaFactory::object()->properties(SchemaFactory::string('story_idea')->required()),
+    //                 output: Schema::object()->properties(Schema::string('story_idea')->required()),
     //                 outputMode: StructuredOutputMode::Auto,
     //             );
     //     });
@@ -372,8 +372,8 @@ test('anthropic real', function (): void {
         ->metadata(
             provider: 'anthropic',
             model: 'claude-sonnet-4-20250514',
-            structuredOutput: SchemaFactory::object()->properties(
-                SchemaFactory::string('story_idea')->required(),
+            structuredOutput: Schema::object()->properties(
+                Schema::string('story_idea')->required(),
             ),
             structuredOutputMode: StructuredOutputMode::Json,
             // parameters: [
@@ -402,10 +402,10 @@ test('anthropic real', function (): void {
     $tellAJoke = $prompt->llm(
         'anthropic',
         fn(LLMContract $llm): \Cortex\LLM\Contracts\LLM => $llm->withStructuredOutput(
-            output: SchemaFactory::object()
+            output: Schema::object()
                 ->properties(
-                    SchemaFactory::string('setup')->required(),
-                    SchemaFactory::string('punchline')->required(),
+                    Schema::string('setup')->required(),
+                    Schema::string('punchline')->required(),
                 ),
             outputMode: StructuredOutputMode::Json,
         ),

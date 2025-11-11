@@ -11,6 +11,7 @@ use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
 use Illuminate\Support\Str;
 use Cortex\Contracts\ToolKit;
+use Cortex\JsonSchema\Schema;
 use Cortex\Memory\ChatMemory;
 use UnexpectedValueException;
 use Cortex\Contracts\Pipeable;
@@ -19,15 +20,15 @@ use Cortex\LLM\Enums\ToolChoice;
 use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Pipeline\RuntimeContext;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\GenericException;
-use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Illuminate\Contracts\Support\Arrayable;
 use Cortex\Agents\Stages\AddMessageToMemory;
@@ -59,7 +60,7 @@ class Agent implements Pipeable
     /**
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema $output
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
-     * @param class-string|class-string<\BackedEnum>|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\Schema>|null $output
+     * @param class-string|class-string<\BackedEnum>|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $llm
      * @param array<string, mixed> $initialPromptVariables
      */
     public function __construct(
@@ -176,7 +177,7 @@ class Agent implements Pipeable
         return $result;
     }
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
     {
         $messages = match (true) {
             $payload instanceof MessageCollection => $payload->all(),
@@ -192,7 +193,7 @@ class Agent implements Pipeable
             default => [],
         };
 
-        return $next($this->invoke($messages, $input));
+        return $next($this->invoke($messages, $input), $context);
     }
 
     public function getName(): string
@@ -319,7 +320,7 @@ class Agent implements Pipeable
     /**
      * Build the output schema for the agent.
      *
-     * @param class-string|class-string<\BackedEnum>|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\Schema>|null $output
+     * @param class-string|class-string<\BackedEnum>|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $output
      *
      * @throws \Cortex\Exceptions\GenericException
      */
@@ -327,12 +328,12 @@ class Agent implements Pipeable
     {
         if (is_array($output)) {
             try {
-                collect($output)->ensure(Schema::class);
+                collect($output)->ensure(JsonSchema::class);
             } catch (UnexpectedValueException $e) {
                 throw new GenericException('Invalid output schema: ' . $e->getMessage(), previous: $e);
             }
 
-            return SchemaFactory::object()->properties(...$output);
+            return Schema::object()->properties(...$output);
         }
 
         return $output;

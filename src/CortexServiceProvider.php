@@ -7,9 +7,9 @@ namespace Cortex;
 use Cortex\Agents\Agent;
 use Cortex\LLM\LLMManager;
 use Cortex\Agents\Registry;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Mcp\McpServerManager;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
 use Cortex\Agents\Prebuilt\WeatherAgent;
@@ -50,9 +50,9 @@ class CortexServiceProvider extends PackageServiceProvider
             name: 'holiday_generator',
             prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
             llm: Cortex::llm('openai', 'gpt-4o'),
-            output: SchemaFactory::object()->properties(
-                SchemaFactory::string('name')->required(),
-                SchemaFactory::string('description')->required(),
+            output: Schema::object()->properties(
+                Schema::string('name')->required(),
+                Schema::string('description')->required(),
             ),
         ));
 
@@ -61,10 +61,10 @@ class CortexServiceProvider extends PackageServiceProvider
             prompt: 'Generate a quote of the day about {topic}.',
             llm: 'ollama/phi4',
             output: [
-                SchemaFactory::string('quote')
+                Schema::string('quote')
                     ->description("Don't include the author in the quote. Just a single sentence.")
                     ->required(),
-                SchemaFactory::string('author')->required(),
+                Schema::string('author')->required(),
             ],
         ));
 
@@ -79,9 +79,9 @@ class CortexServiceProvider extends PackageServiceProvider
                 ->metadata(
                     provider: 'ollama',
                     model: 'phi4',
-                    structuredOutput: SchemaFactory::object()->properties(
-                        SchemaFactory::string('setup')->required(),
-                        SchemaFactory::string('punchline')->required(),
+                    structuredOutput: Schema::object()->properties(
+                        Schema::string('setup')->required(),
+                        Schema::string('punchline')->required(),
                     ),
                 ),
         ));

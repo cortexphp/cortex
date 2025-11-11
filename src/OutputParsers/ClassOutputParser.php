@@ -8,15 +8,15 @@ use Override;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionNamedType;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\JsonSchema\SchemaFactory;
-use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\LLM\Data\ChatGenerationChunk;
+use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\Exceptions\OutputParserException;
 
 class ClassOutputParser extends AbstractOutputParser
 {
-    protected Schema $schema;
+    protected JsonSchema $schema;
 
     protected StructuredOutputParser $outputParser;
 
@@ -27,7 +27,7 @@ class ClassOutputParser extends AbstractOutputParser
         protected object|string $class,
         protected bool $strict = true,
     ) {
-        $this->schema = SchemaFactory::fromClass($class, publicOnly: true);
+        $this->schema = Schema::fromClass($class, publicOnly: true);
         $this->outputParser = new StructuredOutputParser($this->schema, $strict);
     }
 

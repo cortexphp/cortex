@@ -11,6 +11,7 @@ use Cortex\Contracts\OutputParser;
 use Cortex\Events\OutputParserEnd;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGeneration;
+use Cortex\Pipeline\RuntimeContext;
 use Cortex\Events\OutputParserError;
 use Cortex\Events\OutputParserStart;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -47,7 +48,7 @@ abstract class AbstractOutputParser implements OutputParser
         return $this;
     }
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
     {
         $this->dispatchEvent(new OutputParserStart($this, $payload));
 
@@ -56,7 +57,7 @@ abstract class AbstractOutputParser implements OutputParser
                 is_string($payload) => $this->parse($payload),
                 $payload instanceof ChatGeneration, $payload instanceof ChatGenerationChunk => $this->parse($payload),
                 $payload instanceof ChatResult => $this->parse($payload->generation),
-                $payload instanceof ChatStreamResult => $this->handleChatStreamResult($payload, $next),
+                $payload instanceof ChatStreamResult => $this->handleChatStreamResult($payload, $context, $next),
                 default => throw new PipelineException('Invalid input'),
             };
         } catch (Throwable $e) {
@@ -67,15 +68,17 @@ abstract class AbstractOutputParser implements OutputParser
 
         $this->dispatchEvent(new OutputParserEnd($this, $parsed));
 
-        return $next($parsed);
+        return $next($parsed, $context);
     }
 
-    protected function handleChatStreamResult(ChatStreamResult $result, Closure $next): ChatStreamResult
+    protected function handleChatStreamResult(ChatStreamResult $result, RuntimeContext $context, Closure $next): ChatStreamResult
     {
-        return new ChatStreamResult(function () use ($result, $next) {
+        return new ChatStreamResult(function () use ($result, $context, $next) {
             foreach ($result as $chunk) {
                 try {
-                    yield $this->handlePipeable($chunk, $next);
+                    $parsed = $this->parse($chunk);
+
+                    yield $next($parsed, $context);
                 } catch (OutputParserException) {
                     // Ignore any parsing errors and continue
                 }

@@ -6,13 +6,13 @@ namespace Cortex\Prompts\Builders\Concerns;
 
 use Closure;
 use Cortex\Pipeline;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Contracts\Pipeable;
-use Cortex\JsonSchema\SchemaFactory;
-use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Prompts\Contracts\PromptTemplate;
 
@@ -90,16 +90,16 @@ trait BuildsPrompts
      * Set the input schema properties for the prompt (will be enforced in strict mode).
      * All properties will be set as required and no additional properties will be allowed.
      */
-    public function inputSchemaProperties(Schema ...$properties): self
+    public function inputSchemaProperties(JsonSchema ...$properties): self
     {
         // Ensure all properties are required.
         $properties = array_map(
-            fn(Schema $property): Schema => $property->required(),
+            fn(JsonSchema $property): JsonSchema => $property->required(),
             $properties,
         );
 
         return $this->inputSchema(
-            SchemaFactory::object()->properties(...$properties),
+            Schema::object()->properties(...$properties),
         );
     }
 

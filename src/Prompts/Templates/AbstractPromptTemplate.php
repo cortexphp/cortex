@@ -7,9 +7,10 @@ namespace Cortex\Prompts\Templates;
 use Closure;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
+use Cortex\JsonSchema\Schema;
 use Cortex\Contracts\Pipeable;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Pipeline\RuntimeContext;
 use Cortex\Exceptions\PromptException;
 use Cortex\JsonSchema\Enums\SchemaType;
 use Cortex\Prompts\Data\PromptMetadata;
@@ -26,7 +27,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
 
     public ?PromptMetadata $metadata = null;
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
     {
         $variables = $this->variables();
 
@@ -35,14 +36,14 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         if (is_string($payload) && $variables->containsOneItem()) {
             return $next($this->format([
                 $variables->first() => $payload,
-            ]));
+            ]), $context);
         }
 
         if (! is_array($payload) && $payload !== null) {
             throw new PipelineException('A prompt template must be passed null or an array of variables.');
         }
 
-        return $next($this->format($payload));
+        return $next($this->format($payload), $context);
     }
 
     /**
@@ -51,7 +52,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
     public function defaultInputSchema(): ObjectSchema
     {
         $properties = $this->variables()
-            ->map(fn(string $variable): UnionSchema => SchemaFactory::union([
+            ->map(fn(string $variable): UnionSchema => Schema::union([
                 SchemaType::String,
                 SchemaType::Number,
                 SchemaType::Boolean,
@@ -60,7 +61,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
             ->values()
             ->toArray();
 
-        return SchemaFactory::object()->properties(...$properties);
+        return Schema::object()->properties(...$properties);
     }
 
     /**

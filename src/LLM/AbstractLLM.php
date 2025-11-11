@@ -10,6 +10,7 @@ use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\Tools\SchemaTool;
 use Cortex\Contracts\ToolKit;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\LLM\Data\ToolConfig;
@@ -21,9 +22,9 @@ use Cortex\Events\OutputParserEnd;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
+use Cortex\Pipeline\RuntimeContext;
 use Cortex\Events\OutputParserError;
 use Cortex\Events\OutputParserStart;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\PipelineException;
@@ -91,7 +92,7 @@ abstract class AbstractLLM implements LLM
         }
     }
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
     {
         // Invoke the LLM with the given input
         $result = match (true) {
@@ -104,16 +105,16 @@ abstract class AbstractLLM implements LLM
         // And if that happens to be an output parser, we ignore any parsing errors and continue.
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
-            ? new ChatStreamResult(function () use ($result, $next) {
+            ? new ChatStreamResult(function () use ($result, $context, $next) {
                 foreach ($result as $chunk) {
                     try {
-                        yield $next($chunk);
+                        yield $next($chunk, $context);
                     } catch (OutputParserException) {
                         // Ignore any parsing errors and continue
                     }
                 }
             })
-            : $next($result);
+            : $next($result, $context);
     }
 
     public function output(OutputParser $parser): Pipeline
@@ -122,7 +123,7 @@ abstract class AbstractLLM implements LLM
     }
 
     /**
-     * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Contracts\Schema|\Closure|string> $tools
+     * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Contracts\JsonSchema|\Closure|string> $tools
      */
     public function withTools(
         array|ToolKit $tools,
@@ -160,10 +161,7 @@ abstract class AbstractLLM implements LLM
         ], $toolChoice, $allowParallelToolCalls);
     }
 
-    /**
-     * TODO: should change to protected once Tasks are refactored to use `withStructuredOutput()`
-     */
-    public function withStructuredOutputConfig(
+    protected function withStructuredOutputConfig(
         ObjectSchema|StructuredOutputConfig $schema,
         ?string $name = null,
         ?string $description = null,
@@ -497,7 +495,7 @@ abstract class AbstractLLM implements LLM
         }
 
         if (enum_exists($outputType) && is_subclass_of($outputType, BackedEnum::class)) {
-            $enumSchema = SchemaFactory::fromEnum($outputType);
+            $enumSchema = Schema::fromEnum($outputType);
             $title = $enumSchema->getTitle() ?? class_basename($outputType);
 
             $schema = new ObjectSchema($title);
@@ -507,7 +505,7 @@ abstract class AbstractLLM implements LLM
         }
 
         if (class_exists($outputType)) {
-            $schema = SchemaFactory::fromClass($outputType);
+            $schema = Schema::fromClass($outputType);
             $schema->title($schema->getTitle() ?? class_basename($outputType));
 
             return [$schema, new ClassOutputParser($outputType, $strict)];

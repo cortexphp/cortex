@@ -7,14 +7,14 @@ namespace Cortex\OutputParsers;
 use Override;
 use Cortex\Tools\SchemaTool;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\JsonSchema\Contracts\JsonSchema;
 
 class StructuredOutputParser extends AbstractOutputParser
 {
     public function __construct(
-        protected Schema $schema,
+        protected JsonSchema $schema,
         protected bool $strict = true,
     ) {}
 

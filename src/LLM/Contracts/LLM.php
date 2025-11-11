@@ -14,7 +14,6 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Enums\StructuredOutputMode;
-use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Data\Messages\MessageCollection;
 
 interface LLM extends Pipeable
@@ -55,16 +54,6 @@ interface LLM extends Pipeable
         ?string $description = null,
         bool $strict = true,
         StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
-    ): static;
-
-    /**
-     * Specify the structured output configuration for the LLM.
-     */
-    public function withStructuredOutputConfig(
-        ObjectSchema|StructuredOutputConfig $schema,
-        ?string $name = null,
-        ?string $description = null,
-        bool $strict = true,
     ): static;
 
     /**

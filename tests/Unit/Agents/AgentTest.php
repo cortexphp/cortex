@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Agents;
 
 use Cortex\Cortex;
-use Cortex\Pipeline;
 use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Illuminate\Support\Arr;
+use Cortex\JsonSchema\Schema;
 use Cortex\Events\ChatModelEnd;
 use Cortex\Events\ChatModelStart;
-use Cortex\JsonSchema\SchemaFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Event;
 use Cortex\Agents\Prebuilt\WeatherAgent;
@@ -38,9 +37,9 @@ test('it can create an agent', function (): void {
             ->metadata(
                 provider: 'ollama',
                 model: 'qwen2.5:14b',
-                structuredOutput: SchemaFactory::object()->properties(
-                    SchemaFactory::string('setup')->required(),
-                    SchemaFactory::string('punchline')->required(),
+                structuredOutput: Schema::object()->properties(
+                    Schema::string('setup')->required(),
+                    Schema::string('punchline')->required(),
                 ),
             ),
     );
@@ -185,7 +184,7 @@ test('it can create an agent from a contract', function (): void {
         ])->strict(false),
         llm: 'ollama/gpt-oss:20b',
         output: [
-            SchemaFactory::boolean('umbrella_needed')->required(),
+            Schema::boolean('umbrella_needed')->required(),
         ],
     );
 

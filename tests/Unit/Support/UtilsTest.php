@@ -6,11 +6,11 @@ namespace Cortex\Tests\Unit\Support;
 
 use Cortex\Support\Utils;
 use Cortex\Tools\SchemaTool;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Tools\ClosureTool;
 use Cortex\LLM\Contracts\Tool;
 use Illuminate\Support\Collection;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Exceptions\ContentException;
 use Cortex\Exceptions\GenericException;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -193,8 +193,8 @@ describe('Utils', function (): void {
         });
 
         test('it can convert ObjectSchema to SchemaTool', function (): void {
-            $schema = SchemaFactory::object()->properties(
-                SchemaFactory::string('name')->required(),
+            $schema = Schema::object()->properties(
+                Schema::string('name')->required(),
             );
 
             $collection = Utils::toToolCollection([$schema]);

@@ -7,8 +7,8 @@ namespace Cortex\Agents\Prebuilt;
 use Override;
 use Cortex\Cortex;
 use Cortex\Contracts\ToolKit;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Tools\Prebuilt\WeatherTool;
 use Cortex\Agents\AbstractAgentBuilder;
 use Cortex\JsonSchema\Types\ObjectSchema;
@@ -47,9 +47,9 @@ class WeatherAgent extends AbstractAgentBuilder
 
     public function output(): ObjectSchema|string|null
     {
-        return SchemaFactory::object()->properties(
-            SchemaFactory::string('location')->required(),
-            SchemaFactory::string('summary')->required(),
+        return Schema::object()->properties(
+            Schema::string('location')->required(),
+            Schema::string('summary')->required(),
         );
     }
 }

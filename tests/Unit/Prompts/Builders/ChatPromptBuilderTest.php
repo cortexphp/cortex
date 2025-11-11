@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Prompts\Builders;
 
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\JsonSchema\Schema;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\JsonSchema\Types\StringSchema;
@@ -59,7 +59,7 @@ test('it can build a chat prompt template with structured output', function (): 
         ->metadata(
             provider: 'ollama',
             model: 'gemma3:12b',
-            structuredOutput: SchemaFactory::object()->properties(SchemaFactory::string('poem')),
+            structuredOutput: Schema::object()->properties(Schema::string('poem')),
         )
         ->build();
 

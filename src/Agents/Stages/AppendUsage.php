@@ -9,6 +9,7 @@ use Cortex\LLM\Data\Usage;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Support\Traits\CanPipe;
+use Cortex\Pipeline\RuntimeContext;
 use Cortex\LLM\Data\ChatGenerationChunk;
 
 class AppendUsage implements Pipeable
@@ -19,7 +20,7 @@ class AppendUsage implements Pipeable
         protected Usage $usage,
     ) {}
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
     {
         $usage = match (true) {
             $payload instanceof ChatResult, $payload instanceof ChatGenerationChunk && $payload->isFinal => $payload->usage,
@@ -30,6 +31,6 @@ class AppendUsage implements Pipeable
             $this->usage->add($usage);
         }
 
-        return $next($payload);
+        return $next($payload, $context);
     }
 }

@@ -176,7 +176,7 @@ it('mapChunkToPayload returns content', function (): void {
 it('mapChunkToPayload returns empty string for null content', function (): void {
     $chunk = new ChatGenerationChunk(
         id: 'msg_123',
-        message: new AssistantMessage(content: null),
+        message: new AssistantMessage(),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
         type: ChunkType::MessageStart,
     );
@@ -263,7 +263,7 @@ it('streams only text content without metadata or JSON', function (): void {
 it('ignores chunks with null content', function (): void {
     $chunk = new ChatGenerationChunk(
         id: 'msg_123',
-        message: new AssistantMessage(content: null),
+        message: new AssistantMessage(),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
         type: ChunkType::TextDelta,
     );

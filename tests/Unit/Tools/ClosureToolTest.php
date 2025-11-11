@@ -6,7 +6,8 @@ namespace Cortex\Tests\Unit\Tools;
 
 use Cortex\Attributes\Tool;
 use Cortex\Tools\ClosureTool;
-use Cortex\JsonSchema\Contracts\Schema;
+use Cortex\Pipeline\RuntimeContext;
+use Cortex\JsonSchema\Contracts\JsonSchema;
 
 use function Cortex\Support\tool;
 
@@ -25,13 +26,13 @@ test('it can create a schema from a Closure with a Tool attribute', function ():
 
     $tool = new ClosureTool($multiply);
 
-    expect($tool->schema())->toBeInstanceOf(Schema::class);
+    expect($tool->schema())->toBeInstanceOf(JsonSchema::class);
     expect($tool->name())->toBe('multiply');
     expect($tool->description())->toBe('Multiply two numbers');
     expect($tool->invoke([
         'a' => 2,
         'b' => 2,
-    ]))->toBe(4);
+    ], new RuntimeContext()))->toBe(4);
 
     expect($tool->format())->toBe([
         'name' => 'multiply',
@@ -61,24 +62,30 @@ test('it can create a schema from a Closure with a basic docblock', function ():
 
     $tool = new ClosureTool($multiply);
 
-    expect($tool->schema())->toBeInstanceOf(Schema::class);
+    expect($tool->schema())->toBeInstanceOf(JsonSchema::class);
     expect($tool->name())->toBe('closure');
     expect($tool->description())->toBe('Multiply two numbers');
     expect($tool->invoke([
         'a' => 2,
         'b' => 2,
-    ]))->toBe(4);
+    ], new RuntimeContext()))->toBe(4);
 });
 
-test('it can create a schema from a Closure with a tool helper function', function (): void {
+test('it can create a schema from a Closure with a tool helper function with context', function (): void {
     $tool = tool(
         'get_weather_for_location',
         'Get the weather for a location',
         /** @param string $location The location to get the weather for */
-        fn(string $location): string => 'The weather in ' . $location . ' is rainy',
+        function (string $location, RuntimeContext $context): string {
+            if ($context->get('unit') === 'metric') {
+                return 'The weather in ' . $location . ' is 16°C';
+            }
+
+            return 'The weather in ' . $location . ' is 61°F';
+        },
     );
 
-    expect($tool->schema())->toBeInstanceOf(Schema::class);
+    expect($tool->schema())->toBeInstanceOf(JsonSchema::class);
     expect($tool->name())->toBe('get_weather_for_location');
     expect($tool->description())->toBe('Get the weather for a location');
     expect($tool->format())->toBe([
@@ -98,5 +105,13 @@ test('it can create a schema from a Closure with a tool helper function', functi
 
     expect($tool->invoke([
         'location' => 'Manchester',
-    ]))->toBe('The weather in Manchester is rainy');
+    ], new RuntimeContext([
+        'unit' => 'metric',
+    ])))->toBe('The weather in Manchester is 16°C');
+
+    expect($tool->invoke([
+        'location' => 'Manchester',
+    ], new RuntimeContext([
+        'unit' => 'imperial',
+    ])))->toBe('The weather in Manchester is 61°F');
 });

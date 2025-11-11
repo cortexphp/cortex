@@ -249,7 +249,7 @@ return [
 
             'cache' => [
                 'enabled' => env('CORTEX_PROMPT_CACHE_ENABLED', false),
-                'store' => env('CORTEX_PROMPT_CACHE_STORE', null),
+                'store' => env('CORTEX_PROMPT_CACHE_STORE'),
                 'ttl' => env('CORTEX_PROMPT_CACHE_TTL', 3600),
             ],
         ],
@@ -365,7 +365,7 @@ return [
          * Defaults to app_path('Agents').
          * Agents will be discovered from this directory and its subdirectories.
          */
-        'path' => env('CORTEX_AGENTS_PATH', null),
+        'path' => env('CORTEX_AGENTS_PATH'),
     ],
 
     /*
@@ -373,7 +373,7 @@ return [
      */
     'cache' => [
         'enabled' => env('CORTEX_CACHE_ENABLED', false),
-        'store' => env('CORTEX_CACHE_STORE', null),
+        'store' => env('CORTEX_CACHE_STORE'),
         'ttl' => env('CORTEX_CACHE_TTL', 3600),
     ],
 ];

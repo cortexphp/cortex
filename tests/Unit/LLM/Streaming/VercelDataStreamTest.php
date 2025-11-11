@@ -405,7 +405,7 @@ it('adds content key when delta is not present and content is available', functi
 it('does not add content or delta when content is null', function (): void {
     $chunk = new ChatGenerationChunk(
         id: 'msg_123',
-        message: new AssistantMessage(content: null),
+        message: new AssistantMessage(),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
         type: ChunkType::MessageStart,
     );

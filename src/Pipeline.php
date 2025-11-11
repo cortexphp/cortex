@@ -12,6 +12,7 @@ use Cortex\Events\PipelineEnd;
 use Cortex\Events\PipelineError;
 use Cortex\Events\PipelineStart;
 use Cortex\Contracts\OutputParser;
+use Cortex\Pipeline\RuntimeContext;
 use Illuminate\Support\Traits\Dumpable;
 use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Support\Traits\Conditionable;
@@ -28,6 +29,11 @@ class Pipeline implements Pipeable
      * @var array<callable|Pipeable>
      */
     protected array $stages = [];
+
+    /**
+     * The runtime context for this pipeline execution.
+     */
+    protected ?RuntimeContext $context = null;
 
     public function __construct(callable|Pipeable ...$stages)
     {
@@ -53,21 +59,25 @@ class Pipeline implements Pipeable
 
     /**
      * Process the payload through the pipeline.
+     *
+     * @param \Cortex\Pipeline\RuntimeContext|null $context Optional runtime context. If not provided, a new one will be created.
      */
-    public function invoke(mixed $payload = null): mixed
+    public function invoke(mixed $payload = null, ?RuntimeContext $context = null): mixed
     {
-        $this->dispatchEvent(new PipelineStart($this, $payload));
+        $context ??= new RuntimeContext();
+
+        $this->dispatchEvent(new PipelineStart($this, $payload, $context));
 
         try {
-            $pipeline = $this->getInvokablePipeline(fn(mixed $payload): mixed => $payload);
-            $result = $pipeline($payload);
+            $pipeline = $this->getInvokablePipeline(fn(mixed $payload, RuntimeContext $context): mixed => $payload, $context);
+            $result = $pipeline($payload, $context);
         } catch (Throwable $e) {
-            $this->dispatchEvent(new PipelineError($this, $payload, $e));
+            $this->dispatchEvent(new PipelineError($this, $payload, $context, $e));
 
             throw $e;
         }
 
-        $this->dispatchEvent(new PipelineEnd($this, $payload, $result));
+        $this->dispatchEvent(new PipelineEnd($this, $payload, $context, $result));
 
         return $result;
     }
@@ -98,11 +108,11 @@ class Pipeline implements Pipeable
     /**
      * Pipeline's themselves are also pipeable.
      */
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
     {
-        $pipeline = $this->getInvokablePipeline($next);
+        $pipeline = $this->getInvokablePipeline($next, $context);
 
-        return $pipeline($payload);
+        return $pipeline($payload, $context);
     }
 
     /**
@@ -140,19 +150,30 @@ class Pipeline implements Pipeable
     /**
      * Create the callable for the current stage.
      */
-    protected function carry(callable $next, callable|Pipeable $stage): Closure
+    protected function carry(callable $next, callable|Pipeable $stage, RuntimeContext $context): Closure
     {
-        return fn(mixed $payload) => match (true) {
-            $stage instanceof Pipeable => $stage->handlePipeable($payload, $next),
-            default => $stage($payload, $next),
+        return fn(mixed $payload): mixed => match (true) {
+            $stage instanceof Pipeable => $stage->handlePipeable($payload, $context, $next),
+            default => $this->invokeCallable($stage, $payload, $context, $next),
         };
     }
 
-    protected function getInvokablePipeline(Closure $next): Closure
+    /**
+     * Invoke a callable stage.
+     */
+    protected function invokeCallable(callable $stage, mixed $payload, RuntimeContext $context, Closure $next): mixed
+    {
+        return $stage($payload, $context, $next);
+    }
+
+    /**
+     * Get the invokable pipeline.
+     */
+    protected function getInvokablePipeline(Closure $next, RuntimeContext $context): Closure
     {
         return array_reduce(
             array_reverse($this->stages),
-            $this->carry(...),
+            fn(Closure $carry, callable|Pipeable $stage): Closure => $this->carry($carry, $stage, $context),
             $next,
         );
     }

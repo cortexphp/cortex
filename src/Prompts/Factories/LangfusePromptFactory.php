@@ -7,9 +7,9 @@ namespace Cortex\Prompts\Factories;
 use Closure;
 use JsonException;
 use SensitiveParameter;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\Message;
 use Psr\SimpleCache\CacheInterface;
-use Cortex\JsonSchema\SchemaFactory;
 use Psr\Http\Client\ClientInterface;
 use Cortex\Exceptions\PromptException;
 use Cortex\Prompts\Data\PromptMetadata;
@@ -210,7 +210,7 @@ class LangfusePromptFactory implements PromptFactory
             $structuredOutput = $config['structured_output'] ?? null;
 
             if (is_string($structuredOutput) || is_array($structuredOutput)) {
-                $structuredOutput = SchemaFactory::fromJson($structuredOutput);
+                $structuredOutput = Schema::fromJson($structuredOutput);
             }
 
             $structuredOutputMode = StructuredOutputMode::tryFrom($config['structured_output_mode'] ?? '');

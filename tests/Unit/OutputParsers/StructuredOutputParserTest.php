@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\OutputParsers;
 
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\JsonSchema\Schema;
 use Cortex\Exceptions\OutputParserException;
 use Cortex\OutputParsers\StructuredOutputParser;
 use Cortex\JsonSchema\Exceptions\SchemaException;
 
 test('it can parse json from a markdown formatted json code block', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::string('foo'),
+        Schema::object()->properties(
+            Schema::string('foo'),
         ),
     );
     $output = <<<'OUTPUT'
@@ -31,11 +31,11 @@ test('it can parse json from a markdown formatted json code block', function ():
 
 test('it can parse complex nested objects', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::object('user')->properties(
-                SchemaFactory::string('name'),
-                SchemaFactory::integer('age'),
-                SchemaFactory::array('hobbies'),
+        Schema::object()->properties(
+            Schema::object('user')->properties(
+                Schema::string('name'),
+                Schema::integer('age'),
+                Schema::array('hobbies'),
             ),
         ),
     );
@@ -63,8 +63,8 @@ test('it can parse complex nested objects', function (): void {
 
 test('it can parse arrays of objects', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::array('items'),
+        Schema::object()->properties(
+            Schema::array('items'),
         ),
     );
     $output = <<<'OUTPUT'
@@ -88,8 +88,8 @@ test('it can parse arrays of objects', function (): void {
 
 test('it throws exception for invalid JSON', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::string('foo'),
+        Schema::object()->properties(
+            Schema::string('foo'),
         ),
     );
     $output = <<<'OUTPUT'
@@ -106,11 +106,11 @@ test('it throws exception for invalid JSON', function (): void {
 
 test('it handles different data types correctly', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::string('string'),
-            SchemaFactory::integer('integer'),
-            SchemaFactory::boolean('boolean'),
-            SchemaFactory::number('float'),
+        Schema::object()->properties(
+            Schema::string('string'),
+            Schema::integer('integer'),
+            Schema::boolean('boolean'),
+            Schema::number('float'),
         ),
     );
     $output = <<<'OUTPUT'
@@ -134,9 +134,9 @@ test('it handles different data types correctly', function (): void {
 
 test('it throws exception for missing required properties', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::string('required')->required(),
-            SchemaFactory::string('optional'),
+        Schema::object()->properties(
+            Schema::string('required')->required(),
+            Schema::string('optional'),
         ),
     );
     $output = <<<'OUTPUT'
@@ -152,8 +152,8 @@ test('it throws exception for missing required properties', function (): void {
 
 test('it allows extra properties when strict mode is disabled', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::string('required'),
+        Schema::object()->properties(
+            Schema::string('required'),
         ),
         strict: false,
     );
@@ -174,8 +174,8 @@ test('it allows extra properties when strict mode is disabled', function (): voi
 
 test('it doesnt allow extra properties when strict mode is enabled', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::string('required'),
+        Schema::object()->properties(
+            Schema::string('required'),
         ),
         strict: true,
     );
@@ -196,7 +196,7 @@ test('it doesnt allow extra properties when strict mode is enabled', function ()
 
 test('it can handle empty objects when schema allows', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object(),
+        Schema::object(),
         strict: false,
     );
     $output = <<<'OUTPUT'
@@ -213,10 +213,10 @@ test('it can handle empty objects when schema allows', function (): void {
 
 test('it validates nested object properties', function (): void {
     $parser = new StructuredOutputParser(
-        SchemaFactory::object()->properties(
-            SchemaFactory::object('person')->properties(
-                SchemaFactory::string('name')->pattern('^[A-Za-z\s]+$')->required(),
-                SchemaFactory::integer('age')->minimum(0)->maximum(150)->required(),
+        Schema::object()->properties(
+            Schema::object('person')->properties(
+                Schema::string('name')->pattern('^[A-Za-z\s]+$')->required(),
+                Schema::integer('age')->minimum(0)->maximum(150)->required(),
             ),
         ),
     );

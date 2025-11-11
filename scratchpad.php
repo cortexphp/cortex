@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Cortex\Cortex;
 use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\JsonSchema\Schema;
 use Cortex\Tools\Prebuilt\WeatherTool;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -25,8 +25,8 @@ $result = Cortex::prompt('What is the capital of {country}?')
     ->metadata(
         provider: 'anthropic',
         model: 'claude-3-5-sonnet-20240620',
-        structuredOutput: SchemaFactory::object()->properties(
-            SchemaFactory::string('capital'),
+        structuredOutput: Schema::object()->properties(
+            Schema::string('capital'),
         ),
     )
     ->llm()
@@ -67,8 +67,8 @@ $result = Cortex::llm()->invoke([
     new UserMessage('What is the capital of France?'),
 ]);
 
-$schema = SchemaFactory::object()->properties(
-    SchemaFactory::string('capital'),
+$schema = Schema::object()->properties(
+    Schema::string('capital'),
 );
 
 $result = Cortex::llm()->withStructuredOutput($schema)->invoke([
@@ -111,9 +111,9 @@ $agent = Cortex::agent()
     ->withTools([
         WeatherTool::class,
     ])
-    ->withOutput(SchemaFactory::object()->properties(
-        SchemaFactory::string('location')->required(),
-        SchemaFactory::string('summary')->required(),
+    ->withOutput(Schema::object()->properties(
+        Schema::string('location')->required(),
+        Schema::string('summary')->required(),
     ))
     ->withMaxSteps(3)
     ->withStrict(true);

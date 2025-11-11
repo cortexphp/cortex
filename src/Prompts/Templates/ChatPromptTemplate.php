@@ -6,9 +6,9 @@ namespace Cortex\Prompts\Templates;
 
 use Override;
 use Cortex\Support\Utils;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\Message;
 use Illuminate\Support\Collection;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Exceptions\PromptException;
 use Cortex\JsonSchema\Enums\SchemaType;
 use Cortex\Prompts\Data\PromptMetadata;
@@ -72,7 +72,7 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         $properties = $this->variables()
             // Remove message placeholder variables
             ->diff($this->messages->placeholderVariables())
-            ->map(fn(string $variable): UnionSchema => SchemaFactory::union([
+            ->map(fn(string $variable): UnionSchema => Schema::union([
                 SchemaType::String,
                 SchemaType::Number,
                 SchemaType::Boolean,
@@ -81,7 +81,7 @@ class ChatPromptTemplate extends AbstractPromptTemplate
             ->values()
             ->toArray();
 
-        return SchemaFactory::object()
+        return Schema::object()
             ->properties(...$properties);
     }
 }

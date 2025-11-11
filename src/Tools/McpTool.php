@@ -6,8 +6,9 @@ namespace Cortex\Tools;
 
 use PhpMcp\Client\Client;
 use Cortex\Facades\McpServer;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Pipeline\RuntimeContext;
 use Cortex\Exceptions\GenericException;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use PhpMcp\Client\Model\Content\TextContent;
@@ -32,7 +33,7 @@ class McpTool extends AbstractTool
         // If a tool definition is provided then we don't need to connect to the MCP server yet.
         $this->toolDefinition ??= $this->getToolDefinition();
 
-        $schema = SchemaFactory::from($this->toolDefinition->inputSchema);
+        $schema = Schema::from($this->toolDefinition->inputSchema);
 
         if (! $schema instanceof ObjectSchema) {
             throw new GenericException(sprintf('Schema for tool %s is not an object', $this->name));
@@ -65,7 +66,7 @@ class McpTool extends AbstractTool
     /**
      * @param ToolCall|array<string, mixed> $toolCall
      */
-    public function invoke(ToolCall|array $toolCall = []): mixed
+    public function invoke(ToolCall|array $toolCall = [], ?RuntimeContext $context = null): mixed
     {
         try {
             $this->client->initialize();

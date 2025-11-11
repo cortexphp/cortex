@@ -7,8 +7,9 @@ namespace Cortex\Tools;
 use Closure;
 use ReflectionFunction;
 use Cortex\Attributes\Tool;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Pipeline\RuntimeContext;
 use Cortex\JsonSchema\Support\DocParser;
 use Cortex\JsonSchema\Types\ObjectSchema;
 
@@ -24,7 +25,7 @@ class ClosureTool extends AbstractTool
         protected ?string $description = null,
     ) {
         $this->reflection = new ReflectionFunction($closure);
-        $this->schema = SchemaFactory::fromClosure($closure);
+        $this->schema = Schema::fromClosure($closure, ignoreUnknownTypes: true);
     }
 
     public function name(): string
@@ -45,7 +46,7 @@ class ClosureTool extends AbstractTool
     /**
      * @param ToolCall|array<string, mixed> $toolCall
      */
-    public function invoke(ToolCall|array $toolCall = []): mixed
+    public function invoke(ToolCall|array $toolCall = [], ?RuntimeContext $context = null): mixed
     {
         // Get the arguments from the given tool call.
         $arguments = $this->getArguments($toolCall);
@@ -53,6 +54,13 @@ class ClosureTool extends AbstractTool
         // Ensure arguments are valid as per the tool's schema.
         if ($arguments !== []) {
             $this->schema->validate($arguments);
+        }
+
+        // Add the context to the arguments if it is a parameter on the closure.
+        foreach ($this->reflection->getParameters() as $parameter) {
+            if ($parameter->getType()?->getName() === RuntimeContext::class) {
+                $arguments[$parameter->getName()] = $context;
+            }
         }
 
         // Invoke the closure with the arguments.

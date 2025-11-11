@@ -74,7 +74,7 @@ class ChatStreamResult extends LazyCollection
     {
         return new self(function () use ($string, $toolCalls) {
             $contentSoFar = '';
-            $chunks = $string !== null && $string !== '' && $string !== '0' ? preg_split('/(\s+)/', $string, -1, PREG_SPLIT_DELIM_CAPTURE) : [null];
+            $chunks = in_array($string, [null, '', '0'], true) ? [null] : preg_split('/(\s+)/', $string, -1, PREG_SPLIT_DELIM_CAPTURE);
 
             foreach ($chunks as $index => $chunk) {
                 $contentSoFar .= $chunk;
