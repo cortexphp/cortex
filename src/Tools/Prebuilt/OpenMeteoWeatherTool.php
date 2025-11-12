@@ -7,11 +7,11 @@ namespace Cortex\Tools\Prebuilt;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\Tools\AbstractTool;
-use Cortex\Pipeline\RuntimeContext;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Facades\Http;
 use Cortex\JsonSchema\Types\ObjectSchema;
 
-class WeatherTool extends AbstractTool
+class OpenMeteoWeatherTool extends AbstractTool
 {
     public function name(): string
     {
@@ -30,7 +30,7 @@ class WeatherTool extends AbstractTool
         );
     }
 
-    public function invoke(ToolCall|array $toolCall = [], ?RuntimeContext $context = null): mixed
+    public function invoke(ToolCall|array $toolCall = [], ?RuntimeConfig $config = null): mixed
     {
         $arguments = $this->getArguments($toolCall);
 
@@ -41,7 +41,7 @@ class WeatherTool extends AbstractTool
         $geocodeResponse = Http::get('https://geocoding-api.open-meteo.com/v1/search', [
             'name' => $arguments['location'],
             'count' => 1,
-            'language' => $context?->get('language') ?? 'en',
+            'language' => $config?->context?->get('language') ?? 'en',
             'format' => 'json',
         ]);
 
@@ -56,7 +56,7 @@ class WeatherTool extends AbstractTool
             'latitude' => $latitude,
             'longitude' => $longitude,
             'current' => 'temperature_2m,precipitation,rain,showers,snowfall,cloud_cover,wind_speed_10m,apparent_temperature',
-            'wind_speed_unit' => $context?->get('wind_speed_unit') ?? 'mph',
+            'wind_speed_unit' => $config?->context?->get('wind_speed_unit') ?? 'mph',
         ]);
 
         return $weatherResponse->json();

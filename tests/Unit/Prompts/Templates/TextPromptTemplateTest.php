@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Prompts\Templates;
 
 use Cortex\JsonSchema\Schema;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Collection;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\Prompts\Templates\TextPromptTemplate;
 use Cortex\JsonSchema\Exceptions\SchemaException;
 
@@ -64,7 +64,7 @@ test('it can format a prompt template with a variable that is not present when s
 test('it can format a prompt template with a single variable that is a string', function (): void {
     $prompt = new TextPromptTemplate('Hello, my name is {name}!');
 
-    $result = $prompt->handlePipeable('John', new RuntimeContext(), function ($formatted) {
+    $result = $prompt->handlePipeable('John', new RuntimeConfig(), function ($formatted) {
         return $formatted;
     });
 

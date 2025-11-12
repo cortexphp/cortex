@@ -12,7 +12,7 @@ use Cortex\LLM\Contracts\Tool;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\LLM\Contracts\Message;
-use Cortex\Pipeline\RuntimeContext;
+use Cortex\Pipeline\RuntimeConfig;
 use Psr\SimpleCache\CacheInterface;
 use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -177,9 +177,9 @@ class CacheDecorator implements LLM
         return $this->llm->shouldCache();
     }
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        return $this->llm->handlePipeable($payload, $context, $next);
+        return $this->llm->handlePipeable($payload, $config, $next);
     }
 
     public function pipe(Pipeable|callable $next): Pipeline

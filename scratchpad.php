@@ -6,10 +6,10 @@ use Cortex\Cortex;
 use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Cortex\JsonSchema\Schema;
-use Cortex\Tools\Prebuilt\WeatherTool;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
 
 $prompt = Cortex::prompt([
     new SystemMessage('You are an expert at geography.'),
@@ -109,7 +109,7 @@ $agent = Cortex::agent()
     ->withPrompt('You are a weather agent. You tell the weather in {location}.')
     ->withLLM('ollama:gpt-oss:20b')
     ->withTools([
-        WeatherTool::class,
+        OpenMeteoWeatherTool::class,
     ])
     ->withOutput(Schema::object()->properties(
         Schema::string('location')->required(),

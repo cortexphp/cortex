@@ -8,9 +8,9 @@ use Closure;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Contracts\ChatMemory;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\LLM\Data\ChatGenerationChunk;
 
 class AddMessageToMemory implements Pipeable
@@ -21,7 +21,7 @@ class AddMessageToMemory implements Pipeable
         protected ChatMemory $memory,
     ) {}
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $message = match (true) {
             $payload instanceof ChatGeneration => $payload->message,
@@ -34,6 +34,6 @@ class AddMessageToMemory implements Pipeable
             $this->memory->addMessage($message);
         }
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     }
 }

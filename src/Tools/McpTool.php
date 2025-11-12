@@ -8,7 +8,7 @@ use PhpMcp\Client\Client;
 use Cortex\Facades\McpServer;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
-use Cortex\Pipeline\RuntimeContext;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Exceptions\GenericException;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use PhpMcp\Client\Model\Content\TextContent;
@@ -66,7 +66,7 @@ class McpTool extends AbstractTool
     /**
      * @param ToolCall|array<string, mixed> $toolCall
      */
-    public function invoke(ToolCall|array $toolCall = [], ?RuntimeContext $context = null): mixed
+    public function invoke(ToolCall|array $toolCall = [], ?RuntimeConfig $config = null): mixed
     {
         try {
             $this->client->initialize();

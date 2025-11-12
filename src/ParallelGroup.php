@@ -6,8 +6,8 @@ namespace Cortex;
 
 use Closure;
 use Cortex\Contracts\Pipeable;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Pipeline\RuntimeContext;
 
 use function React\Async\async;
 use function React\Async\await;
@@ -35,17 +35,17 @@ class ParallelGroup implements Pipeable
     /**
      * Execute grouped stages in parallel and pass collected results to next stage.
      */
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $promises = [];
 
         foreach ($this->stages as $stage) {
-            $promises[] = async(fn(): mixed => $this->processStage($stage, $payload, $context));
+            $promises[] = async(fn(): mixed => $this->processStage($stage, $payload, $config));
         }
 
         $results = await(parallel($promises));
 
-        return $next(array_values($results), $context);
+        return $next(array_values($results), $config);
     }
 
     /**
@@ -59,21 +59,21 @@ class ParallelGroup implements Pipeable
     /**
      * Process individual stage with error handling.
      */
-    protected function processStage(callable|Pipeable $stage, mixed $payload, RuntimeContext $context): mixed
+    protected function processStage(callable|Pipeable $stage, mixed $payload, RuntimeConfig $config): mixed
     {
-        $next = fn(mixed $p, RuntimeContext $c): mixed => $p;
+        $next = fn(mixed $p, RuntimeConfig $c): mixed => $p;
 
         return match (true) {
-            $stage instanceof Pipeable => $stage->handlePipeable($payload, $context, $next),
-            default => $this->invokeCallable($stage, $payload, $context, $next),
+            $stage instanceof Pipeable => $stage->handlePipeable($payload, $config, $next),
+            default => $this->invokeCallable($stage, $payload, $config, $next),
         };
     }
 
     /**
      * Invoke a callable stage.
      */
-    protected function invokeCallable(callable $stage, mixed $payload, RuntimeContext $context, Closure $next): mixed
+    protected function invokeCallable(callable $stage, mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        return $stage($payload, $context, $next);
+        return $stage($payload, $config, $next);
     }
 }

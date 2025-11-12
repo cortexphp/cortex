@@ -6,7 +6,7 @@ namespace Cortex\Contracts;
 
 use Closure;
 use Cortex\Pipeline;
-use Cortex\Pipeline\RuntimeContext;
+use Cortex\Pipeline\RuntimeConfig;
 
 interface Pipeable
 {
@@ -14,12 +14,12 @@ interface Pipeable
      * Handle the pipeline processing.
      *
      * @param mixed $payload The input to process
-     * @param RuntimeContext $context The runtime context containing settings
+     * @param RuntimeConfig $config The runtime context containing settings
      * @param Closure $next The next stage in the pipeline
      *
      * @return mixed The processed result
      */
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed;
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed;
 
     /**
      * Pipe the pipeable into another pipeable.

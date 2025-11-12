@@ -9,6 +9,7 @@ use Exception;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\Attributes\Tool;
+use Cortex\Pipeline\Context;
 use Cortex\Tools\ClosureTool;
 use Cortex\Contracts\Pipeable;
 use Cortex\Events\PipelineEnd;
@@ -18,9 +19,9 @@ use Cortex\Events\PipelineError;
 use Cortex\Events\PipelineStart;
 use Cortex\LLM\Drivers\FakeChat;
 use League\Event\EventDispatcher;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\Exceptions\PipelineException;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -39,16 +40,16 @@ use function Cortex\Support\prompt;
 test('pipeline processes callable stages', function (): void {
     $pipeline = new Pipeline();
 
-    $pipeline->pipe(function (array $payload, RuntimeContext $context, $next) {
+    $pipeline->pipe(function (array $payload, RuntimeConfig $config, $next) {
         $payload['first'] = true;
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
-    $pipeline->pipe(function (array $payload, RuntimeContext $context, $next) {
+    $pipeline->pipe(function (array $payload, RuntimeConfig $config, $next) {
         $payload['second'] = true;
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
     $result = $pipeline->invoke([
@@ -69,11 +70,11 @@ test('pipeline processes pipeable implementation', function (): void {
     $stage = new class () implements Pipeable {
         use CanPipe;
 
-        public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
         {
             $payload['stage_interface'] = true;
 
-            return $next($payload, $context);
+            return $next($payload, $config);
         }
     };
 
@@ -93,17 +94,17 @@ test('pipeline maintains stage order', function (): void {
     $pipeline = new Pipeline();
     $order = [];
 
-    $pipeline->pipe(function ($payload, RuntimeContext $context, $next) use (&$order) {
+    $pipeline->pipe(function ($payload, RuntimeConfig $config, $next) use (&$order) {
         $order[] = 1;
-        $result = $next($payload, $context);
+        $result = $next($payload, $config);
         $order[] = 4;
 
         return $result;
     });
 
-    $pipeline->pipe(function ($payload, RuntimeContext $context, $next) use (&$order) {
+    $pipeline->pipe(function ($payload, RuntimeConfig $config, $next) use (&$order) {
         $order[] = 2;
-        $result = $next($payload, $context);
+        $result = $next($payload, $config);
         $order[] = 3;
 
         return $result;
@@ -117,17 +118,17 @@ test('pipeline maintains stage order', function (): void {
 test('pipeline can modify payload at any stage', function (): void {
     $pipeline = new Pipeline();
 
-    $pipeline->pipe(function (array $payload, RuntimeContext $context, $next) {
+    $pipeline->pipe(function (array $payload, RuntimeConfig $config, $next) {
         $payload['value'] *= 2;
-        $result = $next($payload, $context);
+        $result = $next($payload, $config);
         ++$result['value'];
 
         return $result;
     });
 
-    $pipeline->pipe(function (array $payload, RuntimeContext $context, $next) {
+    $pipeline->pipe(function (array $payload, RuntimeConfig $config, $next) {
         $payload['value'] += 3;
-        $result = $next($payload, $context);
+        $result = $next($payload, $config);
         $result['value'] *= 2;
 
         return $result;
@@ -160,20 +161,20 @@ test('pipeline handles empty pipeline', function (): void {
 
 test('pipeline accepts stages in constructor', function (): void {
     // Create stages of different types
-    $callableStage = function (array $payload, RuntimeContext $context, $next) {
+    $callableStage = function (array $payload, RuntimeConfig $config, $next) {
         $payload['callable'] = true;
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     };
 
     $interfaceStage = new class () implements Pipeable {
         use CanPipe;
 
-        public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
         {
             $payload['interface'] = true;
 
-            return $next($payload, $context);
+            return $next($payload, $config);
         }
     };
 
@@ -197,14 +198,14 @@ test('pipeline accepts stages in constructor', function (): void {
 test('pipeline can be used as a stage in another pipeline', function (): void {
     // Create a pipeline that appends text
     $appendPipeline = new Pipeline();
-    $appendPipeline->pipe(function (string $payload, RuntimeContext $context, $next) {
-        return $next($payload . ' appended', $context);
+    $appendPipeline->pipe(function (string $payload, RuntimeConfig $config, $next) {
+        return $next($payload . ' appended', $config);
     });
 
     // Create a pipeline that prepends text
     $prependPipeline = new Pipeline();
-    $prependPipeline->pipe(function (string $payload, RuntimeContext $context, $next) {
-        return $next('prepended ' . $payload, $context);
+    $prependPipeline->pipe(function (string $payload, RuntimeConfig $config, $next) {
+        return $next('prepended ' . $payload, $config);
     });
 
     // Create a pipeline that uses both pipelines as stages
@@ -221,15 +222,15 @@ test('pipeline can be used as a stage in another pipeline', function (): void {
 test('pipeline supports multiple levels of nesting', function (): void {
     // Level 3 (innermost)
     $level3 = new Pipeline();
-    $level3->pipe(fn($payload, RuntimeContext $context, $next) => $next($payload . ' level3', $context));
+    $level3->pipe(fn($payload, RuntimeConfig $config, $next) => $next($payload . ' level3', $config));
 
     // Level 2
     $level2 = new Pipeline();
-    $level2->pipe($level3)->pipe(fn($payload, RuntimeContext $context, $next) => $next($payload . ' level2', $context));
+    $level2->pipe($level3)->pipe(fn($payload, RuntimeConfig $config, $next) => $next($payload . ' level2', $config));
 
     // Level 1 (outermost)
     $level1 = new Pipeline();
-    $level1->pipe($level2)->pipe(fn($payload, RuntimeContext $context, $next) => $next($payload . ' level1', $context));
+    $level1->pipe($level2)->pipe(fn($payload, RuntimeConfig $config, $next) => $next($payload . ' level1', $config));
 
     $result = $level1->invoke('start');
 
@@ -241,27 +242,27 @@ test('pipeline supports nesting with Pipeable implementations', function (): voi
     $appendStage = new class () implements Pipeable {
         use CanPipe;
 
-        public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
         {
-            return $next($payload . ' appended', $context);
+            return $next($payload . ' appended', $config);
         }
     };
 
     $prependStage = new class () implements Pipeable {
         use CanPipe;
 
-        public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
         {
-            return $next('prepended ' . $payload, $context);
+            return $next('prepended ' . $payload, $config);
         }
     };
 
     $upperStage = new class () implements Pipeable {
         use CanPipe;
 
-        public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
         {
-            return strtoupper((string) $next($payload, $context));
+            return strtoupper((string) $next($payload, $config));
         }
     };
 
@@ -323,10 +324,10 @@ test('pipeline conditional methods can modify pipeline', function (): void {
     $pipeline = new Pipeline();
 
     $pipeline
-        ->when(true, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeContext $context, $next) => $next($payload . ' first', $context)))
-        ->when(false, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeContext $context, $next) => $next($payload . ' skipped', $context)))
-        ->unless(false, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeContext $context, $next) => $next($payload . ' second', $context)))
-        ->unless(true, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeContext $context, $next) => $next($payload . ' also_skipped', $context)));
+        ->when(true, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeConfig $config, $next) => $next($payload . ' first', $config)))
+        ->when(false, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeConfig $config, $next) => $next($payload . ' skipped', $config)))
+        ->unless(false, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeConfig $config, $next) => $next($payload . ' second', $config)))
+        ->unless(true, fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(fn($payload, RuntimeConfig $config, $next) => $next($payload . ' also_skipped', $config)));
 
     $result = $pipeline->invoke('start');
 
@@ -381,7 +382,7 @@ test('it can run a pipeline via chat with event listeners', function (): void {
 });
 
 test('it can run a pipeline via chat with an error event', function (): void {
-    $pipeline = new Pipeline(function (mixed $payload, RuntimeContext $context, Closure $next): void {
+    $pipeline = new Pipeline(function (mixed $payload, RuntimeConfig $config, Closure $next): void {
         throw new Exception('Test error');
     });
 
@@ -478,7 +479,7 @@ test('it can run a pipeline with a closure added', function (): void {
 
     $tellAJoke = $prompt->pipe($model)
         ->pipe($outputParser)
-        ->pipe(fn(array $result, RuntimeContext $context, $next): string => $next(implode(' | ', $result), $context));
+        ->pipe(fn(array $result, RuntimeConfig $config, $next): string => $next(implode(' | ', $result), $config));
 
     $result = $tellAJoke([
         'topic' => 'dogs',
@@ -637,7 +638,7 @@ test('processes parallel group stages', function (): void {
     $executionOrder = [];
 
     $pipeline->pipe([
-        function (array $payload, RuntimeContext $context, Closure $next) use (&$executionOrder) {
+        function (array $payload, RuntimeConfig $config, Closure $next) use (&$executionOrder) {
             $executionOrder[] = [
                 'stage' => 'a',
                 'time' => microtime(true),
@@ -645,9 +646,9 @@ test('processes parallel group stages', function (): void {
             usleep(1000); // Tiny 1ms delay to ensure measurable time difference
             $payload['a'] = 1;
 
-            return $next($payload, $context);
+            return $next($payload, $config);
         },
-        function (array $payload, RuntimeContext $context, Closure $next) use (&$executionOrder) {
+        function (array $payload, RuntimeConfig $config, Closure $next) use (&$executionOrder) {
             $executionOrder[] = [
                 'stage' => 'b',
                 'time' => microtime(true),
@@ -655,15 +656,15 @@ test('processes parallel group stages', function (): void {
             usleep(1000); // Tiny 1ms delay to ensure measurable time difference
             $payload['b'] = 2;
 
-            return $next($payload, $context);
+            return $next($payload, $config);
         },
-    ])->pipe(function (array $results, RuntimeContext $context, Closure $next) use (&$executionOrder) {
+    ])->pipe(function (array $results, RuntimeConfig $config, Closure $next) use (&$executionOrder) {
         $executionOrder[] = [
             'stage' => 'merge',
             'time' => microtime(true),
         ];
 
-        return $next(array_merge(...array_values($results)), $context);
+        return $next(array_merge(...array_values($results)), $config);
     });
 
     $result = $pipeline->invoke([]);
@@ -692,57 +693,59 @@ test('pipeline context can be referenced, adjusted, and passed through stages', 
     $pipeline = new Pipeline();
 
     // Stage 1: Read from context and set a value
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
         // Reference context - read initial value
-        $initialValue = $context->get('counter', 0);
+        $initialValue = $config->context->get('counter', 0);
         expect($initialValue)->toBe(0);
 
         // Adjust context - set a new value
-        $context->set('counter', $initialValue + 1);
-        $context->set('stage1_executed', true);
+        $config->context->set('counter', $initialValue + 1);
+        $config->context->set('stage1_executed', true);
 
         // Pass context through to next stage
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
     // Stage 2: Read modified context, adjust it further, and pass through
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
         // Reference context - read value set by previous stage
-        $counter = $context->get('counter');
+        $counter = $config->context->get('counter');
         expect($counter)->toBe(1);
-        expect($context->get('stage1_executed'))->toBeTrue();
+        expect($config->context->get('stage1_executed'))->toBeTrue();
 
         // Adjust context - increment counter and add new value
-        $context->set('counter', $counter + 1);
-        $context->set('stage2_executed', true);
+        $config->context->set('counter', $counter + 1);
+        $config->context->set('stage2_executed', true);
 
         // Pass context through to next stage
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
     // Stage 3: Read final context values
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
         // Reference context - verify values from previous stages
-        expect($context->get('counter'))->toBe(2);
-        expect($context->get('stage1_executed'))->toBeTrue();
-        expect($context->get('stage2_executed'))->toBeTrue();
+        expect($config->context->get('counter'))->toBe(2);
+        expect($config->context->get('stage1_executed'))->toBeTrue();
+        expect($config->context->get('stage2_executed'))->toBeTrue();
 
         // Adjust context - add final value
-        $context->set('stage3_executed', true);
-        $context->set('final_counter', $context->get('counter'));
+        $config->context->set('stage3_executed', true);
+        $config->context->set('final_counter', $config->context->get('counter'));
 
         // Pass context through
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
     // Create initial context with some settings
-    $initialContext = new RuntimeContext([
-        'initial_setting' => 'test',
-    ]);
+    $initialConfig = new RuntimeConfig(
+        context: new Context([
+            'initial_setting' => 'test',
+        ]),
+    );
 
     $result = $pipeline->invoke([
         'data' => 'test',
-    ], $initialContext);
+    ], $initialConfig);
 
     // Verify result
     expect($result)->toBe([
@@ -750,96 +753,99 @@ test('pipeline context can be referenced, adjusted, and passed through stages', 
     ]);
 
     // Verify context was modified through all stages
-    expect($initialContext->get('counter'))->toBe(2);
-    expect($initialContext->get('stage1_executed'))->toBeTrue();
-    expect($initialContext->get('stage2_executed'))->toBeTrue();
-    expect($initialContext->get('stage3_executed'))->toBeTrue();
-    expect($initialContext->get('final_counter'))->toBe(2);
-    expect($initialContext->get('initial_setting'))->toBe('test'); // Original value preserved
+    expect($initialConfig->context->get('counter'))->toBe(2);
+    expect($initialConfig->context->get('stage1_executed'))->toBeTrue();
+    expect($initialConfig->context->get('stage2_executed'))->toBeTrue();
+    expect($initialConfig->context->get('stage3_executed'))->toBeTrue();
+    expect($initialConfig->context->get('final_counter'))->toBe(2);
+    expect($initialConfig->context->get('initial_setting'))->toBe('test'); // Original value preserved
 });
 
 test('pipeline context modifications persist across stages', function (): void {
     $pipeline = new Pipeline();
 
     // Stage 1: Modify context
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
-        $context->set('visited_stages', [1]);
-        $context->set('total_modifications', 1);
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
+        $config->context->set('visited_stages', [1]);
+        $config->context->set('total_modifications', 1);
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
     // Stage 2: Read and modify context
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
-        $visited = $context->get('visited_stages', []);
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
+        $visited = $config->context->get('visited_stages', []);
         $visited[] = 2;
-        $context->set('visited_stages', $visited);
-        $context->set('total_modifications', $context->get('total_modifications', 0) + 1);
+        $config->context->set('visited_stages', $visited);
+        $config->context->set('total_modifications', $config->context->get('total_modifications', 0) + 1);
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
     // Stage 3: Read and modify context
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
-        $visited = $context->get('visited_stages', []);
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
+        $visited = $config->context->get('visited_stages', []);
         $visited[] = 3;
-        $context->set('visited_stages', $visited);
-        $context->set('total_modifications', $context->get('total_modifications', 0) + 1);
+        $config->context->set('visited_stages', $visited);
+        $config->context->set('total_modifications', $config->context->get('total_modifications', 0) + 1);
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
-    $context = new RuntimeContext();
+    $config = new RuntimeConfig();
     $result = $pipeline->invoke([
         'data' => 'test',
-    ], $context);
+    ], $config);
 
     // Verify all modifications persisted
-    expect($context->get('visited_stages'))->toBe([1, 2, 3]);
-    expect($context->get('total_modifications'))->toBe(3);
+    expect($config->context->get('visited_stages'))->toBe([1, 2, 3]);
+    expect($config->context->get('total_modifications'))->toBe(3);
 });
 
-test('pipeline context can use merge to add multiple settings at once', function (): void {
+test('pipeline context can use fill to add multiple settings at once', function (): void {
     $pipeline = new Pipeline();
 
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
         // Merge multiple settings at once
-        $context->merge([
+        $config->context->fill([
             'setting1' => 'value1',
             'setting2' => 'value2',
             'setting3' => 'value3',
         ]);
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
-    $pipeline->pipe(function (mixed $payload, RuntimeContext $context, Closure $next) {
+    $pipeline->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next) {
         // Verify merged settings are available
-        expect($context->get('setting1'))->toBe('value1');
-        expect($context->get('setting2'))->toBe('value2');
-        expect($context->get('setting3'))->toBe('value3');
+        expect($config->context->get('setting1'))->toBe('value1');
+        expect($config->context->get('setting2'))->toBe('value2');
+        expect($config->context->get('setting3'))->toBe('value3');
 
-        // Merge additional settings (should not overwrite existing)
-        $context->merge([
+        // Fill additional settings (should not overwrite existing)
+        $config->context->fill([
             'setting4' => 'value4',
         ]);
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     });
 
-    $context = new RuntimeContext([
-        'existing' => 'preserved',
-    ]);
+    $config = new RuntimeConfig(
+        context: new Context([
+            'existing' => 'preserved',
+        ]),
+    );
+
     $result = $pipeline->invoke([
         'data' => 'test',
-    ], $context);
+    ], $config);
 
     // Verify all settings are present
-    expect($context->get('existing'))->toBe('preserved');
-    expect($context->get('setting1'))->toBe('value1');
-    expect($context->get('setting2'))->toBe('value2');
-    expect($context->get('setting3'))->toBe('value3');
-    expect($context->get('setting4'))->toBe('value4');
-    expect($context->has('setting1'))->toBeTrue();
-    expect($context->has('nonexistent'))->toBeFalse();
+    expect($config->context->get('existing'))->toBe('preserved');
+    expect($config->context->get('setting1'))->toBe('value1');
+    expect($config->context->get('setting2'))->toBe('value2');
+    expect($config->context->get('setting3'))->toBe('value3');
+    expect($config->context->get('setting4'))->toBe('value4');
+    expect($config->context->has('setting1'))->toBeTrue();
+    expect($config->context->has('nonexistent'))->toBeFalse();
 });

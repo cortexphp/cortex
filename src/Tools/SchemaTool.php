@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Tools;
 
 use Cortex\LLM\Data\ToolCall;
-use Cortex\Pipeline\RuntimeContext;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Exceptions\GenericException;
 use Cortex\JsonSchema\Types\ObjectSchema;
 
@@ -42,7 +42,7 @@ class SchemaTool extends AbstractTool
     /**
      * @param ToolCall|array<int, mixed> $toolCall
      */
-    public function invoke(ToolCall|array $toolCall = [], ?RuntimeContext $context = null): mixed
+    public function invoke(ToolCall|array $toolCall = [], ?RuntimeConfig $config = null): mixed
     {
         throw new GenericException(
             'The Schema tool does not support invocation. It is only used for structured output.',

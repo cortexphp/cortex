@@ -19,10 +19,10 @@ use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
 use Cortex\Contracts\OutputParser;
 use Cortex\Events\OutputParserEnd;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\Events\OutputParserError;
 use Cortex\Events\OutputParserStart;
 use Cortex\ModelInfo\Data\ModelInfo;
@@ -92,7 +92,7 @@ abstract class AbstractLLM implements LLM
         }
     }
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         // Invoke the LLM with the given input
         $result = match (true) {
@@ -105,16 +105,16 @@ abstract class AbstractLLM implements LLM
         // And if that happens to be an output parser, we ignore any parsing errors and continue.
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
-            ? new ChatStreamResult(function () use ($result, $context, $next) {
+            ? new ChatStreamResult(function () use ($result, $config, $next) {
                 foreach ($result as $chunk) {
                     try {
-                        yield $next($chunk, $context);
+                        yield $next($chunk, $config);
                     } catch (OutputParserException) {
                         // Ignore any parsing errors and continue
                     }
                 }
             })
-            : $next($result, $context);
+            : $next($result, $config);
     }
 
     public function output(OutputParser $parser): Pipeline

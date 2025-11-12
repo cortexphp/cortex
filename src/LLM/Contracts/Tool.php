@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cortex\LLM\Contracts;
 
 use Cortex\LLM\Data\ToolCall;
-use Cortex\Pipeline\RuntimeContext;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\ToolMessage;
 
@@ -38,10 +38,10 @@ interface Tool
      *
      * @param ToolCall|array<int, mixed> $arguments
      */
-    public function invoke(ToolCall|array $arguments = [], ?RuntimeContext $context = null): mixed;
+    public function invoke(ToolCall|array $arguments = [], ?RuntimeConfig $config = null): mixed;
 
     /**
      * Invoke the tool as a tool message.
      */
-    public function invokeAsToolMessage(ToolCall $toolCall, ?RuntimeContext $context = null): ToolMessage;
+    public function invokeAsToolMessage(ToolCall $toolCall, ?RuntimeConfig $config = null): ToolMessage;
 }

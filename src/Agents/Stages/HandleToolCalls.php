@@ -9,10 +9,10 @@ use Cortex\Pipeline;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Contracts\ChatMemory;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Illuminate\Support\Collection;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\ToolMessage;
 
@@ -32,7 +32,7 @@ class HandleToolCalls implements Pipeable
         protected int $maxSteps,
     ) {}
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $generation = $this->getGeneration($payload);
 
@@ -50,14 +50,14 @@ class HandleToolCalls implements Pipeable
                 $payload = $this->executionPipeline->invoke([
                     'messages' => $this->memory->getMessages(),
                     ...$this->memory->getVariables(),
-                ], $context);
+                ], $config);
 
                 // Update the generation so that the loop can check the new generation for tool calls.
                 $generation = $this->getGeneration($payload);
             }
         }
 
-        return $next($payload, $context);
+        return $next($payload, $config);
     }
 
     /**

@@ -308,7 +308,7 @@ return [
 
         /**
          * Whether to check a models features before attempting to use it.
-         * Set to false by default, to ensure a given model feature is available.
+         * Set to true to ensure a given model feature is available.
          */
         'ignore_features' => env('CORTEX_MODEL_INFO_IGNORE_FEATURES', false),
 

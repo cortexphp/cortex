@@ -9,9 +9,9 @@ use Throwable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Contracts\OutputParser;
 use Cortex\Events\OutputParserEnd;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\Events\OutputParserError;
 use Cortex\Events\OutputParserStart;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -48,7 +48,7 @@ abstract class AbstractOutputParser implements OutputParser
         return $this;
     }
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $this->dispatchEvent(new OutputParserStart($this, $payload));
 
@@ -57,7 +57,7 @@ abstract class AbstractOutputParser implements OutputParser
                 is_string($payload) => $this->parse($payload),
                 $payload instanceof ChatGeneration, $payload instanceof ChatGenerationChunk => $this->parse($payload),
                 $payload instanceof ChatResult => $this->parse($payload->generation),
-                $payload instanceof ChatStreamResult => $this->handleChatStreamResult($payload, $context, $next),
+                $payload instanceof ChatStreamResult => $this->handleChatStreamResult($payload, $config, $next),
                 default => throw new PipelineException('Invalid input'),
             };
         } catch (Throwable $e) {
@@ -68,17 +68,17 @@ abstract class AbstractOutputParser implements OutputParser
 
         $this->dispatchEvent(new OutputParserEnd($this, $parsed));
 
-        return $next($parsed, $context);
+        return $next($parsed, $config);
     }
 
-    protected function handleChatStreamResult(ChatStreamResult $result, RuntimeContext $context, Closure $next): ChatStreamResult
+    protected function handleChatStreamResult(ChatStreamResult $result, RuntimeConfig $config, Closure $next): ChatStreamResult
     {
-        return new ChatStreamResult(function () use ($result, $context, $next) {
+        return new ChatStreamResult(function () use ($result, $config, $next) {
             foreach ($result as $chunk) {
                 try {
                     $parsed = $this->parse($chunk);
 
-                    yield $next($parsed, $context);
+                    yield $next($parsed, $config);
                 } catch (OutputParserException) {
                     // Ignore any parsing errors and continue
                 }

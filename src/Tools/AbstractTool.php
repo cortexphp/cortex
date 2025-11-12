@@ -8,8 +8,8 @@ use Closure;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Contracts\Tool;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\Exceptions\PipelineException;
 use Cortex\LLM\Data\Messages\ToolMessage;
 
@@ -37,13 +37,13 @@ abstract class AbstractTool implements Tool, Pipeable
         return $output;
     }
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         if (! is_array($payload)) {
             throw new PipelineException('Input must be an array.');
         }
 
-        return $next($this->invoke($payload, $context), $context);
+        return $next($this->invoke($payload, $config), $config);
     }
 
     /**
@@ -60,9 +60,9 @@ abstract class AbstractTool implements Tool, Pipeable
             : $toolCall->function->arguments;
     }
 
-    public function invokeAsToolMessage(ToolCall $toolCall, ?RuntimeContext $context = null): ToolMessage
+    public function invokeAsToolMessage(ToolCall $toolCall, ?RuntimeConfig $config = null): ToolMessage
     {
-        $result = $this->invoke($toolCall, $context);
+        $result = $this->invoke($toolCall, $config);
 
         if (is_array($result)) {
             $result = json_encode($result);

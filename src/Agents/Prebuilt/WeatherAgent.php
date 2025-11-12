@@ -9,12 +9,12 @@ use Cortex\Cortex;
 use Cortex\Contracts\ToolKit;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
-use Cortex\Tools\Prebuilt\WeatherTool;
 use Cortex\Agents\AbstractAgentBuilder;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
+use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 
 class WeatherAgent extends AbstractAgentBuilder
@@ -29,7 +29,7 @@ class WeatherAgent extends AbstractAgentBuilder
         return Cortex::prompt([
             new SystemMessage('You are a weather agent. Output in sentences.'),
             new UserMessage('What is the weather in {location}?'),
-        ])->strict(false);
+        ]);
     }
 
     public function llm(): LLM|string|null
@@ -41,7 +41,7 @@ class WeatherAgent extends AbstractAgentBuilder
     public function tools(): array|ToolKit
     {
         return [
-            WeatherTool::class,
+            OpenMeteoWeatherTool::class,
         ];
     }
 

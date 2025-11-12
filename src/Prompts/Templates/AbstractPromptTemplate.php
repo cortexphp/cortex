@@ -9,8 +9,8 @@ use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\JsonSchema\Schema;
 use Cortex\Contracts\Pipeable;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\Exceptions\PromptException;
 use Cortex\JsonSchema\Enums\SchemaType;
 use Cortex\Prompts\Data\PromptMetadata;
@@ -27,7 +27,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
 
     public ?PromptMetadata $metadata = null;
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $variables = $this->variables();
 
@@ -36,14 +36,14 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         if (is_string($payload) && $variables->containsOneItem()) {
             return $next($this->format([
                 $variables->first() => $payload,
-            ]), $context);
+            ]), $config);
         }
 
         if (! is_array($payload) && $payload !== null) {
             throw new PipelineException('A prompt template must be passed null or an array of variables.');
         }
 
-        return $next($this->format($payload), $context);
+        return $next($this->format($payload), $config);
     }
 
     /**

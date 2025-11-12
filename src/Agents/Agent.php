@@ -19,8 +19,8 @@ use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\GenericException;
@@ -58,9 +58,8 @@ class Agent implements Pipeable
     protected Pipeline $pipeline;
 
     /**
-     * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema $output
+     * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $output
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
-     * @param class-string|class-string<\BackedEnum>|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $llm
      * @param array<string, mixed> $initialPromptVariables
      */
     public function __construct(
@@ -177,7 +176,7 @@ class Agent implements Pipeable
         return $result;
     }
 
-    public function handlePipeable(mixed $payload, RuntimeContext $context, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $messages = match (true) {
             $payload instanceof MessageCollection => $payload->all(),
@@ -193,7 +192,7 @@ class Agent implements Pipeable
             default => [],
         };
 
-        return $next($this->invoke($messages, $input), $context);
+        return $next($this->invoke($messages, $input), $config);
     }
 
     public function getName(): string

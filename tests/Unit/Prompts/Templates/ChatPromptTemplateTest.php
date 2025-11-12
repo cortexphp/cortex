@@ -6,8 +6,8 @@ namespace Cortex\Tests\Unit\Prompts\Templates;
 
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Collection;
-use Cortex\Pipeline\RuntimeContext;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -74,7 +74,7 @@ test('it can format a chat prompt template with a single variable that is a stri
         new UserMessage('Hello, my name is {name}!'),
     ]);
 
-    $messages = $prompt->handlePipeable('John', new RuntimeContext(), function ($formatted) {
+    $messages = $prompt->handlePipeable('John', new RuntimeConfig(), function ($formatted) {
         return $formatted;
     });
 

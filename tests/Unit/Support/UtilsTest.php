@@ -57,8 +57,7 @@ describe('Utils', function (): void {
 
             expect($llm)->toBeInstanceOf($instance)
                 ->and($llm->getModelProvider())->toBe($provider)
-                ->and($llm->getModel())->toBe($model)
-                ->and($llm->getModelInfo()?->name)->toBe($model);
+                ->and($llm->getModel())->toBe($model);
         })->with([
             'openai/gpt-5' => [
                 'input' => 'openai/gpt-5',

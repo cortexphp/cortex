@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Tools;
 
 use Cortex\Attributes\Tool;
+use Cortex\Pipeline\Context;
 use Cortex\Tools\ClosureTool;
-use Cortex\Pipeline\RuntimeContext;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\JsonSchema\Contracts\JsonSchema;
 
 use function Cortex\Support\tool;
@@ -32,7 +33,7 @@ test('it can create a schema from a Closure with a Tool attribute', function ():
     expect($tool->invoke([
         'a' => 2,
         'b' => 2,
-    ], new RuntimeContext()))->toBe(4);
+    ]))->toBe(4);
 
     expect($tool->format())->toBe([
         'name' => 'multiply',
@@ -68,7 +69,7 @@ test('it can create a schema from a Closure with a basic docblock', function ():
     expect($tool->invoke([
         'a' => 2,
         'b' => 2,
-    ], new RuntimeContext()))->toBe(4);
+    ]))->toBe(4);
 });
 
 test('it can create a schema from a Closure with a tool helper function with context', function (): void {
@@ -76,8 +77,8 @@ test('it can create a schema from a Closure with a tool helper function with con
         'get_weather_for_location',
         'Get the weather for a location',
         /** @param string $location The location to get the weather for */
-        function (string $location, RuntimeContext $context): string {
-            if ($context->get('unit') === 'metric') {
+        function (string $location, RuntimeConfig $config): string {
+            if ($config->context->get('unit') === 'metric') {
                 return 'The weather in ' . $location . ' is 16°C';
             }
 
@@ -103,15 +104,19 @@ test('it can create a schema from a Closure with a tool helper function with con
         ],
     ]);
 
-    expect($tool->invoke([
-        'location' => 'Manchester',
-    ], new RuntimeContext([
-        'unit' => 'metric',
-    ])))->toBe('The weather in Manchester is 16°C');
+    $config = new RuntimeConfig(
+        context: new Context([
+            'unit' => 'metric',
+        ]),
+    );
 
     expect($tool->invoke([
         'location' => 'Manchester',
-    ], new RuntimeContext([
-        'unit' => 'imperial',
-    ])))->toBe('The weather in Manchester is 61°F');
+    ], $config))->toBe('The weather in Manchester is 16°C');
+
+    $config->context->set('unit', 'imperial');
+
+    expect($tool->invoke([
+        'location' => 'Manchester',
+    ], $config))->toBe('The weather in Manchester is 61°F');
 });
