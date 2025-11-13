@@ -29,6 +29,8 @@ class AppendUsage implements Pipeable
 
         if ($usage !== null) {
             $this->usage->add($usage);
+            $config->context->set('usage', $this->usage->toArray());
+            $config->context->set('usage_total', $this->usage->add($usage)->toArray());
         }
 
         return $next($payload, $config);

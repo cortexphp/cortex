@@ -25,6 +25,12 @@ class AgentsController extends Controller
             ], 500);
         }
 
+        dd([
+            'result' => $result->toArray(),
+            'memory' => $agent->getMemory()->getMessages()->toArray(),
+            'total_usage' => $agent->getUsage()->toArray(),
+        ]);
+
         return response()->json([
             'result' => $result,
             'memory' => $agent->getMemory()->getMessages()->toArray(),

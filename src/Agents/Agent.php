@@ -9,7 +9,6 @@ use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
-use Illuminate\Support\Str;
 use Cortex\Contracts\ToolKit;
 use Cortex\JsonSchema\Schema;
 use Cortex\Memory\ChatMemory;
@@ -43,8 +42,6 @@ class Agent implements Pipeable
 {
     use CanPipe;
 
-    protected ?string $runId = null;
-
     protected LLMContract $llm;
 
     protected ChatPromptTemplate $prompt;
@@ -56,6 +53,8 @@ class Agent implements Pipeable
     protected ObjectSchema|string|null $output = null;
 
     protected Pipeline $pipeline;
+
+    protected ?RuntimeConfig $runtimeConfig = null;
 
     /**
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $output
@@ -119,59 +118,45 @@ class Agent implements Pipeable
         return $this->prompt
             ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
             ->pipe(new AddMessageToMemory($this->memory))
-            ->pipe(new AppendUsage($this->usage));
+            ->pipe(new AppendUsage($this->usage))
+            ->pipe(function ($payload, RuntimeConfig $config, $next) {
+                $config->context->set('execution_step', $config->context->get('execution_step', 0) + 1);
+
+                return $next($payload, $config);
+            });
     }
 
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      */
-    public function invoke(array $messages = [], array $input = []): ChatResult
+    public function invoke(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatResult
     {
-        // dump($input);
-        $this->runId = Str::uuid7()->toString();
-        $this->memory->setVariables([
-            ...$this->initialPromptVariables,
-            ...$input,
-        ]);
-
-        $messages = $this->memory->getMessages()->merge($messages);
-        $this->memory->setMessages($messages);
-
-        /** @var \Cortex\LLM\Data\ChatResult $result */
-        $result = $this->pipeline->invoke([
-            ...$input,
-            'messages' => $this->memory->getMessages(),
-        ]);
-
-        return $result;
+        return $this->invokePipeline(
+            messages: $messages,
+            input: $input,
+            config: $config,
+            streaming: false,
+        );
     }
 
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      */
-    public function stream(array $messages = [], array $input = []): ChatStreamResult
+    public function stream(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatStreamResult
     {
-        $this->runId = Str::uuid7()->toString();
-        $this->memory->setVariables([
-            ...$this->initialPromptVariables,
-            ...$input,
-        ]);
-
-        $messages = $this->memory->getMessages()->merge($messages);
-        $this->memory->setMessages($messages);
-
-        /** @var \Cortex\LLM\Data\ChatStreamResult $result */
-        $result = $this->pipeline->stream([
-            ...$input,
-            'messages' => $this->memory->getMessages(),
-        ]);
+        $result = $this->invokePipeline(
+            messages: $messages,
+            input: $input,
+            config: $config,
+            streaming: true,
+        );
 
         // Ensure that any nested ChatStreamResults are flattened
         // so that the stream is a single stream of chunks.
         // TODO: This breaks things like the JSON output parser.
-        // return $result->flatten();
+        // return $result->flatten(1);
 
         return $result;
     }
@@ -192,7 +177,7 @@ class Agent implements Pipeable
             default => [],
         };
 
-        return $next($this->invoke($messages, $input), $config);
+        return $next($this->invoke($messages, $input, $config), $config);
     }
 
     public function getName(): string
@@ -235,9 +220,39 @@ class Agent implements Pipeable
         return $this->usage;
     }
 
-    public function getRunId(): string
-    {
-        return $this->runId;
+    /**
+     *
+     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param array<string, mixed> $input
+     *
+     * @return ($streaming is true ? \Cortex\LLM\Data\ChatStreamResult : \Cortex\LLM\Data\ChatResult)
+     */
+    protected function invokePipeline(
+        array $messages = [],
+        array $input = [],
+        ?RuntimeConfig $config = null,
+        bool $streaming = false,
+    ): ChatResult|ChatStreamResult {
+        $this->memory->setVariables([
+            ...$this->initialPromptVariables,
+            ...$input,
+        ]);
+
+        $messages = $this->memory->getMessages()->merge($messages);
+        $this->memory->setMessages($messages);
+
+        $pipeline = $streaming
+            ? $this->pipeline->enableStreaming()
+            : $this->pipeline;
+
+        return $pipeline->pipe(function ($payload, RuntimeConfig $config, $next) {
+            $this->runtimeConfig = $config;
+
+            return $next($payload, $config);
+        })->invoke([
+            ...$input,
+            'messages' => $this->memory->getMessages(),
+        ], $config);
     }
 
     /**
@@ -271,10 +286,10 @@ class Agent implements Pipeable
      */
     protected static function buildMemory(ChatPromptTemplate $prompt, ?Store $memoryStore = null): ChatMemoryContract
     {
-        $store = $memoryStore ?? new InMemoryStore();
-        $store->setMessages($prompt->messages->withoutPlaceholders());
+        $memoryStore ??= new InMemoryStore();
+        $memoryStore->setMessages($prompt->messages->withoutPlaceholders());
 
-        return new ChatMemory($store);
+        return new ChatMemory($memoryStore);
     }
 
     /**

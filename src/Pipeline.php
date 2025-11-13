@@ -173,7 +173,12 @@ class Pipeline implements Pipeable
     {
         return array_reduce(
             array_reverse($this->stages),
-            fn(Closure $carry, callable|Pipeable $stage): Closure => $this->carry($carry, $stage, $config),
+            function (Closure $carry, callable|Pipeable $stage) use ($config): Closure {
+                // TODO: dispatch before event
+                $result = $this->carry($carry, $stage, $config);
+                // TODO: dispatch after event
+                return $result;
+            },
             $next,
         );
     }
