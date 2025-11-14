@@ -18,6 +18,7 @@ use Cortex\Events\PipelineEnd;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Events\PipelineError;
+use Cortex\Events\PipelineStart;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
@@ -122,28 +123,18 @@ class Agent implements Pipeable
     public function executionPipeline(bool $shouldParseOutput = true): Pipeline
     {
         return $this->prompt
-            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-                $this->dispatchEvent(new AgentStepStart($this, 1));
-
-                return $next($payload, $config);
-            })
             ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
             ->pipe(new AddMessageToMemory($this->memory))
             ->pipe(new AppendUsage($this->usage))
-            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-                $config->context->set('execution_step', $config->context->get('execution_step', 0) + 1);
-                $this->dispatchEvent(new AgentStepEnd($this, $config->context->get('execution_step')));
-
-                return $next($payload, $config);
+            ->onStart(function (PipelineStart $event): void {
+                $this->dispatchEvent(new AgentStepStart($this, $event->config));
+            })
+            ->onEnd(function (PipelineEnd $event): void {
+                $event->config->context->set('execution_step', $event->config->context->get('execution_step', 0) + 1);
+                $this->dispatchEvent(new AgentStepEnd($this, $event->config));
             })
             ->onError(function (PipelineError $event): void {
-                $this->dispatchEvent(
-                    new AgentStepError(
-                        $this,
-                        $event->config->context->get('execution_step'),
-                        $event->exception,
-                    ),
-                );
+                $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
             });
     }
 

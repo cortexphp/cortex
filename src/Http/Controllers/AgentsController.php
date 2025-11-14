@@ -22,13 +22,13 @@ class AgentsController extends Controller
         try {
             $agent = Cortex::agent($agent);
             $agent->onStepStart(function (AgentStepStart $event): void {
-                // dump(sprintf('step start: %d', $event->step));
+                dump('step start', $event->config?->context->toArray());
             });
             $agent->onStepEnd(function (AgentStepEnd $event): void {
-                // dump(sprintf('step end: %d', $event->step));
+                dump('step end', $event->config?->context->toArray());
             });
             $agent->onStepError(function (AgentStepError $event): void {
-                // dump(sprintf('step error: %d, %s', $event->step, $event->exception->getMessage()));
+                dump('step error', $event->config?->context->toArray(), $event->exception->getMessage());
             });
             $result = $agent->invoke(input: $request->all());
         } catch (Throwable $e) {
@@ -37,11 +37,10 @@ class AgentsController extends Controller
             ], 500);
         }
 
-        // dd([
-        //     'result' => $result->toArray(),
-        //     'memory' => $agent->getMemory()->getMessages()->toArray(),
-        //     'total_usage' => $agent->getUsage()->toArray(),
-        // ]);
+        dd([
+            'result' => $result->toArray(),
+            'config' => $agent->getRuntimeConfig()?->toArray(),
+        ]);
 
         return response()->json([
             'result' => $result,
