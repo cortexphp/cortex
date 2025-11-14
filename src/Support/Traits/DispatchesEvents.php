@@ -16,7 +16,7 @@ trait DispatchesEvents
     /**
      * Instance-specific event listeners.
      *
-     * @var array<string, array<\Closure: void>>
+     * @var array<string, array<\Closure>>
      */
     protected array $instanceListeners = [];
 
@@ -59,7 +59,7 @@ trait DispatchesEvents
     /**
      * Register an instance-specific listener.
      */
-    public function on(string $eventClass, Closure $listener): self
+    public function on(string $eventClass, Closure $listener): static
     {
         if (! isset($this->instanceListeners[$eventClass])) {
             $this->instanceListeners[$eventClass] = [];
