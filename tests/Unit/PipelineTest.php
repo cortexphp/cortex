@@ -9,7 +9,10 @@ use Exception;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\Attributes\Tool;
+use Cortex\Events\StageEnd;
 use Cortex\Pipeline\Context;
+use Cortex\Events\StageError;
+use Cortex\Events\StageStart;
 use Cortex\Tools\ClosureTool;
 use Cortex\Contracts\Pipeable;
 use Cortex\Events\PipelineEnd;
@@ -414,6 +417,209 @@ test('it can run a pipeline via chat with an error event', function (): void {
 
     expect($startCalled)->toBeTrue();
     expect($errorCalled)->toBeTrue();
+});
+
+test('pipeline instance-specific listeners work correctly', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => $next($payload . ' processed', $config),
+    );
+
+    $startCalled = false;
+    $endCalled = false;
+
+    $pipeline->onStart(function (PipelineStart $event) use ($pipeline, &$startCalled): void {
+        $startCalled = true;
+        expect($event->pipeline)->toBe($pipeline);
+        expect($event->payload)->toBe('test');
+    });
+
+    $pipeline->onEnd(function (PipelineEnd $event) use ($pipeline, &$endCalled): void {
+        $endCalled = true;
+        expect($event->pipeline)->toBe($pipeline);
+        expect($event->result)->toBe('test processed');
+    });
+
+    $result = $pipeline->invoke('test');
+
+    expect($result)->toBe('test processed');
+    expect($startCalled)->toBeTrue();
+    expect($endCalled)->toBeTrue();
+});
+
+test('pipeline instance-specific error listeners work correctly', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => throw new Exception('Test error'),
+    );
+
+    $errorCalled = false;
+
+    $pipeline->onError(function (PipelineError $event) use ($pipeline, &$errorCalled): void {
+        $errorCalled = true;
+        expect($event->pipeline)->toBe($pipeline);
+        expect($event->exception)->toBeInstanceOf(Exception::class);
+        expect($event->exception->getMessage())->toBe('Test error');
+    });
+
+    try {
+        $pipeline->invoke('test');
+    } catch (Exception $e) {
+        expect($e->getMessage())->toBe('Test error');
+    }
+
+    expect($errorCalled)->toBeTrue();
+});
+
+test('pipeline instance-specific stage listeners work correctly', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => $next($payload . ' stage1', $config),
+        fn($payload, RuntimeConfig $config, $next) => $next($payload . ' stage2', $config),
+    );
+
+    $stageStartCalls = [];
+    $stageEndCalls = [];
+
+    $pipeline->onStageStart(function (StageStart $event) use ($pipeline, &$stageStartCalls): void {
+        expect($event->pipeline)->toBe($pipeline);
+        $stageStartCalls[] = $event->stage;
+    });
+
+    $pipeline->onStageEnd(function (StageEnd $event) use ($pipeline, &$stageEndCalls): void {
+        expect($event->pipeline)->toBe($pipeline);
+        $stageEndCalls[] = $event->stage;
+    });
+
+    $result = $pipeline->invoke('test');
+
+    expect($result)->toBe('test stage1 stage2');
+    expect($stageStartCalls)->toHaveCount(2);
+    expect($stageEndCalls)->toHaveCount(2);
+});
+
+test('pipeline instance-specific stage error listeners work correctly', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => throw new Exception('Stage error'),
+    );
+
+    $stageErrorCalled = false;
+
+    $pipeline->onStageError(function (StageError $event) use ($pipeline, &$stageErrorCalled): void {
+        $stageErrorCalled = true;
+        expect($event->pipeline)->toBe($pipeline);
+        expect($event->exception)->toBeInstanceOf(Exception::class);
+        expect($event->exception->getMessage())->toBe('Stage error');
+    });
+
+    try {
+        $pipeline->invoke('test');
+    } catch (Exception $e) {
+        expect($e->getMessage())->toBe('Stage error');
+    }
+
+    expect($stageErrorCalled)->toBeTrue();
+});
+
+test('multiple pipeline instances have separate listeners', function (): void {
+    $pipeline1 = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => $next($payload . ' p1', $config),
+    );
+
+    $pipeline2 = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => $next($payload . ' p2', $config),
+    );
+
+    $p1StartCalled = false;
+    $p1EndCalled = false;
+    $p2StartCalled = false;
+    $p2EndCalled = false;
+
+    $pipeline1->onStart(function (PipelineStart $event) use ($pipeline1, &$p1StartCalled): void {
+        expect($event->pipeline)->toBe($pipeline1);
+        $p1StartCalled = true;
+    });
+
+    $pipeline1->onEnd(function (PipelineEnd $event) use ($pipeline1, &$p1EndCalled): void {
+        expect($event->pipeline)->toBe($pipeline1);
+        $p1EndCalled = true;
+    });
+
+    $pipeline2->onStart(function (PipelineStart $event) use ($pipeline2, &$p2StartCalled): void {
+        expect($event->pipeline)->toBe($pipeline2);
+        $p2StartCalled = true;
+    });
+
+    $pipeline2->onEnd(function (PipelineEnd $event) use ($pipeline2, &$p2EndCalled): void {
+        expect($event->pipeline)->toBe($pipeline2);
+        $p2EndCalled = true;
+    });
+
+    $result1 = $pipeline1->invoke('test');
+    $result2 = $pipeline2->invoke('test');
+
+    expect($result1)->toBe('test p1');
+    expect($result2)->toBe('test p2');
+    expect($p1StartCalled)->toBeTrue();
+    expect($p1EndCalled)->toBeTrue();
+    expect($p2StartCalled)->toBeTrue();
+    expect($p2EndCalled)->toBeTrue();
+});
+
+test('pipeline can chain multiple instance-specific listeners', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => $next($payload . ' processed', $config),
+    );
+
+    $callOrder = [];
+
+    $pipeline
+        ->onStart(function (PipelineStart $event) use (&$callOrder): void {
+            $callOrder[] = 'start1';
+        })
+        ->onStart(function (PipelineStart $event) use (&$callOrder): void {
+            $callOrder[] = 'start2';
+        })
+        ->onEnd(function (PipelineEnd $event) use (&$callOrder): void {
+            $callOrder[] = 'end1';
+        })
+        ->onEnd(function (PipelineEnd $event) use (&$callOrder): void {
+            $callOrder[] = 'end2';
+        });
+
+    $pipeline->invoke('test');
+
+    expect($callOrder)->toBe(['start1', 'start2', 'end1', 'end2']);
+});
+
+test('pipeline instance-specific listeners work with pipeable stages', function (): void {
+    $prompt = new ChatPromptTemplate([new UserMessage('Hello {name}')]);
+    $model = new FakeChat([
+        ChatGeneration::fromMessage(
+            new AssistantMessage('Hello World!'),
+        ),
+    ]);
+    $outputParser = new StringOutputParser();
+
+    $pipeline = new Pipeline($prompt, $model, $outputParser);
+
+    $stageStartCalls = [];
+    $stageEndCalls = [];
+
+    $pipeline->onStageStart(function (StageStart $event) use ($pipeline, &$stageStartCalls): void {
+        expect($event->pipeline)->toBe($pipeline);
+        $stageStartCalls[] = $event->stage::class;
+    });
+
+    $pipeline->onStageEnd(function (StageEnd $event) use ($pipeline, &$stageEndCalls): void {
+        expect($event->pipeline)->toBe($pipeline);
+        $stageEndCalls[] = $event->stage::class;
+    });
+
+    $result = $pipeline->invoke([
+        'name' => 'World',
+    ]);
+
+    expect($result)->toBe('Hello World!');
+    expect($stageStartCalls)->toHaveCount(3); // prompt, model, parser
+    expect($stageEndCalls)->toHaveCount(3);
 });
 
 test('it can run a pipeline via chat without an output parser', function (): void {

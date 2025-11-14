@@ -146,19 +146,17 @@ class Agent implements Pipeable
      */
     public function stream(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatStreamResult
     {
-        $result = $this->invokePipeline(
-            messages: $messages,
-            input: $input,
-            config: $config,
-            streaming: true,
-        );
-
         // Ensure that any nested ChatStreamResults are flattened
         // so that the stream is a single stream of chunks.
         // TODO: This breaks things like the JSON output parser.
         // return $result->flatten(1);
 
-        return $result;
+        return $this->invokePipeline(
+            messages: $messages,
+            input: $input,
+            config: $config,
+            streaming: true,
+        );
     }
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
@@ -221,7 +219,6 @@ class Agent implements Pipeable
     }
 
     /**
-     *
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      *

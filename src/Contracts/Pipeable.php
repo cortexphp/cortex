@@ -24,5 +24,5 @@ interface Pipeable
     /**
      * Pipe the pipeable into another pipeable.
      */
-    public function pipe(self|callable $pipeable): Pipeline;
+    public function pipe(self|Closure $pipeable): Pipeline;
 }

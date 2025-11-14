@@ -80,7 +80,7 @@ class JsonOutputParser extends AbstractOutputParser
         // Note: This only works for top level at the moment.
         $json = preg_replace('/\{(\s*"\w+"\s*:\s*)\{[^}]*?\}\}/', '{$1{}}', $json);
 
-        return (new Fixer())->silent()->fix((string) $json);
+        return new Fixer()->silent()->fix((string) $json);
     }
 
     #[Override]

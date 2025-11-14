@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Support\Traits;
 
+use Closure;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 trait DispatchesEvents
@@ -11,6 +12,13 @@ trait DispatchesEvents
     use DiscoversPsrImplementations;
 
     protected ?EventDispatcherInterface $eventDispatcher = null;
+
+    /**
+     * Instance-specific event listeners.
+     *
+     * @var array<string, array<\Closure: void>>
+     */
+    protected array $instanceListeners = [];
 
     /**
      * Get the event dispatcher.
@@ -33,6 +41,40 @@ trait DispatchesEvents
      */
     public function dispatchEvent(object $event): void
     {
+        // Check instance-specific listeners first
+        $eventClass = $event::class;
+
+        if (isset($this->instanceListeners[$eventClass])) {
+            foreach ($this->instanceListeners[$eventClass] as $listener) {
+                if ($this->eventBelongsToThisInstance($event)) {
+                    $listener($event);
+                }
+            }
+        }
+
+        // Then dispatch to global dispatcher
         $this->getEventDispatcher()?->dispatch($event);
     }
+
+    /**
+     * Register an instance-specific listener.
+     */
+    public function on(string $eventClass, Closure $listener): self
+    {
+        if (! isset($this->instanceListeners[$eventClass])) {
+            $this->instanceListeners[$eventClass] = [];
+        }
+
+        $this->instanceListeners[$eventClass][] = $listener;
+
+        return $this;
+    }
+
+    /**
+     * Check if an event belongs to this instance.
+     *
+     * Each class using this trait MUST implement this method to define
+     * how to identify events that belong to this specific instance.
+     */
+    abstract protected function eventBelongsToThisInstance(object $event): bool;
 }

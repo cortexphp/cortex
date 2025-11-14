@@ -108,7 +108,7 @@ trait MapsStreamResponse
                         collect($toolCallsSoFar)
                             ->map(function (array $toolCall): ToolCall {
                                 try {
-                                    $arguments = (new JsonOutputParser())->parse($toolCall['function']['arguments']);
+                                    $arguments = new JsonOutputParser()->parse($toolCall['function']['arguments']);
                                 } catch (OutputParserException) {
                                     $arguments = [];
                                 }
@@ -162,7 +162,7 @@ trait MapsStreamResponse
 
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
 
-                $this->dispatchEvent(new ChatModelStream($chatGenerationChunk));
+                $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
 
                 yield $chatGenerationChunk;
             }

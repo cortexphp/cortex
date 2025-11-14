@@ -84,14 +84,14 @@ class AnthropicChat extends AbstractLLM
             $params['system'] = $systemMessage->text();
         }
 
-        $this->dispatchEvent(new ChatModelStart($messages, $params));
+        $this->dispatchEvent(new ChatModelStart($this, $messages, $params));
 
         try {
             return $this->streaming
                 ? $this->mapStreamResponse($this->client->messages()->createStreamed($params))
                 : $this->mapResponse($this->client->messages()->create($params));
         } catch (Throwable $e) {
-            $this->dispatchEvent(new ChatModelError($params, $e));
+            $this->dispatchEvent(new ChatModelError($this, $params, $e));
 
             throw $e;
         }
@@ -162,7 +162,7 @@ class AnthropicChat extends AbstractLLM
             $response->toArray(), // @phpstan-ignore argument.type
         );
 
-        $this->dispatchEvent(new ChatModelEnd($result));
+        $this->dispatchEvent(new ChatModelEnd($this, $result));
 
         return $result;
     }
@@ -297,7 +297,7 @@ class AnthropicChat extends AbstractLLM
 
                 $chunk = $this->applyOutputParserIfApplicable($chunk);
 
-                $this->dispatchEvent(new ChatModelStream($chunk));
+                $this->dispatchEvent(new ChatModelStream($this, $chunk));
 
                 yield $chunk;
             }

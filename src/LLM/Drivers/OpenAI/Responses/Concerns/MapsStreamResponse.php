@@ -206,7 +206,7 @@ trait MapsStreamResponse
 
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
 
-                $this->dispatchEvent(new ChatModelStream($chatGenerationChunk));
+                $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
 
                 yield $chatGenerationChunk;
             }

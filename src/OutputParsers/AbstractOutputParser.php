@@ -19,6 +19,7 @@ use Cortex\Exceptions\PipelineException;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Support\Traits\DispatchesEvents;
 use Cortex\Exceptions\OutputParserException;
+use Cortex\Events\Contracts\OutputParserEvent;
 
 abstract class AbstractOutputParser implements OutputParser
 {
@@ -84,5 +85,37 @@ abstract class AbstractOutputParser implements OutputParser
                 }
             }
         });
+    }
+
+    /**
+     * Check if an event belongs to this output parser instance.
+     */
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return $event instanceof OutputParserEvent && $event->outputParser === $this;
+    }
+
+    /**
+     * Register a listener for when this output parser starts.
+     */
+    public function onStart(callable $listener): self
+    {
+        return $this->on(OutputParserStart::class, $listener);
+    }
+
+    /**
+     * Register a listener for when this output parser ends.
+     */
+    public function onEnd(callable $listener): self
+    {
+        return $this->on(OutputParserEnd::class, $listener);
+    }
+
+    /**
+     * Register a listener for when this output parser errors.
+     */
+    public function onError(callable $listener): self
+    {
+        return $this->on(OutputParserError::class, $listener);
     }
 }

@@ -9,6 +9,4 @@ use Illuminate\Support\Fluent;
 /**
  * @extends Fluent<string, mixed>
  */
-class Metadata extends Fluent
-{
-}
+class Metadata extends Fluent {}

@@ -6,8 +6,9 @@ namespace Cortex\Events;
 
 use Throwable;
 use Cortex\Contracts\OutputParser;
+use Cortex\Events\Contracts\OutputParserEvent;
 
-readonly class OutputParserError
+readonly class OutputParserError implements OutputParserEvent
 {
     public function __construct(
         public OutputParser $outputParser,

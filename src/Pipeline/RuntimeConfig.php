@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cortex\Pipeline;
 
 use Illuminate\Support\Str;
-use Cortex\Pipeline\Context;
 use Illuminate\Contracts\Support\Arrayable;
 
 /**

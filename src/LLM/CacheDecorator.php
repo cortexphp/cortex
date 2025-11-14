@@ -182,7 +182,7 @@ class CacheDecorator implements LLM
         return $this->llm->handlePipeable($payload, $config, $next);
     }
 
-    public function pipe(Pipeable|callable $next): Pipeline
+    public function pipe(Pipeable|Closure $next): Pipeline
     {
         return $this->llm->pipe($next);
     }

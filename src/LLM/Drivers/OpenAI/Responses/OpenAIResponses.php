@@ -53,20 +53,20 @@ class OpenAIResponses extends AbstractLLM
             'input' => $this->mapMessagesForInput($messages),
         ]);
 
-        $this->dispatchEvent(new ChatModelStart($messages, $params));
+        $this->dispatchEvent(new ChatModelStart($this, $messages, $params));
 
         try {
             $result = $this->streaming
                 ? $this->mapStreamResponse($this->client->responses()->createStreamed($params))
                 : $this->mapResponse($this->client->responses()->create($params));
         } catch (Throwable $e) {
-            $this->dispatchEvent(new ChatModelError($params, $e));
+            $this->dispatchEvent(new ChatModelError($this, $params, $e));
 
             throw $e;
         }
 
         if (! $this->streaming) {
-            $this->dispatchEvent(new ChatModelEnd($result));
+            $this->dispatchEvent(new ChatModelEnd($this, $result));
         }
 
         return $result;

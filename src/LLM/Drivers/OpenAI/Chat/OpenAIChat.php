@@ -55,20 +55,20 @@ class OpenAIChat extends AbstractLLM
             'messages' => $this->mapMessagesForInput($messages),
         ]);
 
-        $this->dispatchEvent(new ChatModelStart($messages, $params));
+        $this->dispatchEvent(new ChatModelStart($this, $messages, $params));
 
         try {
             $result = $this->streaming
                 ? $this->mapStreamResponse($this->client->chat()->createStreamed($params))
                 : $this->mapResponse($this->client->chat()->create($params));
         } catch (Throwable $e) {
-            $this->dispatchEvent(new ChatModelError($params, $e));
+            $this->dispatchEvent(new ChatModelError($this, $params, $e));
 
             throw $e;
         }
 
         if (! $this->streaming) {
-            $this->dispatchEvent(new ChatModelEnd($result));
+            $this->dispatchEvent(new ChatModelEnd($this, $result));
         }
 
         return $result;

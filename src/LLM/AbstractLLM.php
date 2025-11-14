@@ -13,11 +13,15 @@ use Cortex\Contracts\ToolKit;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
+use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ToolConfig;
 use Cortex\LLM\Enums\ToolChoice;
+use Cortex\Events\ChatModelError;
+use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
 use Cortex\Contracts\OutputParser;
+use Cortex\Events\ChatModelStream;
 use Cortex\Events\OutputParserEnd;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
@@ -35,6 +39,7 @@ use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\OutputParsers\EnumOutputParser;
+use Cortex\Events\Contracts\ChatModelEvent;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\OutputParsers\ClassOutputParser;
@@ -525,5 +530,45 @@ abstract class AbstractLLM implements LLM
         $features = $modelInfo->features ?? [];
 
         return [$modelInfo, $features];
+    }
+
+    /**
+     * Check if an event belongs to this LLM instance.
+     */
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return $event instanceof ChatModelEvent && $event->llm === $this;
+    }
+
+    /**
+     * Register a listener for when this LLM starts.
+     */
+    public function onStart(callable $listener): static
+    {
+        return $this->on(ChatModelStart::class, $listener);
+    }
+
+    /**
+     * Register a listener for when this LLM ends.
+     */
+    public function onEnd(callable $listener): static
+    {
+        return $this->on(ChatModelEnd::class, $listener);
+    }
+
+    /**
+     * Register a listener for when this LLM errors.
+     */
+    public function onError(callable $listener): static
+    {
+        return $this->on(ChatModelError::class, $listener);
+    }
+
+    /**
+     * Register a listener for when this LLM streams.
+     */
+    public function onStream(callable $listener): static
+    {
+        return $this->on(ChatModelStream::class, $listener);
     }
 }

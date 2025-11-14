@@ -6,8 +6,9 @@ namespace Cortex\Events;
 
 use Cortex\Pipeline;
 use Cortex\Pipeline\RuntimeConfig;
+use Cortex\Events\Contracts\PipelineEvent;
 
-readonly class PipelineStart
+readonly class PipelineStart implements PipelineEvent
 {
     public function __construct(
         public Pipeline $pipeline,

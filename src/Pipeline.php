@@ -6,6 +6,9 @@ namespace Cortex;
 
 use Closure;
 use Throwable;
+use Cortex\Events\StageEnd;
+use Cortex\Events\StageError;
+use Cortex\Events\StageStart;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Contracts\Pipeable;
 use Cortex\Events\PipelineEnd;
@@ -14,6 +17,7 @@ use Cortex\Events\PipelineStart;
 use Cortex\Contracts\OutputParser;
 use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Traits\Dumpable;
+use Cortex\Events\Contracts\PipelineEvent;
 use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Support\Traits\Conditionable;
 
@@ -26,7 +30,7 @@ class Pipeline implements Pipeable
     /**
      * The array of stages.
      *
-     * @var array<callable|Pipeable>
+     * @var array<\Cortex\Contracts\Pipeable|\Closure>
      */
     protected array $stages = [];
 
@@ -35,7 +39,7 @@ class Pipeline implements Pipeable
      */
     protected ?RuntimeConfig $config = null;
 
-    public function __construct(callable|Pipeable ...$stages)
+    public function __construct(Pipeable|Closure ...$stages)
     {
         $this->stages = $stages;
     }
@@ -46,9 +50,9 @@ class Pipeline implements Pipeable
      * When an array of stages is provided, they will be executed in parallel using amphp.
      * The results of parallel stages will be merged into a single payload.
      *
-     * @param callable|Pipeable|array<callable|Pipeable> $stage Single stage or array of parallel stages
+     * @param \Cortex\Contracts\Pipeable|\Closure|array<\Cortex\Contracts\Pipeable|\Closure> $stage Single stage or array of parallel stages
      */
-    public function pipe(callable|Pipeable|array $stage): self
+    public function pipe(Pipeable|Closure|array $stage): self
     {
         $this->stages[] = is_array($stage)
             ? new ParallelGroup(...$stage)
@@ -98,7 +102,7 @@ class Pipeline implements Pipeable
     /**
      * Get the stages.
      *
-     * @return array<callable|Pipeable>
+     * @return array<\Cortex\Contracts\Pipeable|\Closure>
      */
     public function getStages(): array
     {
@@ -148,20 +152,90 @@ class Pipeline implements Pipeable
     }
 
     /**
+     * Check if an event belongs to this pipeline instance.
+     */
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return $event instanceof PipelineEvent && $event->pipeline === $this;
+    }
+
+    /**
+     * Register a listener for when this pipeline starts.
+     */
+    public function onStart(Closure $listener): self
+    {
+        return $this->on(PipelineStart::class, $listener);
+    }
+
+    /**
+     * Register a listener for when this pipeline ends.
+     */
+    public function onEnd(Closure $listener): self
+    {
+        return $this->on(PipelineEnd::class, $listener);
+    }
+
+    /**
+     * Register a listener for when this pipeline errors.
+     */
+    public function onError(Closure $listener): self
+    {
+        return $this->on(PipelineError::class, $listener);
+    }
+
+    /**
+     * Register a listener for when a stage starts in this pipeline.
+     */
+    public function onStageStart(Closure $listener): self
+    {
+        return $this->on(StageStart::class, $listener);
+    }
+
+    /**
+     * Register a listener for when a stage ends in this pipeline.
+     */
+    public function onStageEnd(Closure $listener): self
+    {
+        return $this->on(StageEnd::class, $listener);
+    }
+
+    /**
+     * Register a listener for when a stage errors in this pipeline.
+     */
+    public function onStageError(Closure $listener): self
+    {
+        return $this->on(StageError::class, $listener);
+    }
+
+    /**
      * Create the callable for the current stage.
      */
-    protected function carry(callable $next, callable|Pipeable $stage, RuntimeConfig $config): Closure
+    protected function carry(Closure $next, Pipeable|Closure $stage, RuntimeConfig $config): Closure
     {
-        return fn(mixed $payload): mixed => match (true) {
-            $stage instanceof Pipeable => $stage->handlePipeable($payload, $config, $next),
-            default => $this->invokeCallable($stage, $payload, $config, $next),
+        return function (mixed $payload) use ($next, $stage, $config): mixed {
+            $this->dispatchEvent(new StageStart($this, $stage, $payload, $config));
+
+            try {
+                $result = match (true) {
+                    $stage instanceof Pipeable => $stage->handlePipeable($payload, $config, $next),
+                    default => $this->invokeCallable($stage, $payload, $config, $next),
+                };
+
+                $this->dispatchEvent(new StageEnd($this, $stage, $payload, $config, $result));
+
+                return $result;
+            } catch (Throwable $e) {
+                $this->dispatchEvent(new StageError($this, $stage, $payload, $config, $e));
+
+                throw $e;
+            }
         };
     }
 
     /**
      * Invoke a callable stage.
      */
-    protected function invokeCallable(callable $stage, mixed $payload, RuntimeConfig $config, Closure $next): mixed
+    protected function invokeCallable(Closure $stage, mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         return $stage($payload, $config, $next);
     }
@@ -173,12 +247,7 @@ class Pipeline implements Pipeable
     {
         return array_reduce(
             array_reverse($this->stages),
-            function (Closure $carry, callable|Pipeable $stage) use ($config): Closure {
-                // TODO: dispatch before event
-                $result = $this->carry($carry, $stage, $config);
-                // TODO: dispatch after event
-                return $result;
-            },
+            fn(Closure $carry, Pipeable|Closure $stage): Closure => $this->carry($carry, $stage, $config),
             $next,
         );
     }

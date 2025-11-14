@@ -47,7 +47,7 @@ class FakeChat extends AbstractLLM
     ): ChatResult|ChatStreamResult {
         $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
 
-        $this->dispatchEvent(new ChatModelStart($messages, $additionalParameters));
+        $this->dispatchEvent(new ChatModelStart($this, $messages, $additionalParameters));
 
         $currentGeneration = $this->getNextGeneration();
 
@@ -73,7 +73,7 @@ class FakeChat extends AbstractLLM
 
         $result = new ChatResult($currentGeneration, $usage);
 
-        $this->dispatchEvent(new ChatModelEnd($result));
+        $this->dispatchEvent(new ChatModelEnd($this, $result));
 
         return $result;
     }

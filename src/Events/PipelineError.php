@@ -7,8 +7,9 @@ namespace Cortex\Events;
 use Throwable;
 use Cortex\Pipeline;
 use Cortex\Pipeline\RuntimeConfig;
+use Cortex\Events\Contracts\PipelineEvent;
 
-readonly class PipelineError
+readonly class PipelineError implements PipelineEvent
 {
     public function __construct(
         public Pipeline $pipeline,
