@@ -109,7 +109,7 @@ class LLMManager extends Manager
     public function createAnthropicDriver(array $config, string $name): AnthropicChat|CacheDecorator
     {
         $client = Anthropic::factory()
-            ->withApiKey(Arr::get($config, 'options.api_key', ''))
+            ->withApiKey(Arr::get($config, 'options.api_key') ?? '')
             ->withHttpHeader('anthropic-version', Arr::get($config, 'options.version', '2023-06-01'));
 
         foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
