@@ -148,7 +148,7 @@ class LLMManager extends Manager
      */
     protected function buildOpenAIClient(array $config): ClientContract
     {
-        $client = OpenAI::factory()->withApiKey(Arr::get($config, 'options.api_key', ''));
+        $client = OpenAI::factory()->withApiKey(Arr::get($config, 'options.api_key') ?? '');
 
         if ($organization = Arr::get($config, 'options.organization')) {
             $client->withOrganization($organization);
