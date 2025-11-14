@@ -8,6 +8,9 @@ use Exception;
 use Throwable;
 use Cortex\Cortex;
 use Illuminate\Http\Request;
+use Cortex\Events\AgentStepEnd;
+use Cortex\Events\AgentStepError;
+use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -18,6 +21,15 @@ class AgentsController extends Controller
     {
         try {
             $agent = Cortex::agent($agent);
+            $agent->onStepStart(function (AgentStepStart $event): void {
+                // dump(sprintf('step start: %d', $event->step));
+            });
+            $agent->onStepEnd(function (AgentStepEnd $event): void {
+                // dump(sprintf('step end: %d', $event->step));
+            });
+            $agent->onStepError(function (AgentStepError $event): void {
+                // dump(sprintf('step error: %d, %s', $event->step, $event->exception->getMessage()));
+            });
             $result = $agent->invoke(input: $request->all());
         } catch (Throwable $e) {
             return response()->json([
@@ -25,16 +37,17 @@ class AgentsController extends Controller
             ], 500);
         }
 
-        dd([
-            'result' => $result->toArray(),
-            'memory' => $agent->getMemory()->getMessages()->toArray(),
-            'total_usage' => $agent->getUsage()->toArray(),
-        ]);
+        // dd([
+        //     'result' => $result->toArray(),
+        //     'memory' => $agent->getMemory()->getMessages()->toArray(),
+        //     'total_usage' => $agent->getUsage()->toArray(),
+        // ]);
 
         return response()->json([
             'result' => $result,
-            'memory' => $agent->getMemory()->getMessages()->toArray(),
-            'total_usage' => $agent->getUsage()->toArray(),
+            'config' => $agent->getRuntimeConfig()?->toArray(),
+            // 'memory' => $agent->getMemory()->getMessages()->toArray(),
+            // 'total_usage' => $agent->getUsage()->toArray(),
         ]);
     }
 
@@ -43,6 +56,9 @@ class AgentsController extends Controller
         $result = Cortex::agent($agent)->stream(input: $request->all());
 
         try {
+            // foreach ($result->flatten(1) as $chunk) {
+            //     dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content));
+            // }
             return $result->streamResponse();
         } catch (Exception $e) {
             dd($e);

@@ -25,7 +25,7 @@ test('it responds to messages', function (): void {
     ]);
 
     expect($result)->toBeInstanceOf(ChatResult::class)
-        ->and($result->generations)->toHaveCount(1)
+        ->and($result->generation)->toBeInstanceOf(ChatGeneration::class)
         ->and($result->generation->message)->toBeInstanceOf(AssistantMessage::class)
         ->and($result->generation->message->content)->toBe('I am doing well, thank you for asking!');
 

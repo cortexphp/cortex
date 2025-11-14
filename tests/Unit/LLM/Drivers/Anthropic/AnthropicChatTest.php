@@ -7,6 +7,7 @@ namespace Cortex\Tests\Unit\LLM\Drivers\Anthropic;
 use Cortex\Cortex;
 use Cortex\LLM\Data\Usage;
 use Cortex\Attributes\Tool;
+use Cortex\Tools\SchemaTool;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Data\ChatResult;
@@ -172,7 +173,7 @@ test('it can use structured output using the schema tool', function (): void {
             [
                 'type' => 'tool_use',
                 'id' => 'call_123',
-                'name' => 'Person',
+                'name' => SchemaTool::NAME,
                 'input' => [
                     'name' => 'John Doe',
                     'age' => 30,
@@ -212,7 +213,7 @@ test('it can use structured output using the schema tool', function (): void {
             && $parameters['messages'][0]['role'] === 'user'
             && $parameters['messages'][0]['content'] === 'Tell me about a person'
             && $parameters['tools'][0]['type'] === 'custom'
-            && $parameters['tools'][0]['name'] === 'Person'
+            && $parameters['tools'][0]['name'] === SchemaTool::NAME
             && $parameters['tools'][0]['input_schema']['properties']['name']['type'] === 'string'
             && $parameters['tools'][0]['input_schema']['properties']['age']['type'] === 'integer';
     });

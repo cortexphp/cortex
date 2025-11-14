@@ -14,14 +14,20 @@ use Cortex\JsonSchema\Schema;
 use Cortex\Memory\ChatMemory;
 use UnexpectedValueException;
 use Cortex\Contracts\Pipeable;
+use Cortex\Events\PipelineEnd;
+use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\Events\PipelineError;
 use Cortex\LLM\Enums\ToolChoice;
+use Cortex\Events\AgentStepError;
+use Cortex\Events\AgentStepStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
+use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\Agents\Stages\HandleToolCalls;
@@ -29,6 +35,7 @@ use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Contracts\Support\Arrayable;
 use Cortex\Agents\Stages\AddMessageToMemory;
 use Cortex\LLM\Contracts\LLM as LLMContract;
@@ -41,6 +48,7 @@ use Cortex\Contracts\ChatMemory as ChatMemoryContract;
 class Agent implements Pipeable
 {
     use CanPipe;
+    use DispatchesEvents;
 
     protected LLMContract $llm;
 
@@ -95,19 +103,17 @@ class Agent implements Pipeable
     public function pipeline(bool $shouldParseOutput = true): Pipeline
     {
         $tools = Utils::toToolCollection($this->getTools());
+        $executionPipeline = $this->executionPipeline($shouldParseOutput);
 
-        return $this->executionPipeline($shouldParseOutput)
-            ->when(
-                $tools->isNotEmpty(),
-                fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
-                    new HandleToolCalls(
-                        $tools,
-                        $this->memory,
-                        $this->executionPipeline($shouldParseOutput),
-                        $this->maxSteps,
-                    ),
-                ),
-            );
+        return $executionPipeline->when(
+            $tools->isNotEmpty(),
+            fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(new HandleToolCalls(
+                $tools,
+                $this->memory,
+                $executionPipeline,
+                $this->maxSteps,
+            )),
+        );
     }
 
     /**
@@ -116,13 +122,28 @@ class Agent implements Pipeable
     public function executionPipeline(bool $shouldParseOutput = true): Pipeline
     {
         return $this->prompt
+            ->pipe(function ($payload, RuntimeConfig $config, $next) {
+                $this->dispatchEvent(new AgentStepStart($this, 1));
+
+                return $next($payload, $config);
+            })
             ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
             ->pipe(new AddMessageToMemory($this->memory))
             ->pipe(new AppendUsage($this->usage))
             ->pipe(function ($payload, RuntimeConfig $config, $next) {
                 $config->context->set('execution_step', $config->context->get('execution_step', 0) + 1);
+                $this->dispatchEvent(new AgentStepEnd($this, $config->context->get('execution_step')));
 
                 return $next($payload, $config);
+            })
+            ->onError(function (PipelineError $event): void {
+                $this->dispatchEvent(
+                    new AgentStepError(
+                        $this,
+                        $event->config->context->get('execution_step'),
+                        $event->exception,
+                    ),
+                );
             });
     }
 
@@ -218,6 +239,35 @@ class Agent implements Pipeable
         return $this->usage;
     }
 
+    public function getRuntimeConfig(): ?RuntimeConfig
+    {
+        return $this->runtimeConfig;
+    }
+
+    /**
+     * Register a listener for the start of an agent step.
+     */
+    public function onStepStart(Closure $listener): self
+    {
+        return $this->on(AgentStepStart::class, $listener);
+    }
+
+    /**
+     * Register a listener for the end of an agent step.
+     */
+    public function onStepEnd(Closure $listener): self
+    {
+        return $this->on(AgentStepEnd::class, $listener);
+    }
+
+    /**
+     * Register a listener for the error of an agent step.
+     */
+    public function onStepError(Closure $listener): self
+    {
+        return $this->on(AgentStepError::class, $listener);
+    }
+
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
@@ -230,26 +280,24 @@ class Agent implements Pipeable
         ?RuntimeConfig $config = null,
         bool $streaming = false,
     ): ChatResult|ChatStreamResult {
-        $this->memory->setVariables([
-            ...$this->initialPromptVariables,
-            ...$input,
-        ]);
+        $this->memory
+            ->setMessages($this->memory->getMessages()->merge($messages))
+            ->setVariables([
+                ...$this->initialPromptVariables,
+                ...$input,
+            ]);
 
-        $messages = $this->memory->getMessages()->merge($messages);
-        $this->memory->setMessages($messages);
-
-        $pipeline = $streaming
-            ? $this->pipeline->enableStreaming()
-            : $this->pipeline;
-
-        return $pipeline->pipe(function ($payload, RuntimeConfig $config, $next) {
-            $this->runtimeConfig = $config;
-
-            return $next($payload, $config);
-        })->invoke([
+        $payload = [
             ...$input,
             'messages' => $this->memory->getMessages(),
-        ], $config);
+        ];
+
+        return $this->pipeline
+            ->enableStreaming($streaming)
+            ->onEnd(function (PipelineEnd $event): void {
+                $this->runtimeConfig = $event->config;
+            })
+            ->invoke($payload, $config);
     }
 
     /**
@@ -348,5 +396,10 @@ class Agent implements Pipeable
         }
 
         return $output;
+    }
+
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return $event instanceof AgentEvent && $event->agent === $this;
     }
 }

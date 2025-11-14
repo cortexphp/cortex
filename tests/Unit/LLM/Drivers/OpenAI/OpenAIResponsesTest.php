@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\LLM\Drivers\OpenAI;
 
+use Exception;
 use Cortex\LLM\Data\Usage;
 use Cortex\Attributes\Tool;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
+use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\Events\ChatModelError;
+use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
@@ -18,6 +22,7 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use OpenAI\Responses\Responses\CreateResponse;
+use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
 
 test('it responds to messages', function (): void {
@@ -55,7 +60,7 @@ test('it responds to messages', function (): void {
         ]),
     ]);
 
-    $result = $llm->invoke([
+    $result = $llm->includeRaw()->invoke([
         new UserMessage('Hello, how are you?'),
     ]);
 
@@ -385,4 +390,253 @@ test('it converts max_tokens to max_output_tokens', function (): void {
         return $parameters['max_output_tokens'] === 100
             && ! array_key_exists('max_tokens', $parameters);
     });
+});
+
+test('LLM instance-specific listeners work correctly', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::fake([
+            'id' => 'resp_123',
+            'model' => 'gpt-4o',
+            'created_at' => 1234567890,
+            'status' => 'completed',
+            'output' => [
+                [
+                    'type' => 'message',
+                    'id' => 'msg_123',
+                    'role' => 'assistant',
+                    'content' => [
+                        [
+                            'type' => 'output_text',
+                            'text' => 'Hello World!',
+                            'annotations' => [],
+                        ],
+                    ],
+                ],
+            ],
+            'usage' => [
+                'input_tokens' => 10,
+                'output_tokens' => 20,
+                'total_tokens' => 30,
+                'input_token_details' => [
+                    'cached_tokens' => 0,
+                ],
+                'output_token_details' => [
+                    'reasoning_tokens' => 0,
+                ],
+            ],
+        ]),
+    ]);
+
+    $startCalled = false;
+    $endCalled = false;
+
+    $llm->onStart(function (ChatModelStart $event) use ($llm, &$startCalled): void {
+        $startCalled = true;
+        expect($event->llm)->toBe($llm);
+        expect($event->messages)->toBeInstanceOf(MessageCollection::class);
+    });
+
+    $llm->onEnd(function (ChatModelEnd $event) use ($llm, &$endCalled): void {
+        $endCalled = true;
+        expect($event->llm)->toBe($llm);
+        expect($event->result)->toBeInstanceOf(ChatResult::class);
+    });
+
+    $result = $llm->invoke([
+        new UserMessage('Hello'),
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+    expect($startCalled)->toBeTrue();
+    expect($endCalled)->toBeTrue();
+});
+
+test('LLM instance-specific error listeners work correctly', function (): void {
+    $llm = OpenAIResponses::fake([
+        new Exception('API Error'),
+    ]);
+
+    $errorCalled = false;
+
+    $llm->onError(function (ChatModelError $event) use ($llm, &$errorCalled): void {
+        $errorCalled = true;
+        expect($event->llm)->toBe($llm);
+        expect($event->exception)->toBeInstanceOf(Exception::class);
+        expect($event->exception->getMessage())->toBe('API Error');
+    });
+
+    try {
+        $llm->invoke([new UserMessage('Hello')]);
+    } catch (Exception) {
+        // Expected
+    }
+
+    expect($errorCalled)->toBeTrue();
+});
+
+test('LLM instance-specific stream listeners work correctly', function (): void {
+    // Note: Responses API streaming uses a different format than Chat API
+    // and requires a different fixture format. Skipping for now until we have
+    // a proper Responses API streaming fixture.
+})->skip('Responses API streaming requires a different fixture format');
+
+test('multiple LLM instances have separate listeners', function (): void {
+    $llm1 = OpenAIResponses::fake([
+        CreateResponse::fake([
+            'id' => 'resp_1',
+            'model' => 'gpt-4o',
+            'created_at' => 1234567890,
+            'status' => 'completed',
+            'output' => [
+                [
+                    'type' => 'message',
+                    'id' => 'msg_1',
+                    'role' => 'assistant',
+                    'content' => [
+                        [
+                            'type' => 'output_text',
+                            'text' => 'Response 1',
+                            'annotations' => [],
+                        ],
+                    ],
+                ],
+            ],
+            'usage' => [
+                'input_tokens' => 10,
+                'output_tokens' => 20,
+                'total_tokens' => 30,
+                'input_token_details' => [
+                    'cached_tokens' => 0,
+                ],
+                'output_token_details' => [
+                    'reasoning_tokens' => 0,
+                ],
+            ],
+        ]),
+    ]);
+
+    $llm2 = OpenAIResponses::fake([
+        CreateResponse::fake([
+            'id' => 'resp_2',
+            'model' => 'gpt-4o',
+            'created_at' => 1234567890,
+            'status' => 'completed',
+            'output' => [
+                [
+                    'type' => 'message',
+                    'id' => 'msg_2',
+                    'role' => 'assistant',
+                    'content' => [
+                        [
+                            'type' => 'output_text',
+                            'text' => 'Response 2',
+                            'annotations' => [],
+                        ],
+                    ],
+                ],
+            ],
+            'usage' => [
+                'input_tokens' => 10,
+                'output_tokens' => 20,
+                'total_tokens' => 30,
+                'input_token_details' => [
+                    'cached_tokens' => 0,
+                ],
+                'output_token_details' => [
+                    'reasoning_tokens' => 0,
+                ],
+            ],
+        ]),
+    ]);
+
+    $llm1StartCalled = false;
+    $llm1EndCalled = false;
+    $llm2StartCalled = false;
+    $llm2EndCalled = false;
+
+    $llm1->onStart(function (ChatModelStart $event) use ($llm1, &$llm1StartCalled): void {
+        expect($event->llm)->toBe($llm1);
+        $llm1StartCalled = true;
+    });
+
+    $llm1->onEnd(function (ChatModelEnd $event) use ($llm1, &$llm1EndCalled): void {
+        expect($event->llm)->toBe($llm1);
+        $llm1EndCalled = true;
+    });
+
+    $llm2->onStart(function (ChatModelStart $event) use ($llm2, &$llm2StartCalled): void {
+        expect($event->llm)->toBe($llm2);
+        $llm2StartCalled = true;
+    });
+
+    $llm2->onEnd(function (ChatModelEnd $event) use ($llm2, &$llm2EndCalled): void {
+        expect($event->llm)->toBe($llm2);
+        $llm2EndCalled = true;
+    });
+
+    $result1 = $llm1->invoke([new UserMessage('Hello')]);
+    $result2 = $llm2->invoke([new UserMessage('Hello')]);
+
+    expect($result1)->toBeInstanceOf(ChatResult::class);
+    expect($result2)->toBeInstanceOf(ChatResult::class);
+    expect($llm1StartCalled)->toBeTrue();
+    expect($llm1EndCalled)->toBeTrue();
+    expect($llm2StartCalled)->toBeTrue();
+    expect($llm2EndCalled)->toBeTrue();
+});
+
+test('LLM can chain multiple instance-specific listeners', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::fake([
+            'id' => 'resp_123',
+            'model' => 'gpt-4o',
+            'created_at' => 1234567890,
+            'status' => 'completed',
+            'output' => [
+                [
+                    'type' => 'message',
+                    'id' => 'msg_123',
+                    'role' => 'assistant',
+                    'content' => [
+                        [
+                            'type' => 'output_text',
+                            'text' => 'Hello World!',
+                            'annotations' => [],
+                        ],
+                    ],
+                ],
+            ],
+            'usage' => [
+                'input_tokens' => 10,
+                'output_tokens' => 20,
+                'total_tokens' => 30,
+                'input_token_details' => [
+                    'cached_tokens' => 0,
+                ],
+                'output_token_details' => [
+                    'reasoning_tokens' => 0,
+                ],
+            ],
+        ]),
+    ]);
+
+    $callOrder = [];
+
+    $llm
+        ->onStart(function (ChatModelStart $event) use (&$callOrder): void {
+            $callOrder[] = 'start1';
+        })
+        ->onStart(function (ChatModelStart $event) use (&$callOrder): void {
+            $callOrder[] = 'start2';
+        })
+        ->onEnd(function (ChatModelEnd $event) use (&$callOrder): void {
+            $callOrder[] = 'end1';
+        })
+        ->onEnd(function (ChatModelEnd $event) use (&$callOrder): void {
+            $callOrder[] = 'end2';
+        });
+
+    $llm->invoke([new UserMessage('Hello')]);
+
+    expect($callOrder)->toBe(['start1', 'start2', 'end1', 'end2']);
 });

@@ -16,6 +16,7 @@ use Cortex\Events\PipelineError;
 use Cortex\Events\PipelineStart;
 use Cortex\Contracts\OutputParser;
 use Cortex\Pipeline\RuntimeConfig;
+use Cortex\Events\Contracts\StageEvent;
 use Illuminate\Support\Traits\Dumpable;
 use Cortex\Events\Contracts\PipelineEvent;
 use Cortex\Support\Traits\DispatchesEvents;
@@ -122,10 +123,10 @@ class Pipeline implements Pipeable
     /**
      * Enable streaming for all LLMs in the pipeline.
      */
-    public function enableStreaming(): self
+    public function enableStreaming(bool $streaming = true): self
     {
         foreach ($this->getStages() as $stage) {
-            $this->setLLMStreaming($stage, true);
+            $this->setLLMStreaming($stage, $streaming);
         }
 
         return $this;
@@ -136,11 +137,7 @@ class Pipeline implements Pipeable
      */
     public function disableStreaming(): self
     {
-        foreach ($this->getStages() as $stage) {
-            $this->setLLMStreaming($stage, false);
-        }
-
-        return $this;
+        return $this->enableStreaming(false);
     }
 
     /**
@@ -156,7 +153,10 @@ class Pipeline implements Pipeable
      */
     protected function eventBelongsToThisInstance(object $event): bool
     {
-        return $event instanceof PipelineEvent && $event->pipeline === $this;
+        return match (true) {
+            $event instanceof PipelineEvent, $event instanceof StageEvent => $event->pipeline === $this,
+            default => false,
+        };
     }
 
     /**
