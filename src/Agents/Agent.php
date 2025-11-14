@@ -122,7 +122,7 @@ class Agent implements Pipeable
     public function executionPipeline(bool $shouldParseOutput = true): Pipeline
     {
         return $this->prompt
-            ->pipe(function ($payload, RuntimeConfig $config, $next): mixed {
+            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
                 $this->dispatchEvent(new AgentStepStart($this, 1));
 
                 return $next($payload, $config);
@@ -130,7 +130,7 @@ class Agent implements Pipeable
             ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
             ->pipe(new AddMessageToMemory($this->memory))
             ->pipe(new AppendUsage($this->usage))
-            ->pipe(function ($payload, RuntimeConfig $config, $next): mixed {
+            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
                 $config->context->set('execution_step', $config->context->get('execution_step', 0) + 1);
                 $this->dispatchEvent(new AgentStepEnd($this, $config->context->get('execution_step')));
 
