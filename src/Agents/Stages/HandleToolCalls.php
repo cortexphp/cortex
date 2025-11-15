@@ -7,7 +7,6 @@ namespace Cortex\Agents\Stages;
 use Closure;
 use Cortex\Pipeline;
 use Cortex\Agents\Data\Step;
-use Cortex\LLM\Data\ToolCall;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Contracts\ChatMemory;
@@ -40,21 +39,7 @@ class HandleToolCalls implements Pipeable
         $generation = $this->getGeneration($payload);
 
         while ($generation?->message?->hasToolCalls() && $this->currentStep++ < $this->maxSteps) {
-            // Get current steps and determine which step we're processing
-            $steps = $config->context->getSteps();
-            $currentStepIndex = count($steps) - 1;
-
             // Update the current step to indicate it had tool calls
-            // if ($currentStepIndex >= 0 && isset($steps[$currentStepIndex])) {
-            //     $toolCalls = $generation->message->toolCalls;
-
-            //     $steps[$currentStepIndex] = array_merge($steps[$currentStepIndex], [
-            //         'has_tool_calls' => true,
-            //         'tool_calls' => $toolCalls,
-            //     ]);
-            //     $config->context->set('steps', $steps);
-            // }
-
             $config->context->getCurrentStep()->setToolCalls($generation->message->toolCalls);
 
             // Get the results of the tool calls, represented as tool messages.
@@ -67,22 +52,11 @@ class HandleToolCalls implements Pipeable
                 $toolMessages->each(fn(ToolMessage $message) => $this->memory->addMessage($message));
 
                 // Track the next step before making the LLM call
-                // $steps = $config->context->get('steps', []); // Refresh steps array
-                // $nextStepNumber = count($steps) + 1;
-                // $steps[] = [
-                //     'step' => $nextStepNumber,
-                //     'max_steps' => $this->maxSteps,
-                //     'has_tool_calls' => false,
-                //     'tool_calls' => new ToolCallCollection(),
-                // ];
-                // $config->context->set('steps', $steps);
-                // $config->context->set('current_step', $nextStepNumber);
-
                 $config->context->addStep(
                     new Step(
                         number: $config->context->getCurrentStep()->number + 1,
                         toolCalls: new ToolCallCollection(),
-                    )
+                    ),
                 );
 
                 // Send the tool messages to the execution pipeline to get a new generation.
@@ -96,19 +70,9 @@ class HandleToolCalls implements Pipeable
             }
         }
 
-        // Update the final step if it doesn't have tool calls (marking completion)
-        if ($generation !== null) {
-            $steps = $config->context->get('steps', []);
-            $currentStepIndex = count($steps) - 1;
-            if ($currentStepIndex >= 0 && isset($steps[$currentStepIndex])) {
-                // Ensure the final step is marked as complete (no tool calls means final response)
-                if (!isset($steps[$currentStepIndex]['has_tool_calls'])) {
-                    $steps[$currentStepIndex]['has_tool_calls'] = false;
-                    $steps[$currentStepIndex]['tool_calls'] = new ToolCallCollection();
-                }
-                $config->context->set('steps', $steps);
-            }
-        }
+        // The final step is already properly set - no need to update it
+        // If it has tool calls, they were set in the while loop
+        // If it doesn't have tool calls, it was initialized with an empty ToolCallCollection
 
         return $next($payload, $config);
     }

@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Agents;
 
 use Cortex\Agents\Agent;
+use Cortex\Agents\Data\Step;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ChatResult;
-use function Cortex\Support\tool;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\ModelInfo\Enums\ModelFeature;
-
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
+
+use function Cortex\Support\tool;
 
 test('it can invoke an agent with input', function (): void {
     $llm = OpenAIChat::fake([
@@ -59,7 +60,10 @@ test('it can invoke an agent with tool calls', function (): void {
         'Multiply two numbers together',
         function (int $x, int $y) use (&$toolCalled, &$toolArguments): int {
             $toolCalled = true;
-            $toolArguments = ['x' => $x, 'y' => $y];
+            $toolArguments = [
+                'x' => $x,
+                'y' => $y,
+            ];
 
             return $x * $y;
         },
@@ -118,7 +122,10 @@ test('it can invoke an agent with tool calls', function (): void {
     expect($result)->toBeInstanceOf(ChatResult::class)
         ->and($result->content())->toBe('The result of multiplying 3 and 4 is 12.')
         ->and($toolCalled)->toBeTrue('Tool should have been called')
-        ->and($toolArguments)->toBe(['x' => 3, 'y' => 4]);
+        ->and($toolArguments)->toBe([
+            'x' => 3,
+            'y' => 4,
+        ]);
 });
 
 test('it tracks agent steps in RuntimeConfig', function (): void {
@@ -188,32 +195,29 @@ test('it tracks agent steps in RuntimeConfig', function (): void {
         ->and($result->content())->toBe('The result is 30.');
 
     // Verify steps are tracked
-    $steps = $runtimeConfig->context->get('steps', []);
-    expect($steps)->toBeArray()
-        ->and($steps)->toHaveCount(2, 'Should have 2 steps (initial call + follow-up after tool call)');
+    $steps = $runtimeConfig->context->getSteps();
+    expect($steps)->toHaveCount(2, 'Should have 2 steps (initial call + follow-up after tool call)');
 
     // Verify Step 1 (with tool calls)
     $step1 = $steps[0];
-    expect($step1)->toBeArray()
-        ->and($step1['step'])->toBe(1)
-        ->and($step1['max_steps'])->toBe(5)
-        ->and($step1['has_tool_calls'])->toBeTrue('Step 1 should have tool calls')
-        ->and($step1['tool_calls'])->toBeInstanceOf(ToolCallCollection::class)
-        ->and($step1['tool_calls'])->toHaveCount(1)
-        ->and($step1['tool_calls'][0]->id)->toBe('call_123')
-        ->and($step1['tool_calls'][0]->function->name)->toBe('multiply');
+    expect($step1)->toBeInstanceOf(Step::class)
+        ->and($step1->number)->toBe(1)
+        ->and($step1->hasToolCalls())->toBeTrue('Step 1 should have tool calls')
+        ->and($step1->toolCalls)->toBeInstanceOf(ToolCallCollection::class)
+        ->and($step1->toolCalls)->toHaveCount(1)
+        ->and($step1->toolCalls[0]->id)->toBe('call_123')
+        ->and($step1->toolCalls[0]->function->name)->toBe('multiply');
 
     // Verify Step 2 (final response, no tool calls)
     $step2 = $steps[1];
-    expect($step2)->toBeArray()
-        ->and($step2['step'])->toBe(2)
-        ->and($step2['max_steps'])->toBe(5)
-        ->and($step2['has_tool_calls'])->toBeFalse('Step 2 should not have tool calls')
-        ->and($step2['tool_calls'])->toBeInstanceOf(ToolCallCollection::class)
-        ->and($step2['tool_calls'])->toHaveCount(0);
+    expect($step2)->toBeInstanceOf(Step::class)
+        ->and($step2->number)->toBe(2)
+        ->and($step2->hasToolCalls())->toBeFalse('Step 2 should not have tool calls')
+        ->and($step2->toolCalls)->toBeInstanceOf(ToolCallCollection::class)
+        ->and($step2->toolCalls)->toHaveCount(0);
 
     // Verify current_step is set to the last step
-    expect($runtimeConfig->context->get('current_step'))->toBe(2);
+    expect($runtimeConfig->context->getCurrentStep()->number)->toBe(2);
 });
 
 test('it tracks steps correctly when agent completes without tool calls', function (): void {
@@ -248,19 +252,17 @@ test('it tracks steps correctly when agent completes without tool calls', functi
         ->and($result)->toBeInstanceOf(ChatResult::class);
 
     // Verify steps are tracked
-    $steps = $runtimeConfig->context->get('steps', []);
-    expect($steps)->toBeArray()
-        ->and($steps)->toHaveCount(1, 'Should have 1 step when no tool calls occur');
+    $steps = $runtimeConfig->context->getSteps();
+    expect($steps)->toHaveCount(1, 'Should have 1 step when no tool calls occur');
 
     // Verify Step 1 (no tool calls)
     $step1 = $steps[0];
-    expect($step1)->toBeArray()
-        ->and($step1['step'])->toBe(1)
-        ->and($step1['max_steps'])->toBe(3)
-        ->and($step1['has_tool_calls'])->toBeFalse('Step 1 should not have tool calls')
-        ->and($step1['tool_calls'])->toBeInstanceOf(ToolCallCollection::class)
-        ->and($step1['tool_calls'])->toHaveCount(0);
+    expect($step1)->toBeInstanceOf(Step::class)
+        ->and($step1->number)->toBe(1)
+        ->and($step1->hasToolCalls())->toBeFalse('Step 1 should not have tool calls')
+        ->and($step1->toolCalls)->toBeInstanceOf(ToolCallCollection::class)
+        ->and($step1->toolCalls)->toHaveCount(0);
 
     // Verify current_step is set
-    expect($runtimeConfig->context->get('current_step'))->toBe(1);
+    expect($runtimeConfig->context->getCurrentStep()->number)->toBe(1);
 });

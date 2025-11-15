@@ -19,7 +19,6 @@ use Cortex\Events\PipelineEnd;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Events\PipelineError;
-use Cortex\Events\PipelineStart;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
@@ -29,10 +28,8 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
-use Cortex\Agents\Stages\DispatchEvent;
 use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
-use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
@@ -127,7 +124,12 @@ class Agent implements Pipeable
     {
         return $this->prompt
             ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-                $config->context->addStep(new Step(number: 1));
+                // Only add step 1 if no steps exist yet (first invocation as a stage)
+                // Subsequent invocations from HandleToolCalls will have already added the step
+                if ($config->context->getSteps()->isEmpty()) {
+                    $config->context->addStep(new Step(number: 1));
+                }
+
                 $this->dispatchEvent(new AgentStepStart($this, $config));
 
                 return $next($payload, $config);
