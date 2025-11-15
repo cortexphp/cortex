@@ -62,7 +62,7 @@ class CortexServiceProvider extends PackageServiceProvider
             llm: 'ollama/gpt-oss:20b',
             output: [
                 Schema::string('quote')
-                    ->description("Don't include the author in the quote. Just a single sentence.")
+                    ->description('Do not include the author in the quote. Just a single sentence.')
                     ->required(),
                 Schema::string('author')->required(),
             ],

@@ -45,10 +45,10 @@ class AgentsController extends Controller
             ], 500);
         }
 
-        dd([
-            'result' => $result->toArray(),
-            'config' => $agent->getRuntimeConfig()?->toArray(),
-        ]);
+        // dd([
+        //     'result' => $result->toArray(),
+        //     'config' => $agent->getRuntimeConfig()?->toArray(),
+        // ]);
 
         return response()->json([
             'result' => $result,
