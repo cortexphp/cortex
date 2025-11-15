@@ -9,6 +9,7 @@ use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
+use Cortex\Agents\Data\Step;
 use Cortex\Contracts\ToolKit;
 use Cortex\JsonSchema\Schema;
 use Cortex\Memory\ChatMemory;
@@ -28,8 +29,10 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
+use Cortex\Agents\Stages\DispatchEvent;
 use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
+use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
@@ -123,15 +126,19 @@ class Agent implements Pipeable
     public function executionPipeline(bool $shouldParseOutput = true): Pipeline
     {
         return $this->prompt
+            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+                $config->context->addStep(new Step(number: 1));
+                $this->dispatchEvent(new AgentStepStart($this, $config));
+
+                return $next($payload, $config);
+            })
             ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
             ->pipe(new AddMessageToMemory($this->memory))
             ->pipe(new AppendUsage($this->usage))
-            ->onStart(function (PipelineStart $event): void {
-                $this->dispatchEvent(new AgentStepStart($this, $event->config));
-            })
-            ->onEnd(function (PipelineEnd $event): void {
-                $event->config->context->set('execution_step', $event->config->context->get('execution_step', 0) + 1);
-                $this->dispatchEvent(new AgentStepEnd($this, $event->config));
+            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+                $this->dispatchEvent(new AgentStepEnd($this, $config));
+
+                return $next($payload, $config);
             })
             ->onError(function (PipelineError $event): void {
                 $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));

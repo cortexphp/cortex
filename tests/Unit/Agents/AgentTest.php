@@ -4,195 +4,263 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Agents;
 
-use Cortex\Cortex;
 use Cortex\Agents\Agent;
-use Cortex\Prompts\Prompt;
-use Illuminate\Support\Arr;
 use Cortex\JsonSchema\Schema;
-use Cortex\Events\ChatModelEnd;
-use Cortex\Events\ChatModelStart;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Event;
-use Cortex\Agents\Prebuilt\WeatherAgent;
-use Cortex\LLM\Data\Messages\UserMessage;
-use Cortex\LLM\Data\Messages\SystemMessage;
-
-use function Cortex\Support\llm;
+use Cortex\LLM\Data\ChatResult;
 use function Cortex\Support\tool;
+use Cortex\LLM\Data\ToolCallCollection;
+use Cortex\ModelInfo\Enums\ModelFeature;
 
-test('it can create an agent', function (): void {
-    // $agent = new Agent(
-    //     name: 'History Tutor',
-    //     prompt: 'You provide assistance with historical queries. Explain important events and context clearly.',
-    //     llm: llm('ollama', 'qwen2.5:14b'),
-    // );
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
+use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
+
+test('it can invoke an agent with input', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
 
     $agent = new Agent(
         name: 'Comedian',
-        prompt: Prompt::builder()
-            ->messages([
-                new SystemMessage('You are a comedian.'),
-                new UserMessage('Tell me a joke about {topic}.'),
-            ])
-            ->metadata(
-                provider: 'ollama',
-                model: 'qwen2.5:14b',
-                structuredOutput: Schema::object()->properties(
-                    Schema::string('setup')->required(),
-                    Schema::string('punchline')->required(),
-                ),
-            ),
-    );
-
-    // $result = $agent->invoke([
-    //     new UserMessage('When did sharks first appear?'),
-    // ]);
-
-    // dd($result);
-
-    $result = $agent->stream(input: [
-        'topic' => 'dragons',
-    ]);
-
-    foreach ($result as $chunk) {
-        dump($chunk->parsedOutput);
-    }
-
-    dd($agent->getMemory()->getMessages()->toArray());
-})->todo();
-
-test('it can create an agent with tools', function (): void {
-    // Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
-    //     dump('llm start: ', $event->parameters);
-    // });
-
-    // Event::listen(ChatModelEnd::class, function (ChatModelEnd $event): void {
-    //     dump('llm end: ', $event->result);
-    // });
-
-    $agent = new Agent(
-        name: 'Weather Forecaster',
-        prompt: 'You are a weather forecaster. Use the tool to get the weather for a given location.',
-        llm: llm('ollama', 'qwen2.5:14b')->ignoreFeatures(),
-        tools: [
-            tool(
-                'get_weather',
-                'Get the current weather for a given location',
-                fn(string $location): string =>
-                    vsprintf('{"location": "%s", "conditions": "%s", "temperature": %s, "unit": "celsius"}', [
-                        $location,
-                        Arr::random(['sunny', 'cloudy', 'rainy', 'snowing']),
-                        14,
-                    ]),
-            ),
+        prompt: 'You are a comedian. Tell me a joke about {topic}.',
+        llm: $llm,
+        output: [
+            Schema::string('setup')->required(),
+            Schema::string('punchline')->required(),
         ],
     );
 
-    // $result = $agent->invoke([
-    //     new UserMessage('What is the weather in London?'),
-    // ]);
-
-    // dump($result->generation->message->content());
-    // dump($agent->getMemory()->getMessages()->toArray());
-    // dd($agent->getUsage()->toArray());
-
-    // $result = $agent->invoke([
-    //     new UserMessage('What about Manchester?'),
-    // ]);
-
-    // dump($result->generation->message->content());
-    // dump($agent->getMemory()->getMessages()->toArray());
-
-    $result = $agent->stream([
-        new UserMessage('What is the weather in London?'),
+    $result = $agent->invoke(input: [
+        'topic' => 'farmers',
     ]);
 
-    foreach ($result as $chunk) {
-        dump($chunk->toArray());
-    }
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($result->content())->toBe([
+            'setup' => 'Why did the scarecrow win an award?',
+            'punchline' => 'Because he was outstanding in his field!',
+        ]);
+});
 
-    dump($agent->getMemory()->getMessages()->toArray());
-})->todo();
+test('it can invoke an agent with tool calls', function (): void {
+    $toolCalled = false;
+    $toolArguments = null;
 
-test('it can create an agent with a prompt instance', function (): void {
-    Event::listen(ChatModelStart::class, function (ChatModelStart $event): void {
-        dump('llm start: ', $event->parameters);
-    });
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y) use (&$toolCalled, &$toolArguments): int {
+            $toolCalled = true;
+            $toolArguments = ['x' => $x, 'y' => $y];
 
-    Event::listen(ChatModelEnd::class, function (ChatModelEnd $event): void {
-        dump('llm end: ', $event->result);
-    });
-
-    $londonWeatherTool = tool(
-        'london-weather-tool',
-        'Returns year-to-date historical weather data for London',
-        function (): string {
-            $url = vsprintf('https://archive-api.open-meteo.com/v1/archive?latitude=51.5072&longitude=-0.1276&start_date=%s&end_date=%s&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max,snowfall_sum&timezone=auto', [
-                today()->startOfYear()->format('Y-m-d'),
-                today()->format('Y-m-d'),
-            ]);
-
-            $response = Http::get($url)->collect();
-
-            dd($response);
-
-            return $response->mapWithKeys(fn(array $item): array => [
-                'date' => $item['daily']['time'],
-                'temp_max' => $item['daily']['temperature_2m_max'],
-                'temp_min' => $item['daily']['temperature_2m_min'],
-                'rainfall' => $item['daily']['precipitation_sum'],
-                'windspeed' => $item['daily']['windspeed_10m_max'],
-                'snowfall' => $item['daily']['snowfall_sum'],
-            ])->toJson();
+            return $x * $y;
         },
     );
 
-    $weatherAgent = new Agent(
-        name: 'london-weather-agent',
-        prompt: <<<INSTRUCTIONS
-                You are a helpful assistant with access to historical weather data for London.
-                    - The data is limited to the current calendar year, from January 1st up to today's date.
-                    - Use the provided tool (londonWeatherTool) to retrieve relevant data.
-                    - Answer the user's question using that data.
-                    - Keep responses concise, factual, and informative.
-                    - If the question cannot be answered with available data, say so clearly.
-            INSTRUCTIONS,
-        llm: llm('ollama', 'mistral-small3.1')->ignoreFeatures(),
-        tools: [$londonWeatherTool],
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'multiply',
+                                    'arguments' => '{"x":3,"y":4}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: LLM responds after tool execution
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The result of multiplying 3 and 4 is 12.',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        name: 'Calculator',
+        prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
+        llm: $llm,
+        tools: [$multiplyTool],
     );
 
-    $result = $weatherAgent->invoke([
-        new UserMessage('How many times has it rained this year?'),
+    $result = $agent->invoke(input: [
+        'query' => 'What is 3 times 4?',
     ]);
 
-    // dd($result);
-    dump($result->generation->message->content());
-    dump($weatherAgent->getMemory()->getMessages()->toArray());
-    dd($weatherAgent->getUsage()->toArray());
-})->todo();
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($result->content())->toBe('The result of multiplying 3 and 4 is 12.')
+        ->and($toolCalled)->toBeTrue('Tool should have been called')
+        ->and($toolArguments)->toBe(['x' => 3, 'y' => 4]);
+});
 
-test('it can create an agent from a contract', function (): void {
-    // $result = WeatherAgent::make()->invoke(input: [
-    //     'location' => 'Manchester',
-    // ]);
-
-    $weatherAgent = WeatherAgent::make();
-    $umbrellaAgent = new Agent(
-        name: 'umbrella-agent',
-        prompt: Cortex::prompt([
-            new UserMessage('You are a helpful assistant that determines if an umbrella is needed based on the following information: {summary}'),
-        ])->strict(false),
-        llm: 'ollama/gpt-oss:20b',
-        output: [
-            Schema::boolean('umbrella_needed')->required(),
-        ],
+test('it tracks agent steps in RuntimeConfig', function (): void {
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
     );
 
-    // dd(array_map(fn(object $stage): string => get_class($stage), $weatherAgent->pipe($umbrellaAgent)->getStages()));
+    $llm = OpenAIChat::fake([
+        // Step 1: LLM decides to call the tool
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'multiply',
+                                    'arguments' => '{"x":5,"y":6}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Step 2: LLM responds after tool execution
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The result is 30.',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
 
-    $umbrellaNeededResult = $weatherAgent->pipe($umbrellaAgent)->invoke([
-        'location' => 'Manchester',
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        name: 'Calculator',
+        prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
+        llm: $llm,
+        tools: [$multiplyTool],
+        maxSteps: 5,
+    );
+
+    $result = $agent->invoke(input: [
+        'query' => 'What is 5 times 6?',
     ]);
 
-    dd($umbrellaNeededResult);
-})->todo();
+    $runtimeConfig = $agent->getRuntimeConfig();
+
+    expect($runtimeConfig)->not->toBeNull()
+        ->and($result)->toBeInstanceOf(ChatResult::class)
+        ->and($result->content())->toBe('The result is 30.');
+
+    // Verify steps are tracked
+    $steps = $runtimeConfig->context->get('steps', []);
+    expect($steps)->toBeArray()
+        ->and($steps)->toHaveCount(2, 'Should have 2 steps (initial call + follow-up after tool call)');
+
+    // Verify Step 1 (with tool calls)
+    $step1 = $steps[0];
+    expect($step1)->toBeArray()
+        ->and($step1['step'])->toBe(1)
+        ->and($step1['max_steps'])->toBe(5)
+        ->and($step1['has_tool_calls'])->toBeTrue('Step 1 should have tool calls')
+        ->and($step1['tool_calls'])->toBeInstanceOf(ToolCallCollection::class)
+        ->and($step1['tool_calls'])->toHaveCount(1)
+        ->and($step1['tool_calls'][0]->id)->toBe('call_123')
+        ->and($step1['tool_calls'][0]->function->name)->toBe('multiply');
+
+    // Verify Step 2 (final response, no tool calls)
+    $step2 = $steps[1];
+    expect($step2)->toBeArray()
+        ->and($step2['step'])->toBe(2)
+        ->and($step2['max_steps'])->toBe(5)
+        ->and($step2['has_tool_calls'])->toBeFalse('Step 2 should not have tool calls')
+        ->and($step2['tool_calls'])->toBeInstanceOf(ToolCallCollection::class)
+        ->and($step2['tool_calls'])->toHaveCount(0);
+
+    // Verify current_step is set to the last step
+    expect($runtimeConfig->context->get('current_step'))->toBe(2);
+});
+
+test('it tracks steps correctly when agent completes without tool calls', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello, how can I help you?',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+        maxSteps: 3,
+    );
+
+    $result = $agent->invoke(input: [
+        'query' => 'Hello',
+    ]);
+
+    $runtimeConfig = $agent->getRuntimeConfig();
+
+    expect($runtimeConfig)->not->toBeNull()
+        ->and($result)->toBeInstanceOf(ChatResult::class);
+
+    // Verify steps are tracked
+    $steps = $runtimeConfig->context->get('steps', []);
+    expect($steps)->toBeArray()
+        ->and($steps)->toHaveCount(1, 'Should have 1 step when no tool calls occur');
+
+    // Verify Step 1 (no tool calls)
+    $step1 = $steps[0];
+    expect($step1)->toBeArray()
+        ->and($step1['step'])->toBe(1)
+        ->and($step1['max_steps'])->toBe(3)
+        ->and($step1['has_tool_calls'])->toBeFalse('Step 1 should not have tool calls')
+        ->and($step1['tool_calls'])->toBeInstanceOf(ToolCallCollection::class)
+        ->and($step1['tool_calls'])->toHaveCount(0);
+
+    // Verify current_step is set
+    expect($runtimeConfig->context->get('current_step'))->toBe(1);
+});

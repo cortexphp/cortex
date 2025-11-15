@@ -22,18 +22,27 @@ class AgentsController extends Controller
         try {
             $agent = Cortex::agent($agent);
             $agent->onStepStart(function (AgentStepStart $event): void {
-                dump('step start', $event->config?->context->toArray());
+                dump(
+                    sprintf('step start: %d', $event->config?->context->getCurrentStep()->number),
+                    $event->config?->context->toArray(),
+                );
             });
             $agent->onStepEnd(function (AgentStepEnd $event): void {
-                dump('step end', $event->config?->context->toArray());
+                dump(
+                    sprintf('step end: %d', $event->config?->context->getCurrentStep()->number),
+                    $event->config?->context->toArray(),
+                );
             });
             $agent->onStepError(function (AgentStepError $event): void {
-                dump('step error', $event->config?->context->toArray(), $event->exception->getMessage());
+                dump(sprintf('step error: %d', $event->config?->context->getCurrentStep()->number));
+                dump($event->exception->getMessage());
+                dump($event->exception->getTraceAsString());
             });
             $result = $agent->invoke(input: $request->all());
         } catch (Throwable $e) {
             return response()->json([
                 'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
             ], 500);
         }
 
