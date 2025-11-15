@@ -26,11 +26,13 @@ use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
+use Cortex\LLM\Data\ChatGeneration;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
@@ -56,8 +58,6 @@ class Agent implements Pipeable
     protected ChatPromptTemplate $prompt;
 
     protected ChatMemoryContract $memory;
-
-    protected Usage $usage;
 
     protected ObjectSchema|string|null $output = null;
 
@@ -97,7 +97,6 @@ class Agent implements Pipeable
             $this->outputMode,
             $this->strict,
         );
-        $this->usage = Usage::empty();
         $this->pipeline = $this->pipeline();
     }
 
@@ -126,7 +125,7 @@ class Agent implements Pipeable
             ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
                 // Only add step 1 if no steps exist yet (first invocation as a stage)
                 // Subsequent invocations from HandleToolCalls will have already added the step
-                if ($config->context->getSteps()->isEmpty()) {
+                if (! $config->context->hasSteps()) {
                     $config->context->addStep(new Step(number: 1));
                 }
 
@@ -136,8 +135,21 @@ class Agent implements Pipeable
             })
             ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
             ->pipe(new AddMessageToMemory($this->memory))
-            ->pipe(new AppendUsage($this->usage))
+            ->pipe(new AppendUsage())
             ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+                // Extract generation from payload to check for tool calls
+                $generation = match (true) {
+                    $payload instanceof ChatGeneration => $payload,
+                    $payload instanceof ChatGenerationChunk && $payload->isFinal => $payload,
+                    $payload instanceof ChatResult => $payload->generation,
+                    default => null,
+                };
+
+                // Set tool calls on the current step if the generation has them
+                if ($generation !== null && $generation->message->hasToolCalls()) {
+                    $config->context->getCurrentStep()->setToolCalls($generation->message->toolCalls);
+                }
+
                 $this->dispatchEvent(new AgentStepEnd($this, $config));
 
                 return $next($payload, $config);
@@ -236,7 +248,7 @@ class Agent implements Pipeable
 
     public function getUsage(): Usage
     {
-        return $this->usage;
+        return $this->runtimeConfig?->context?->getUsageSoFar() ?? Usage::empty();
     }
 
     public function getRuntimeConfig(): ?RuntimeConfig

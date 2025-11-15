@@ -264,5 +264,5 @@ test('it tracks steps correctly when agent completes without tool calls', functi
         ->and($step1->toolCalls)->toHaveCount(0);
 
     // Verify current_step is set
-    expect($runtimeConfig->context->getCurrentStep()->number)->toBe(1);
+    expect($runtimeConfig->context->getCurrentStepNumber())->toBe(1);
 });

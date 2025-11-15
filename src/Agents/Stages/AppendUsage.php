@@ -16,10 +16,6 @@ class AppendUsage implements Pipeable
 {
     use CanPipe;
 
-    public function __construct(
-        protected Usage $usage,
-    ) {}
-
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $usage = match (true) {
@@ -28,10 +24,11 @@ class AppendUsage implements Pipeable
         };
 
         if ($usage !== null) {
-            $this->usage->add($usage);
-            $config->context->getCurrentStep()->setUsage($this->usage);
-            // $config->context->set('usage', $this->usage->toArray());
-            // $config->context->set('usage_total', $this->usage->add($usage)->toArray());
+            // Set the usage for the current step
+            $config->context->getCurrentStep()->setUsage($usage);
+
+            // Append the usage to the context so we can track usage as we move through the steps.
+            $config->context->appendUsage($usage);
         }
 
         return $next($payload, $config);

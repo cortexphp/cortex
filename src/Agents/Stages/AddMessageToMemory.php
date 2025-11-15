@@ -32,7 +32,7 @@ class AddMessageToMemory implements Pipeable
 
         if ($message !== null) {
             $this->memory->addMessage($message);
-            $config->context->set('message_history', $this->memory->getMessages());
+            $config->context->setMessageHistory($this->memory->getMessages());
         }
 
         return $next($payload, $config);

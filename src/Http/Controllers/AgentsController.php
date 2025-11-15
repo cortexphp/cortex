@@ -10,7 +10,6 @@ use Cortex\Cortex;
 use Illuminate\Http\Request;
 use Cortex\Events\AgentStepEnd;
 use Cortex\Events\AgentStepError;
-use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -21,20 +20,20 @@ class AgentsController extends Controller
     {
         try {
             $agent = Cortex::agent($agent);
-            $agent->onStepStart(function (AgentStepStart $event): void {
-                dump(
-                    sprintf('step start: %d', $event->config?->context->getCurrentStep()->number),
-                    $event->config?->context->toArray(),
-                );
-            });
+            // $agent->onStepStart(function (AgentStepStart $event): void {
+            //     dump(
+            //         sprintf('step start: %d', $event->config?->getCurrentStepNumber()),
+            //         $event->config?->context->toArray(),
+            //     );
+            // });
             $agent->onStepEnd(function (AgentStepEnd $event): void {
                 dump(
-                    sprintf('step end: %d', $event->config?->context->getCurrentStep()->number),
-                    $event->config?->context->toArray(),
+                    sprintf('step end: %d', $event->config?->context?->getCurrentStepNumber()),
+                    $event->config?->toArray(),
                 );
             });
             $agent->onStepError(function (AgentStepError $event): void {
-                dump(sprintf('step error: %d', $event->config?->context->getCurrentStep()->number));
+                dump(sprintf('step error: %d', $event->config?->context?->getCurrentStepNumber()));
                 dump($event->exception->getMessage());
                 dump($event->exception->getTraceAsString());
             });

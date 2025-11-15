@@ -54,7 +54,7 @@ class HandleToolCalls implements Pipeable
                 // Track the next step before making the LLM call
                 $config->context->addStep(
                     new Step(
-                        number: $config->context->getCurrentStep()->number + 1,
+                        number: $config->context->getCurrentStepNumber() + 1,
                         toolCalls: new ToolCallCollection(),
                     ),
                 );
