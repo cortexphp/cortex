@@ -16,8 +16,11 @@ use Cortex\LLM\Data\Messages\MessageCollection;
 class Context extends Fluent
 {
     public const string STEPS_KEY = 'steps';
+
     public const string CURRENT_STEP_KEY = 'current_step';
+
     public const string USAGE_SO_FAR_KEY = 'usage_so_far';
+
     public const string MESSAGE_HISTORY_KEY = 'message_history';
 
     /**

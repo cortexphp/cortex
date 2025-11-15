@@ -14,7 +14,6 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Illuminate\Support\Collection;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\ToolMessage;
 
@@ -53,10 +52,7 @@ class HandleToolCalls implements Pipeable
 
                 // Track the next step before making the LLM call
                 $config->context->addStep(
-                    new Step(
-                        number: $config->context->getCurrentStepNumber() + 1,
-                        toolCalls: new ToolCallCollection(),
-                    ),
+                    new Step($config->context->getCurrentStepNumber() + 1),
                 );
 
                 // Send the tool messages to the execution pipeline to get a new generation.

@@ -27,15 +27,15 @@ class AgentsController extends Controller
             //     );
             // });
             $agent->onStepEnd(function (AgentStepEnd $event): void {
-                dump(
-                    sprintf('step end: %d', $event->config?->context?->getCurrentStepNumber()),
-                    $event->config?->toArray(),
-                );
+                // dump(
+                //     sprintf('step end: %d', $event->config?->context?->getCurrentStepNumber()),
+                //     $event->config?->toArray(),
+                // );
             });
             $agent->onStepError(function (AgentStepError $event): void {
-                dump(sprintf('step error: %d', $event->config?->context?->getCurrentStepNumber()));
-                dump($event->exception->getMessage());
-                dump($event->exception->getTraceAsString());
+                // dump(sprintf('step error: %d', $event->config?->context?->getCurrentStepNumber()));
+                // dump($event->exception->getMessage());
+                // dump($event->exception->getTraceAsString());
             });
             $result = $agent->invoke(input: $request->all());
         } catch (Throwable $e) {

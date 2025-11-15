@@ -90,14 +90,14 @@ class Pipeline implements Pipeable
     /**
      * Ensures that all LLMs in the pipeline are streaming.
      */
-    public function stream(mixed $payload = null): mixed
+    public function stream(mixed $payload = null, ?RuntimeConfig $config = null): mixed
     {
-        return $this->enableStreaming()->invoke($payload);
+        return $this->enableStreaming()->invoke($payload, $config);
     }
 
-    public function __invoke(mixed $payload = null): mixed
+    public function __invoke(mixed $payload = null, ?RuntimeConfig $config = null): mixed
     {
-        return $this->invoke($payload);
+        return $this->invoke($payload, $config);
     }
 
     /**

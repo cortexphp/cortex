@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cortex\Agents\Stages;
 
 use Closure;
-use Cortex\LLM\Data\Usage;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Pipeline\RuntimeConfig;

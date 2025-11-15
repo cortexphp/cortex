@@ -59,7 +59,7 @@ class CortexServiceProvider extends PackageServiceProvider
         Cortex::registerAgent(new Agent(
             name: 'quote_of_the_day',
             prompt: 'Generate a quote of the day about {topic}.',
-            llm: 'ollama/phi4',
+            llm: 'ollama/gpt-oss:20b',
             output: [
                 Schema::string('quote')
                     ->description("Don't include the author in the quote. Just a single sentence.")
