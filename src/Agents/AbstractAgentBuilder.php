@@ -9,6 +9,7 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Memory\Contracts\Store;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Agents\Contracts\AgentBuilder;
 use Cortex\JsonSchema\Types\ObjectSchema;
@@ -102,9 +103,9 @@ abstract class AbstractAgentBuilder implements AgentBuilder
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      */
-    public function invoke(array $messages = [], array $input = []): ChatResult
+    public function invoke(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatResult
     {
-        return $this->build()->invoke($messages, $input);
+        return $this->build()->invoke($messages, $input, $config);
     }
 
     /**
@@ -113,8 +114,8 @@ abstract class AbstractAgentBuilder implements AgentBuilder
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      */
-    public function stream(array $messages = [], array $input = []): ChatStreamResult
+    public function stream(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatStreamResult
     {
-        return $this->build()->stream($messages, $input);
+        return $this->build()->stream($messages, $input, $config);
     }
 }

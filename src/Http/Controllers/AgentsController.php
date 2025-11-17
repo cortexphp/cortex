@@ -7,7 +7,9 @@ namespace Cortex\Http\Controllers;
 use Exception;
 use Throwable;
 use Cortex\Cortex;
+use Cortex\Events\AgentEnd;
 use Illuminate\Http\Request;
+use Cortex\Events\AgentStart;
 use Cortex\Events\AgentStepEnd;
 use Cortex\Events\AgentStepError;
 use Illuminate\Http\JsonResponse;
@@ -52,23 +54,38 @@ class AgentsController extends Controller
 
         return response()->json([
             'result' => $result,
-            'config' => $agent->getRuntimeConfig()?->toArray(),
+            // 'config' => $agent->getRuntimeConfig()?->toArray(),
             // 'memory' => $agent->getMemory()->getMessages()->toArray(),
-            // 'total_usage' => $agent->getUsage()->toArray(),
+            'steps' => $agent->getSteps()->toArray(),
+            'total_usage' => $agent->getTotalUsage()->toArray(),
         ]);
     }
 
-    public function stream(string $agent, Request $request): StreamedResponse
+    public function stream(string $agent, Request $request)//: StreamedResponse
     {
-        $result = Cortex::agent($agent)->stream(input: $request->all());
+        $agent = Cortex::agent($agent);
+        $agent->onStart(function (AgentStart $event): void {
+            dump('agent start');
+        });
+        $agent->onEnd(function (AgentEnd $event): void {
+            dump('agent end');
+        });
+        $result = $agent->stream(input: $request->all());
 
         try {
-            // foreach ($result->flatten(1) as $chunk) {
-            //     dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content));
-            // }
-            return $result->streamResponse();
-        } catch (Exception $e) {
+            foreach ($result->flatten(1) as $chunk) {
+                dump($chunk->content());
+                // dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content));
+            }
+            // return $result->streamResponse();
+        } catch (Throwable $e) {
             dd($e);
         }
+
+        dd([
+            'total_usage' => $agent->getTotalUsage()->toArray(),
+            'steps' => $agent->getSteps()->toArray(),
+            'memory' => $agent->getMemory()->getMessages()->toArray(),
+        ]);
     }
 }

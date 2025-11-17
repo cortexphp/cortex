@@ -94,7 +94,7 @@ test('it can create an agent with tools', function (): void {
 
     // dump($result->generation->message->content());
     // dump($agent->getMemory()->getMessages()->toArray());
-    // dd($agent->getUsage()->toArray());
+    // dd($agent->getTotalUsage()->toArray());
 
     // $result = $agent->invoke([
     //     new UserMessage('What about Manchester?'),
@@ -168,7 +168,7 @@ test('it can create an agent with a prompt instance', function (): void {
     // dd($result);
     dump($result->generation->message->content());
     dump($weatherAgent->getMemory()->getMessages()->toArray());
-    dd($weatherAgent->getUsage()->toArray());
+    dd($weatherAgent->getTotalUsage()->toArray());
 })->todo();
 
 test('it can create an agent from a contract', function (): void {

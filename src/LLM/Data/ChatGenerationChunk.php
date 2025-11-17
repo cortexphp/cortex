@@ -32,6 +32,16 @@ readonly class ChatGenerationChunk implements Arrayable
         public ?array $rawChunk = null,
     ) {}
 
+    public function content(): mixed
+    {
+        return $this->parsedOutput ?? $this->message->content();
+    }
+
+    public function text(): ?string
+    {
+        return $this->message->text();
+    }
+
     public function cloneWithParsedOutput(mixed $parsedOutput): self
     {
         return new self(

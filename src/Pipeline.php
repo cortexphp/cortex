@@ -63,6 +63,20 @@ class Pipeline implements Pipeable
     }
 
     /**
+     * Prepend a stage to the pipeline.
+     *
+     * @param \Cortex\Contracts\Pipeable|\Closure|array<\Cortex\Contracts\Pipeable|\Closure> $stage Single stage or array of parallel stages
+     */
+    public function prepend(Pipeable|Closure|array $stage): self
+    {
+        array_unshift($this->stages, is_array($stage)
+            ? new ParallelGroup(...$stage)
+            : $stage);
+
+        return $this;
+    }
+
+    /**
      * Process the payload through the pipeline.
      *
      * @param \Cortex\Pipeline\RuntimeConfig|null $config Optional runtime config. If not provided, a new one will be created.

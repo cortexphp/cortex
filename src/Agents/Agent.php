@@ -9,8 +9,9 @@ use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
-use Cortex\Agents\Data\Step;
+use Cortex\Events\AgentEnd;
 use Cortex\Contracts\ToolKit;
+use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
 use Cortex\Memory\ChatMemory;
 use UnexpectedValueException;
@@ -19,6 +20,7 @@ use Cortex\Events\PipelineEnd;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Events\PipelineError;
+use Cortex\Events\PipelineStart;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
@@ -26,22 +28,23 @@ use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\LLM\Data\ChatGeneration;
+use Illuminate\Support\Collection;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
-use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\Agents\Stages\TrackAgentStepEnd;
 use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Contracts\Support\Arrayable;
 use Cortex\Agents\Stages\AddMessageToMemory;
 use Cortex\LLM\Contracts\LLM as LLMContract;
+use Cortex\Agents\Stages\TrackAgentStepStart;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
@@ -122,38 +125,11 @@ class Agent implements Pipeable
     public function executionPipeline(bool $shouldParseOutput = true): Pipeline
     {
         return $this->prompt
-            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-                // Only add step 1 if no steps exist yet (first invocation as a stage)
-                // Subsequent invocations from HandleToolCalls will have already added the step
-                if (! $config->context->hasSteps()) {
-                    $config->context->addStep(new Step(number: 1));
-                }
-
-                $this->dispatchEvent(new AgentStepStart($this, $config));
-
-                return $next($payload, $config);
-            })
+            ->pipe(new TrackAgentStepStart($this))
             ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
             ->pipe(new AddMessageToMemory($this->memory))
             ->pipe(new AppendUsage())
-            ->pipe(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-                // Extract generation from payload to check for tool calls
-                $generation = match (true) {
-                    $payload instanceof ChatGeneration => $payload,
-                    $payload instanceof ChatGenerationChunk && $payload->isFinal => $payload,
-                    $payload instanceof ChatResult => $payload->generation,
-                    default => null,
-                };
-
-                // Set tool calls on the current step if the generation has them
-                if ($generation !== null && $generation->message->hasToolCalls()) {
-                    $config->context->getCurrentStep()->setToolCalls($generation->message->toolCalls);
-                }
-
-                $this->dispatchEvent(new AgentStepEnd($this, $config));
-
-                return $next($payload, $config);
-            })
+            ->pipe(new TrackAgentStepEnd($this))
             ->onError(function (PipelineError $event): void {
                 $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
             });
@@ -176,6 +152,8 @@ class Agent implements Pipeable
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
+     *
+     * @return \Cortex\LLM\Data\ChatStreamResult<\Cortex\LLM\Data\ChatGenerationChunk>
      */
     public function stream(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatStreamResult
     {
@@ -246,14 +224,29 @@ class Agent implements Pipeable
         return $this->memory;
     }
 
-    public function getUsage(): Usage
+    public function getTotalUsage(): Usage
     {
         return $this->runtimeConfig?->context?->getUsageSoFar() ?? Usage::empty();
+    }
+
+    public function getSteps(): Collection
+    {
+        return $this->runtimeConfig?->context?->getSteps() ?? collect();
     }
 
     public function getRuntimeConfig(): ?RuntimeConfig
     {
         return $this->runtimeConfig;
+    }
+
+    public function onStart(Closure $listener): self
+    {
+        return $this->on(AgentStart::class, $listener);
+    }
+
+    public function onEnd(Closure $listener): self
+    {
+        return $this->on(AgentEnd::class, $listener);
     }
 
     /**
@@ -304,10 +297,18 @@ class Agent implements Pipeable
             'messages' => $this->memory->getMessages(),
         ];
 
+        $this->runtimeConfig = $config;
+        $this->dispatchEvent(new AgentStart($this, $config));
+
         return $this->pipeline
             ->enableStreaming($streaming)
+            // ->onStart(function (PipelineStart $event): void {
+            //     $this->runtimeConfig = $event->config;
+            //     $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
+            // })
             ->onEnd(function (PipelineEnd $event): void {
                 $this->runtimeConfig = $event->config;
+                $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
             })
             ->invoke($payload, $config);
     }
