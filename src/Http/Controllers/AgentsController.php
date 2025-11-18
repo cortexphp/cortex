@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cortex\Http\Controllers;
 
-use Exception;
 use Throwable;
 use Cortex\Cortex;
 use Cortex\Events\AgentEnd;
@@ -13,8 +12,8 @@ use Cortex\Events\AgentStart;
 use Cortex\Events\AgentStepEnd;
 use Cortex\Events\AgentStepError;
 use Illuminate\Http\JsonResponse;
+use Cortex\Events\ChatModelStream;
 use Illuminate\Routing\Controller;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgentsController extends Controller
 {
@@ -61,14 +60,17 @@ class AgentsController extends Controller
         ]);
     }
 
-    public function stream(string $agent, Request $request)//: StreamedResponse
+    public function stream(string $agent, Request $request): void// : StreamedResponse
     {
         $agent = Cortex::agent($agent);
         $agent->onStart(function (AgentStart $event): void {
-            dump('agent start');
+            // dump('agent start');
         });
         $agent->onEnd(function (AgentEnd $event): void {
-            dump('agent end');
+            // dump('agent end');
+        });
+        $agent->onChunk(function (ChatModelStream $event): void {
+            dump($event->chunk->type->value);
         });
         $result = $agent->stream(input: $request->all());
 
@@ -77,6 +79,7 @@ class AgentsController extends Controller
                 dump($chunk->content());
                 // dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content));
             }
+
             // return $result->streamResponse();
         } catch (Throwable $e) {
             dd($e);

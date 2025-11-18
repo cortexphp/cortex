@@ -20,7 +20,6 @@ use Cortex\Events\PipelineEnd;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Events\PipelineError;
-use Cortex\Events\PipelineStart;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
@@ -103,10 +102,10 @@ class Agent implements Pipeable
         $this->pipeline = $this->pipeline();
     }
 
-    public function pipeline(bool $shouldParseOutput = true): Pipeline
+    public function pipeline(): Pipeline
     {
         $tools = Utils::toToolCollection($this->getTools());
-        $executionPipeline = $this->executionPipeline($shouldParseOutput);
+        $executionPipeline = $this->executionPipeline();
 
         return $executionPipeline->when(
             $tools->isNotEmpty(),
@@ -122,11 +121,11 @@ class Agent implements Pipeable
     /**
      * This is the main pipeline that will be used to generate the output.
      */
-    public function executionPipeline(bool $shouldParseOutput = true): Pipeline
+    public function executionPipeline(): Pipeline
     {
         return $this->prompt
             ->pipe(new TrackAgentStepStart($this))
-            ->pipe($this->llm->shouldParseOutput($shouldParseOutput))
+            ->pipe($this->llm)
             ->pipe(new AddMessageToMemory($this->memory))
             ->pipe(new AppendUsage())
             ->pipe(new TrackAgentStepEnd($this))
@@ -157,16 +156,31 @@ class Agent implements Pipeable
      */
     public function stream(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatStreamResult
     {
-        // Ensure that any nested ChatStreamResults are flattened
-        // so that the stream is a single stream of chunks.
-        // TODO: This breaks things like the JSON output parser.
-        // return $result->flatten(1);
-
         return $this->invokePipeline(
             messages: $messages,
             input: $input,
             config: $config,
             streaming: true,
+        );
+    }
+
+    /**
+     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param array<string, mixed> $input
+     *
+     * @return ($streaming is true ? \Cortex\LLM\Data\ChatStreamResult : \Cortex\LLM\Data\ChatResult)
+     */
+    public function __invoke(
+        array $messages = [],
+        array $input = [],
+        ?RuntimeConfig $config = null,
+        bool $streaming = false,
+    ): ChatResult|ChatStreamResult {
+        return $this->invokePipeline(
+            messages: $messages,
+            input: $input,
+            config: $config,
+            streaming: $streaming,
         );
     }
 
@@ -273,6 +287,13 @@ class Agent implements Pipeable
         return $this->on(AgentStepError::class, $listener);
     }
 
+    public function onChunk(Closure $listener): self
+    {
+        $this->llm->onStream($listener);
+
+        return $this;
+    }
+
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
@@ -299,6 +320,11 @@ class Agent implements Pipeable
 
         $this->runtimeConfig = $config;
         $this->dispatchEvent(new AgentStart($this, $config));
+
+        // Ensure that any nested ChatStreamResults are flattened
+        // so that the stream is a single stream of chunks.
+        // TODO: This breaks things like the JSON output parser.
+        // return $result->flatten(1);
 
         return $this->pipeline
             ->enableStreaming($streaming)

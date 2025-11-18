@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
 use Cortex\ModelInfo\Providers\LiteLLMModelInfoProvider;
 use Cortex\ModelInfo\Providers\LMStudioModelInfoProvider;
@@ -213,10 +214,10 @@ return [
             'url' => 'http://localhost:3001/sse',
         ],
 
-        // 'tavily' => [
-        //     'transport' => 'http',
-        //     'url' => 'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
-        // ],
+        'tavily' => [
+            'transport' => 'http',
+            'url' => 'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
+        ],
 
         // 'tavily' => [
         //     'transport' => 'stdio',
@@ -331,41 +332,25 @@ return [
     | Agents
     |--------------------------------------------------------------------------
     |
-    | Configure agent auto-discovery from your Laravel application.
-    | All agents must extend the AbstractAgent class.
-    |
-    | Agents can be registered in two ways:
-    |
-    | 1. Auto-discovery: Automatically discover agents from the configured path
-    | 2. Manual registration: Use Agent::register() or AgentRegistry::register()
+    | Configure registered agents.
     |
     | Example manual registration in service provider:
-    | use Cortex\Facades\Agent;
+    | use Cortex\Cortex;
     |
     | public function boot(): void
     | {
-    |     Agent::register('weather', App\Agents\WeatherAgent::class);
+    |     Cortex::registerAgent(\App\Agents\WeatherAgent::class);
     |     // Or with an instance:
-    |     Agent::register('custom', new Agent(...));
+    |     Cortex::registerAgent(new Agent(...));
     | }
     |
     | Usage:
-    | $agent = Cortex::agent('weather-agent');
-    | $result = $agent->invoke([], ['location' => 'New York']);
+    | $agent = Cortex::agent('weather_agent');
+    | $result = $agent->invoke(input: ['location' => 'New York']);
     |
     */
     'agents' => [
-        /*
-         * Enable automatic discovery of agents from the configured path.
-         */
-        'auto_discover' => env('CORTEX_AGENTS_AUTO_DISCOVER', true),
-
-        /*
-         * The directory path where agents are located.
-         * Defaults to app_path('Agents').
-         * Agents will be discovered from this directory and its subdirectories.
-         */
-        'path' => env('CORTEX_AGENTS_PATH'),
+        WeatherAgent::class,
     ],
 
     /*

@@ -99,6 +99,8 @@ abstract class AbstractLLM implements LLM
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
+        $this->shouldParseOutput($config->context->shouldParseOutput());
+
         // Invoke the LLM with the given input
         $result = match (true) {
             $payload instanceof MessageCollection, $payload instanceof Message, is_array($payload) => $this->invoke($payload),
@@ -393,6 +395,26 @@ abstract class AbstractLLM implements LLM
         return $this;
     }
 
+    public function onStart(Closure $listener): static
+    {
+        return $this->on(ChatModelStart::class, $listener);
+    }
+
+    public function onEnd(Closure $listener): static
+    {
+        return $this->on(ChatModelEnd::class, $listener);
+    }
+
+    public function onError(Closure $listener): static
+    {
+        return $this->on(ChatModelError::class, $listener);
+    }
+
+    public function onStream(Closure $listener): static
+    {
+        return $this->on(ChatModelStream::class, $listener);
+    }
+
     /**
      * Apply the given format instructions to the messages.
      *
@@ -538,37 +560,5 @@ abstract class AbstractLLM implements LLM
     protected function eventBelongsToThisInstance(object $event): bool
     {
         return $event instanceof ChatModelEvent && $event->llm === $this;
-    }
-
-    /**
-     * Register a listener for when this LLM starts.
-     */
-    public function onStart(callable $listener): static
-    {
-        return $this->on(ChatModelStart::class, $listener);
-    }
-
-    /**
-     * Register a listener for when this LLM ends.
-     */
-    public function onEnd(callable $listener): static
-    {
-        return $this->on(ChatModelEnd::class, $listener);
-    }
-
-    /**
-     * Register a listener for when this LLM errors.
-     */
-    public function onError(callable $listener): static
-    {
-        return $this->on(ChatModelError::class, $listener);
-    }
-
-    /**
-     * Register a listener for when this LLM streams.
-     */
-    public function onStream(callable $listener): static
-    {
-        return $this->on(ChatModelStream::class, $listener);
     }
 }

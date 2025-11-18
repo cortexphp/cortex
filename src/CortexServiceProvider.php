@@ -12,7 +12,6 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\Mcp\McpServerManager;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
-use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\Embeddings\EmbeddingsManager;
 use Cortex\Prompts\PromptFactoryManager;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -43,9 +42,11 @@ class CortexServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        // TODO: just testing
-        Cortex::registerAgent(WeatherAgent::class);
+        foreach (config('cortex.agents', []) as $key => $agent) {
+            Cortex::registerAgent($agent, is_string($key) ? $key : null);
+        }
 
+        // TODO: just testing
         Cortex::registerAgent(new Agent(
             name: 'holiday_generator',
             prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',

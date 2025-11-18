@@ -162,4 +162,24 @@ interface LLM extends Pipeable
      * is done as part of the next pipeable.
      */
     public function shouldParseOutput(bool $shouldParseOutput = true): static;
+
+    /**
+     * Register a listener for when this LLM starts.
+     */
+    public function onStart(Closure $listener): static;
+
+    /**
+     * Register a listener for when this LLM ends.
+     */
+    public function onEnd(Closure $listener): static;
+
+    /**
+     * Register a listener for when this LLM errors.
+     */
+    public function onError(Closure $listener): static;
+
+    /**
+     * Register a listener for when this LLM streams.
+     */
+    public function onStream(Closure $listener): static;
 }

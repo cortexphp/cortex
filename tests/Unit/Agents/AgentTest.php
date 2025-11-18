@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Agents;
 
 use Cortex\Agents\Agent;
+use Cortex\Events\AgentEnd;
 use Cortex\Agents\Data\Step;
+use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Data\ToolCallCollection;
@@ -265,4 +267,207 @@ test('it tracks steps correctly when agent completes without tool calls', functi
 
     // Verify current_step is set
     expect($runtimeConfig->context->getCurrentStepNumber())->toBe(1);
+});
+
+test('it dispatches AgentStart event when agent is invoked', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello, how can I help you?',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    $startCalled = false;
+    $startEvent = null;
+
+    $agent->onStart(function (AgentStart $event) use ($agent, &$startCalled, &$startEvent): void {
+        $startCalled = true;
+        $startEvent = $event;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $result = $agent->invoke(input: [
+        'query' => 'Hello',
+    ]);
+
+    expect($startCalled)->toBeTrue('AgentStart event should have been dispatched')
+        ->and($startEvent)->not->toBeNull('Start event should be set')
+        ->and($startEvent)->toBeInstanceOf(AgentStart::class)
+        ->and($startEvent?->agent)->toBe($agent)
+        ->and($result)->toBeInstanceOf(ChatResult::class);
+});
+
+test('it dispatches AgentEnd event when agent completes', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello, how can I help you?',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    $endCalled = false;
+    $endEvent = null;
+
+    $agent->onEnd(function (AgentEnd $event) use ($agent, &$endCalled, &$endEvent): void {
+        $endCalled = true;
+        $endEvent = $event;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $result = $agent->invoke(input: [
+        'query' => 'Hello',
+    ]);
+
+    expect($endCalled)->toBeTrue('AgentEnd event should have been dispatched')
+        ->and($endEvent)->not->toBeNull('End event should be set')
+        ->and($endEvent)->toBeInstanceOf(AgentEnd::class)
+        ->and($endEvent?->agent)->toBe($agent)
+        ->and($endEvent?->config)->not->toBeNull('RuntimeConfig should be set')
+        ->and($result)->toBeInstanceOf(ChatResult::class);
+});
+
+test('it dispatches both AgentStart and AgentEnd events in correct order', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello, how can I help you?',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    $eventOrder = [];
+
+    $agent->onStart(function (AgentStart $event) use ($agent, &$eventOrder): void {
+        $eventOrder[] = 'start';
+        expect($event->agent)->toBe($agent);
+    });
+
+    $agent->onEnd(function (AgentEnd $event) use ($agent, &$eventOrder): void {
+        $eventOrder[] = 'end';
+        expect($event->agent)->toBe($agent);
+    });
+
+    $result = $agent->invoke(input: [
+        'query' => 'Hello',
+    ]);
+
+    expect($eventOrder)->toBe(['start', 'end'], 'Events should be dispatched in order: start, then end')
+        ->and($result)->toBeInstanceOf(ChatResult::class);
+});
+
+test('it dispatches AgentStart and AgentEnd events with tool calls', function (): void {
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'multiply',
+                                    'arguments' => '{"x":3,"y":4}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: LLM responds after tool execution
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The result is 12.',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        name: 'Calculator',
+        prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
+        llm: $llm,
+        tools: [$multiplyTool],
+    );
+
+    $startCalled = false;
+    $endCalled = false;
+
+    $agent->onStart(function (AgentStart $event) use ($agent, &$startCalled): void {
+        $startCalled = true;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $agent->onEnd(function (AgentEnd $event) use ($agent, &$endCalled): void {
+        $endCalled = true;
+        expect($event->agent)->toBe($agent);
+        expect($event->config)->not->toBeNull('RuntimeConfig should be set');
+    });
+
+    $result = $agent->invoke(input: [
+        'query' => 'What is 3 times 4?',
+    ]);
+
+    expect($startCalled)->toBeTrue('AgentStart event should have been dispatched')
+        ->and($endCalled)->toBeTrue('AgentEnd event should have been dispatched')
+        ->and($result)->toBeInstanceOf(ChatResult::class)
+        ->and($result->content())->toBe('The result is 12.');
 });

@@ -23,6 +23,8 @@ class Context extends Fluent
 
     public const string MESSAGE_HISTORY_KEY = 'message_history';
 
+    public const string SHOULD_PARSE_OUTPUT_KEY = 'should_parse_output';
+
     /**
      * Get the steps from the context.
      *
@@ -126,5 +128,21 @@ class Context extends Fluent
     public function setMessageHistory(MessageCollection $messages): void
     {
         $this->set(self::MESSAGE_HISTORY_KEY, $messages);
+    }
+
+    /**
+     * Determine if the output should be parsed.
+     */
+    public function shouldParseOutput(): bool
+    {
+        return $this->get(self::SHOULD_PARSE_OUTPUT_KEY) ?? true;
+    }
+
+    /**
+     * Set whether the output should be parsed.
+     */
+    public function setShouldParseOutput(bool $shouldParseOutput): void
+    {
+        $this->set(self::SHOULD_PARSE_OUTPUT_KEY, $shouldParseOutput);
     }
 }
