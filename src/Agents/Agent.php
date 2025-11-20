@@ -329,19 +329,9 @@ class Agent implements Pipeable
      */
     public function withOutput(ObjectSchema|array|string|null $output): self
     {
-        $this->output = $output;
-        $this->llm = self::buildLLM(
-            $this->prompt,
-            $this->name,
-            $this->llm,
-            $this->tools,
-            $this->toolChoice,
-            $this->output,
-            $this->outputMode,
-            $this->strict,
-        );
+        $this->output = self::buildOutput($output);
 
-        return $this;
+        return $this->withLLM($this->llm);
     }
 
     /**
@@ -368,24 +358,21 @@ class Agent implements Pipeable
             'messages' => $this->memory->getMessages(),
         ];
 
-        // For streaming, set up a callback to dispatch AgentEnd after stream completion
-        if ($streaming) {
-            $config ??= new RuntimeConfig();
-            $config->onStreamComplete(function (): void {
-                // Use the runtime config that was set during pipeline execution
-                if ($this->runtimeConfig !== null) {
-                    $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
-                }
-            });
-        }
-
-        return $this->pipeline
+        $pipeline = $this->pipeline
             ->enableStreaming($streaming)
             ->onStart(function (PipelineStart $event): void {
                 $this->withRuntimeConfig($event->config);
                 $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
             })
-            ->unless($streaming, function (Pipeline $pipeline): Pipeline {
+            ->when($streaming, function (Pipeline $pipeline): Pipeline {
+                return $pipeline
+                    // ->onLLMStreamStepEnd(function (): void {
+                    //     $this->dispatchEvent(new AgentStepEnd($this, $this->runtimeConfig));
+                    // })
+                    ->onLastLLMStreamEnd(function (): void {
+                        $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
+                    });
+            }, function (Pipeline $pipeline): Pipeline {
                 return $pipeline->onEnd(function (PipelineEnd $event): void {
                     $this->withRuntimeConfig($event->config);
                     $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
@@ -394,8 +381,9 @@ class Agent implements Pipeable
             ->onError(function (PipelineError $event): void {
                 $this->withRuntimeConfig($event->config);
                 $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
-            })
-            ->invoke($payload, $config);
+            });
+
+        return $pipeline->invoke($payload, $config);
     }
 
     /**

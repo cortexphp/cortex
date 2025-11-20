@@ -36,6 +36,21 @@ return [
             ],
         ],
 
+        'openai_responses' => [
+            'driver' => 'openai_responses',
+            'options' => [
+                'api_key' => env('OPENAI_API_KEY', ''),
+                'base_uri' => env('OPENAI_BASE_URI'),
+                'organization' => env('OPENAI_ORGANIZATION'),
+            ],
+            'default_model' => 'gpt-5-mini',
+            'default_parameters' => [
+                'temperature' => null,
+                'max_tokens' => null,
+                'top_p' => null,
+            ],
+        ],
+
         'anthropic' => [
             'driver' => 'anthropic',
             'options' => [

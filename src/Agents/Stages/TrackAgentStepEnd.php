@@ -42,14 +42,14 @@ class TrackAgentStepEnd implements Pipeable
 
         // Only push StepEnd chunk and dispatch event when it's the final chunk or a non-streaming result
         if ($generation !== null) {
-            $this->agent->dispatchEvent(new AgentStepEnd($this->agent, $config));
-
             $config->stream->push(new ChatGenerationChunk(
                 id: 'step-end',
                 message: new AssistantMessage(''),
                 createdAt: new DateTimeImmutable(),
                 type: ChunkType::StepEnd,
             ));
+
+            $this->agent->dispatchEvent(new AgentStepEnd($this->agent, $config));
         }
 
         return $next($payload, $config);

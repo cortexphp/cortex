@@ -20,6 +20,7 @@ use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
+use Cortex\Pipeline\StreamBuffer;
 use Cortex\Contracts\OutputParser;
 use Cortex\Events\ChatModelStream;
 use Cortex\Events\OutputParserEnd;
@@ -30,6 +31,7 @@ use Cortex\LLM\Data\ChatGeneration;
 use Cortex\Events\OutputParserError;
 use Cortex\Events\OutputParserStart;
 use Cortex\ModelInfo\Data\ModelInfo;
+use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\PipelineException;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -87,6 +89,8 @@ abstract class AbstractLLM implements LLM
 
     protected bool $includeRaw = false;
 
+    protected ?StreamBuffer $streamBuffer = null;
+
     public function __construct(
         protected string $model,
         protected ModelProvider $modelProvider,
@@ -101,6 +105,10 @@ abstract class AbstractLLM implements LLM
     {
         $this->shouldParseOutput($config->context->shouldParseOutput());
 
+        // This allows any pipeables downstream to add items to the
+        // streaming output during a pipeline operation.
+        $this->setStreamBuffer($config->stream);
+
         // Invoke the LLM with the given input
         $result = match (true) {
             $payload instanceof MessageCollection, $payload instanceof Message, is_array($payload) => $this->invoke($payload),
@@ -113,23 +121,12 @@ abstract class AbstractLLM implements LLM
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
             ? new ChatStreamResult(function () use ($result, $config, $next) {
-                yield from $config->stream->drain();
-
                 foreach ($result as $chunk) {
-                    yield from $config->stream->drain();
-
                     try {
                         yield $next($chunk, $config);
                     } catch (OutputParserException) {
                         // Ignore any parsing errors and continue
                     }
-                }
-
-                yield from $config->stream->drain();
-
-                // Execute stream completion callback if set
-                if ($config->streamCompleteCallback !== null) {
-                    ($config->streamCompleteCallback)();
                 }
             })
             : $next($result, $config);
@@ -212,7 +209,7 @@ abstract class AbstractLLM implements LLM
         if ($outputMode === StructuredOutputMode::Tool) {
             $this->supportsFeatureOrFail(ModelFeature::ToolCalling);
 
-            return $this->withTools([new SchemaTool($schema, $name, $description)], ToolChoice::Required);
+            return $this->withTools([new SchemaTool($schema, $description)], ToolChoice::Required);
         }
 
         if ($outputMode === StructuredOutputMode::Auto) {
@@ -226,7 +223,7 @@ abstract class AbstractLLM implements LLM
             }
 
             if ($this->supportsFeature(ModelFeature::ToolCalling)) {
-                return $this->withTools([new SchemaTool($schema, $name, $description)], ToolChoice::Required);
+                return $this->withTools([new SchemaTool($schema, $description)], ToolChoice::Required);
             }
         }
 
@@ -426,6 +423,11 @@ abstract class AbstractLLM implements LLM
         return $this->on(ChatModelStream::class, $listener);
     }
 
+    public function onStreamEnd(Closure $listener): static
+    {
+        return $this->on(ChatModelStreamEnd::class, $listener);
+    }
+
     /**
      * Apply the given format instructions to the messages.
      *
@@ -563,6 +565,13 @@ abstract class AbstractLLM implements LLM
         $features = $modelInfo->features ?? [];
 
         return [$modelInfo, $features];
+    }
+
+    protected function setStreamBuffer(StreamBuffer $streamBuffer): static
+    {
+        $this->streamBuffer = $streamBuffer;
+
+        return $this;
     }
 
     /**

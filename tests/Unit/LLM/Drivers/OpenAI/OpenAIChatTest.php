@@ -19,6 +19,7 @@ use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Data\ChatGeneration;
+use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -614,6 +615,69 @@ test('LLM instance-specific stream listeners work correctly', function (): void 
     }
 
     expect($streamCalls)->not->toBeEmpty();
+});
+
+test('LLM instance-specific stream and stream end listeners work correctly', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/chat-stream.txt', 'r')),
+    ]);
+
+    $llm->withStreaming();
+
+    $streamCalls = [];
+    $streamEndCalled = false;
+    $streamEndChunk = null;
+    $eventOrder = [];
+
+    $llm->onStream(function (ChatModelStream $event) use ($llm, &$streamCalls, &$eventOrder): void {
+        expect($event->llm)->toBe($llm);
+        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
+        $streamCalls[] = $event->chunk;
+        $eventOrder[] = 'stream';
+    });
+
+    $llm->onStreamEnd(function (ChatModelStreamEnd $event) use ($llm, &$streamEndCalled, &$streamEndChunk, &$eventOrder): void {
+        $streamEndCalled = true;
+        expect($event->llm)->toBe($llm);
+        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
+
+        $streamEndChunk = $event->chunk;
+        $eventOrder[] = 'streamEnd';
+    });
+
+    $result = $llm->invoke([
+        new UserMessage('Hello'),
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Iterate over the stream to trigger stream events
+    foreach ($result as $chunk) {
+        // Events are dispatched during iteration
+    }
+
+    // Verify stream events were dispatched
+    expect($streamCalls)->not->toBeEmpty()
+        ->and($streamCalls)->toBeArray()
+        ->and(count($streamCalls))->toBeGreaterThan(0);
+
+    // Verify stream end event was dispatched after streaming completes
+    expect($streamEndCalled)->toBeTrue()
+        ->and($streamEndChunk)->not->toBeNull()
+        ->and($streamEndChunk)->toBeInstanceOf(ChatGenerationChunk::class);
+
+    // Verify that stream end event is the final event (after all stream events)
+    expect($eventOrder)->not->toBeEmpty()
+        ->and($eventOrder)->toContain('stream')
+        ->and($eventOrder)->toContain('streamEnd')
+        ->and($eventOrder[count($eventOrder) - 1])->toBe('streamEnd');
+
+    // Verify all stream events occurred before the stream end event
+    $streamEndIndex = array_search('streamEnd', $eventOrder, true);
+    $streamEventsBeforeEnd = array_slice($eventOrder, 0, $streamEndIndex);
+    expect($streamEventsBeforeEnd)->toHaveCount(count($streamCalls))
+        ->and($streamEventsBeforeEnd)->toContain('stream')
+        ->and($streamEventsBeforeEnd)->not->toContain('streamEnd');
 });
 
 test('multiple LLM instances have separate listeners', function (): void {

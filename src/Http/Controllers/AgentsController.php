@@ -81,22 +81,22 @@ class AgentsController extends Controller
             dump('---- agent end ----');
         });
         $agent->onStepStart(function (AgentStepStart $event): void {
-            dump('---- step start ----');
+            dump('-- step start --');
         });
         $agent->onStepEnd(function (AgentStepEnd $event): void {
-            dump('---- step end ----');
+            dump('-- step end --');
         });
         $agent->onStepError(function (AgentStepError $event): void {
-            dump('---- step error ----');
+            dump('-- step error --');
         });
         $agent->onChunk(function (ChatModelStream $event): void {
             $toolCalls = $event->chunk->message->toolCalls;
 
-            if ($toolCalls !== null) {
-                dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
-            } else {
-                dump(sprintf('chunk: %s', $event->chunk->message->content));
-            }
+            // if ($toolCalls !== null) {
+            //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
+            // } else {
+            //     dump(sprintf('chunk: %s', $event->chunk->message->content));
+            // }
 
         });
         $result = $agent->stream(input: $request->all());

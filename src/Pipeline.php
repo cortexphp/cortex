@@ -12,10 +12,13 @@ use Cortex\Events\StageStart;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Contracts\Pipeable;
 use Cortex\Events\PipelineEnd;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\PipelineError;
 use Cortex\Events\PipelineStart;
 use Cortex\Contracts\OutputParser;
+use Cortex\Events\ChatModelStream;
 use Cortex\Pipeline\RuntimeConfig;
+use Cortex\Events\ChatModelStreamEnd;
 use Cortex\Events\Contracts\StageEvent;
 use Illuminate\Support\Traits\Dumpable;
 use Cortex\Events\Contracts\PipelineEvent;
@@ -278,5 +281,58 @@ class Pipeline implements Pipeable
                 $this->setLLMStreaming($subStage, $streaming);
             }
         }
+    }
+
+    public function onLLMStreamStepEnd(Closure $listener): self
+    {
+        $this->onStageEnd(function (StageEnd $event) use ($listener): void {
+            if ($event->stage instanceof LLM && $event->stage->isStreaming()) {
+                // $event->stage->onStreamEnd(function (ChatModelStreamEnd $streamEndEvent) use ($listener): void {
+                //     $listener($streamEndEvent);
+                // });
+                $event->stage->onStream(function (ChatModelStream $streamEvent) use ($listener): void {
+                    if ($streamEvent->chunk->type === ChunkType::StepEnd) {
+                        $listener($streamEvent);
+                    }
+                });
+            }
+        });
+
+        return $this;
+    }
+
+    /**
+     * Register a listener for when the last LLM's stream ends in this pipeline.
+     * This tracks LLM stages as they execute and registers the listener on the last one.
+     * This is useful for knowing when a streaming pipeline has fully completed,
+     * especially when there are multiple steps that create multiple LLM calls.
+     */
+    public function onLastLLMStreamEnd(Closure $listener): self
+    {
+        $streamEndDispatched = false;
+        $lastLLM = null;
+
+        // Track LLM stages as they execute by listening to StageEnd events
+        $this->onStageEnd(function (StageEnd $event) use (&$lastLLM, $listener, &$streamEndDispatched): void {
+            if ($event->stage instanceof LLM && $event->stage->isStreaming()) {
+                // Register listener on this LLM for when its stream ends
+                // Each time a new LLM stage ends, it becomes the "last" one
+                // So we register the listener on each one, but only the last one's will fire
+                $currentLLM = $event->stage;
+                $lastLLM = $currentLLM;
+
+                // Register listener on the LLM instance for ChatModelStreamEnd events
+                // AbstractLLM implements onStreamEnd, so we can call it via method_exists check
+                $currentLLM->onStreamEnd(function (ChatModelStreamEnd $streamEndEvent) use ($listener, &$streamEndDispatched, &$lastLLM, $currentLLM): void {
+                    // Only dispatch if this is the last LLM we tracked and it hasn't been dispatched yet
+                    if (! $streamEndDispatched && $streamEndEvent->llm === $lastLLM && $streamEndEvent->llm === $currentLLM) {
+                        $streamEndDispatched = true;
+                        $listener($streamEndEvent);
+                    }
+                });
+            }
+        });
+
+        return $this;
     }
 }

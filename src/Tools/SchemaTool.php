@@ -15,16 +15,12 @@ class SchemaTool extends AbstractTool
 
     public function __construct(
         protected ObjectSchema $schema,
-        protected ?string $name = null,
         protected ?string $description = null,
     ) {}
 
     public function name(): string
     {
         return self::NAME;
-        // return $this->name
-        //     ?? $this->schema->getTitle()
-        //     ?? 'schema_output';
     }
 
     public function description(): string

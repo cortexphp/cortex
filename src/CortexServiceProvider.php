@@ -86,6 +86,18 @@ class CortexServiceProvider extends PackageServiceProvider
                     ),
                 ),
         ));
+
+        Cortex::registerAgent(new Agent(
+            name: 'openai_tool',
+            prompt: 'what was a positive news story from today?',
+            llm: Cortex::llm('openai_responses')->withParameters([
+                'tools' => [
+                    [
+                        'type' => 'web_search',
+                    ],
+                ],
+            ]),
+        ));
     }
 
     protected function registerLLMManager(): void

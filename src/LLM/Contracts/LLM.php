@@ -182,4 +182,9 @@ interface LLM extends Pipeable
      * Register a listener for when this LLM streams.
      */
     public function onStream(Closure $listener): static;
+
+    /**
+     * Register a listener for when the last LLM's stream ends.
+     */
+    public function onStreamEnd(Closure $listener): static;
 }

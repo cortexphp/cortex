@@ -13,6 +13,7 @@ use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
 use OpenAI\Responses\StreamResponse;
+use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use Cortex\LLM\Data\ToolCallCollection;
@@ -41,9 +42,14 @@ trait MapsStreamResponse
             $finishReason = null;
             $chunkType = null;
             $isLastContentChunk = false;
+            $chatGenerationChunk = null;
+
+            yield from $this->streamBuffer?->drain() ?? [];
 
             /** @var \OpenAI\Responses\Chat\CreateStreamedResponse $chunk */
             foreach ($response as $chunk) {
+                yield from $this->streamBuffer?->drain() ?? [];
+
                 $usage = $this->mapUsage($chunk->usage);
 
                 // There may not be a choice, when for example the usage is returned at the end of the stream.
@@ -166,6 +172,10 @@ trait MapsStreamResponse
 
                 yield $chatGenerationChunk;
             }
+
+            yield from $this->streamBuffer?->drain() ?? [];
+
+            $this->dispatchEvent(new ChatModelStreamEnd($this, $chatGenerationChunk));
         });
     }
 

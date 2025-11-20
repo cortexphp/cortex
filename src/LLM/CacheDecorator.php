@@ -263,6 +263,13 @@ class CacheDecorator implements LLM
         return $this;
     }
 
+    public function onStreamEnd(Closure $callback): static
+    {
+        $this->llm = $this->llm->onStreamEnd($callback);
+
+        return $this;
+    }
+
     /**
      * @param array<int, mixed> $arguments
      */
