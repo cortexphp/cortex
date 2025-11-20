@@ -6,14 +6,14 @@ namespace Cortex\Agents;
 
 use InvalidArgumentException;
 
-class Registry
+final class Registry
 {
     /**
      * Registered agents.
      *
      * @var array<string, Agent|class-string<AbstractAgentBuilder>>
      */
-    protected array $agents = [];
+    private array $agents = [];
 
     /**
      * Register an agent instance or class.

@@ -10,10 +10,14 @@ use Cortex\Agents\Data\Step;
 use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
+use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
+use OpenAI\Responses\Chat\CreateStreamedResponse as ChatCreateStreamedResponse;
 
 use function Cortex\Support\tool;
 
@@ -331,11 +335,11 @@ test('it dispatches AgentEnd event when agent completes', function (): void {
         llm: $llm,
     );
 
-    $endCalled = false;
+    $endCalled = 0;
     $endEvent = null;
 
     $agent->onEnd(function (AgentEnd $event) use ($agent, &$endCalled, &$endEvent): void {
-        $endCalled = true;
+        $endCalled++;
         $endEvent = $event;
         expect($event->agent)->toBe($agent);
     });
@@ -344,7 +348,7 @@ test('it dispatches AgentEnd event when agent completes', function (): void {
         'query' => 'Hello',
     ]);
 
-    expect($endCalled)->toBeTrue('AgentEnd event should have been dispatched')
+    expect($endCalled)->toBe(1, 'AgentEnd event should have been dispatched')
         ->and($endEvent)->not->toBeNull('End event should be set')
         ->and($endEvent)->toBeInstanceOf(AgentEnd::class)
         ->and($endEvent?->agent)->toBe($agent)
@@ -470,4 +474,231 @@ test('it dispatches AgentStart and AgentEnd events with tool calls', function ()
         ->and($endCalled)->toBeTrue('AgentEnd event should have been dispatched')
         ->and($result)->toBeInstanceOf(ChatResult::class)
         ->and($result->content())->toBe('The result is 12.');
+});
+
+test('it interleaves step start and end chunks with LLM stream chunks', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    $result = $agent->stream(input: [
+        'query' => 'Hello, how are you?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Collect all chunks
+    $chunks = [];
+    foreach ($result as $chunk) {
+        $chunks[] = $chunk;
+    }
+
+    // Verify we have chunks
+    expect($chunks)->not->toBeEmpty('Should have at least some chunks');
+
+    // Verify ordering: StepStart should be first
+    $firstChunk = $chunks[0];
+    expect($firstChunk)->toBeInstanceOf(ChatGenerationChunk::class)
+        ->and($firstChunk->type)->toBe(ChunkType::StepStart)
+        ->and($firstChunk->id)->toBe('step-start');
+
+    // Verify StepEnd appears after all LLM chunks
+    // Find the last chunk that is not StepEnd (should be the last LLM chunk)
+    $lastLLMChunkIndex = null;
+    for ($i = count($chunks) - 1; $i >= 0; $i--) {
+        if ($chunks[$i]->type !== ChunkType::StepEnd) {
+            $lastLLMChunkIndex = $i;
+            break;
+        }
+    }
+
+    expect($lastLLMChunkIndex)->not->toBeNull('Should have LLM chunks');
+
+    // Verify StepEnd is the last chunk
+    $lastChunk = $chunks[count($chunks) - 1];
+    expect($lastChunk)->toBeInstanceOf(ChatGenerationChunk::class)
+        ->and($lastChunk->type)->toBe(ChunkType::StepEnd)
+        ->and($lastChunk->id)->toBe('step-end');
+
+    // Verify there are LLM chunks between StepStart and StepEnd
+    $llmChunks = array_filter($chunks, fn(ChatGenerationChunk $chunk): bool => $chunk->type !== ChunkType::StepStart && $chunk->type !== ChunkType::StepEnd);
+    expect($llmChunks)->not->toBeEmpty('Should have LLM chunks between step markers');
+    $finalChunk = array_find($llmChunks, fn($chunk): bool => $chunk instanceof ChatGenerationChunk && $chunk->isFinal);
+
+    expect($finalChunk)->not->toBeNull('Should have a final chunk')
+        ->and($finalChunk->contentSoFar)->toContain('Hello!')
+        ->and($finalChunk->contentSoFar)->toContain('program')
+        ->and($finalChunk->contentSoFar)->toContain('assist you today');
+});
+
+test('it dispatches AgentStart and AgentEnd events only once when streaming', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    $startCalled = 0;
+    $endCalled = 0;
+    $startEvent = null;
+    $endEvent = null;
+
+    $agent->onStart(function (AgentStart $event) use ($agent, &$startCalled, &$startEvent): void {
+        $startCalled++;
+        $startEvent = $event;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $agent->onEnd(function (AgentEnd $event) use ($agent, &$endCalled, &$endEvent): void {
+        $endCalled++;
+        $endEvent = $event;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $result = $agent->stream(input: [
+        'query' => 'Hello, how are you?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Consume the stream to trigger all events
+    $chunks = [];
+    foreach ($result as $chunk) {
+        $chunks[] = $chunk;
+    }
+
+    // Verify events were dispatched exactly once
+    expect($startCalled)->toBe(1, 'AgentStart should be dispatched exactly once')
+        ->and($endCalled)->toBe(1, 'AgentEnd should be dispatched exactly once')
+        ->and($startEvent)->not->toBeNull('Start event should be set')
+        ->and($endEvent)->not->toBeNull('End event should be set')
+        ->and($startEvent)->toBeInstanceOf(AgentStart::class)
+        ->and($endEvent)->toBeInstanceOf(AgentEnd::class);
+
+    if ($endEvent !== null) {
+        expect($endEvent->config)->not->toBeNull('RuntimeConfig should be set in end event');
+    }
+});
+
+test('it dispatches AgentStart and AgentEnd events only once when streaming with multiple chunks', function (): void {
+    // This test verifies that even when consuming many chunks from the stream,
+    // AgentStart and AgentEnd are only dispatched once
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    $startCalled = 0;
+    $endCalled = 0;
+
+    $agent->onStart(function (AgentStart $event) use ($agent, &$startCalled): void {
+        $startCalled++;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $agent->onEnd(function (AgentEnd $event) use ($agent, &$endCalled): void {
+        $endCalled++;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $result = $agent->stream(input: [
+        'query' => 'Hello, how are you?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Consume chunks one by one to simulate real streaming consumption
+    $chunkCount = 0;
+    foreach ($result as $chunk) {
+        $chunkCount++;
+        // Verify events haven't been called multiple times during consumption
+        expect($startCalled)->toBeLessThanOrEqual(1, sprintf('AgentStart should not be called more than once, but was called %d times after %d chunks', $startCalled, $chunkCount));
+        expect($endCalled)->toBeLessThanOrEqual(1, sprintf('AgentEnd should not be called more than once, but was called %d times after %d chunks', $endCalled, $chunkCount));
+    }
+
+    // Verify final counts after stream is fully consumed
+    expect($chunkCount)->toBeGreaterThan(0, 'Should have consumed some chunks')
+        ->and($startCalled)->toBe(1, 'AgentStart should be dispatched exactly once')
+        ->and($endCalled)->toBe(1, 'AgentEnd should be dispatched exactly once');
+});
+
+test('it dispatches AgentStart and AgentEnd events only once when streaming with tool calls and multiple steps', function (): void {
+    // This test verifies that even with multiple steps (tool call + final response),
+    // AgentStart and AgentEnd are only dispatched once
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool (streaming with tool calls)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream-tool-calls.txt', 'r')),
+        // Second response: LLM responds after tool execution (streaming)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        name: 'Calculator',
+        prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
+        llm: $llm,
+        tools: [$multiplyTool],
+    );
+
+    $startCalled = 0;
+    $endCalled = 0;
+
+    $agent->onStart(function (AgentStart $event) use ($agent, &$startCalled): void {
+        $startCalled++;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $agent->onEnd(function (AgentEnd $event) use ($agent, &$endCalled): void {
+        $endCalled++;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $result = $agent->stream(input: [
+        'query' => 'What is 3 times 4?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Consume chunks one by one to simulate real streaming consumption
+    $chunkCount = 0;
+    foreach ($result as $chunk) {
+        $chunkCount++;
+        // Verify events haven't been called multiple times during consumption
+        expect($startCalled)->toBeLessThanOrEqual(1, sprintf('AgentStart should not be called more than once, but was called %d times after %d chunks', $startCalled, $chunkCount));
+        expect($endCalled)->toBeLessThanOrEqual(1, sprintf('AgentEnd should not be called more than once, but was called %d times after %d chunks', $endCalled, $chunkCount));
+    }
+
+    // Verify final counts after stream is fully consumed
+    expect($chunkCount)->toBeGreaterThan(0, 'Should have consumed some chunks')
+        ->and($startCalled)->toBe(1, 'AgentStart should be dispatched exactly once even with multiple steps')
+        ->and($endCalled)->toBe(1, 'AgentEnd should be dispatched exactly once even with multiple steps');
+
+    // Verify runtime config shows multiple steps
+    $runtimeConfig = $agent->getRuntimeConfig();
+    expect($runtimeConfig)->not->toBeNull()
+        ->and($runtimeConfig->context->getSteps())->toHaveCount(2, 'Should have 2 steps (tool call + final response)');
 });

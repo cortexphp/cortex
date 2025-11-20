@@ -50,11 +50,11 @@ class CortexServiceProvider extends PackageServiceProvider
         Cortex::registerAgent(new Agent(
             name: 'holiday_generator',
             prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
-            llm: Cortex::llm('openai', 'gpt-4o'),
-            output: Schema::object()->properties(
+            llm: Cortex::llm('openai', 'gpt-4o-mini')->withTemperature(1.5),
+            output: [
                 Schema::string('name')->required(),
                 Schema::string('description')->required(),
-            ),
+            ],
         ));
 
         Cortex::registerAgent(new Agent(

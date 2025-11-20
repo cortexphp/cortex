@@ -4,21 +4,34 @@ declare(strict_types=1);
 
 namespace Cortex\Pipeline;
 
+use Closure;
 use Illuminate\Support\Str;
 use Illuminate\Contracts\Support\Arrayable;
 
 /**
  * @implements Arrayable<string, mixed>
  */
-readonly class RuntimeConfig implements Arrayable
+class RuntimeConfig implements Arrayable
 {
     public string $runId;
 
     public function __construct(
         public Context $context = new Context(),
         public Metadata $metadata = new Metadata(),
+        public StreamBuffer $stream = new StreamBuffer(),
+        public ?Closure $streamCompleteCallback = null,
     ) {
         $this->runId = Str::uuid7()->toString();
+    }
+
+    /**
+     * Register a callback to execute after stream is fully consumed.
+     *
+     * @param Closure(): void $callback
+     */
+    public function onStreamComplete(Closure $callback): void
+    {
+        $this->streamCompleteCallback = $callback;
     }
 
     /**

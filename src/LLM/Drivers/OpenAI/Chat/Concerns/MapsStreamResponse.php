@@ -48,7 +48,7 @@ trait MapsStreamResponse
 
                 // There may not be a choice, when for example the usage is returned at the end of the stream.
                 if ($chunk->choices !== []) {
-                    // we only handle a single choice
+                    /** @var \OpenAI\Responses\Chat\CreateStreamedResponseChoice $choice */
                     $choice = $chunk->choices[0];
 
                     $finishReason = $this->mapFinishReason($choice->finishReason ?? null);

@@ -25,11 +25,12 @@ class HandleToolCalls implements Pipeable
 
     /**
      * @param Collection<int, \Cortex\LLM\Contracts\Tool> $tools
+     * @param array<\Cortex\Contracts\Pipeable|\Closure> $executionStages
      */
     public function __construct(
         protected Collection $tools,
         protected ChatMemory $memory,
-        protected Pipeline $executionPipeline,
+        protected array $executionStages,
         protected int $maxSteps,
     ) {}
 
@@ -55,8 +56,11 @@ class HandleToolCalls implements Pipeable
                     new Step($config->context->getCurrentStepNumber() + 1),
                 );
 
-                // Send the tool messages to the execution pipeline to get a new generation.
-                $payload = $this->executionPipeline->invoke([
+                // Send the tool messages to the execution stages to get a new generation.
+                // Create a temporary pipeline from the execution stages.
+                // Since this is a new Pipeline instance, its Pipeline events won't trigger
+                // the main pipeline's callbacks due to eventBelongsToThisInstance filtering.
+                $payload = new Pipeline(...$this->executionStages)->invoke([
                     'messages' => $this->memory->getMessages(),
                     ...$this->memory->getVariables(),
                 ], $config);

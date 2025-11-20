@@ -20,6 +20,7 @@ use Cortex\Events\PipelineEnd;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Events\PipelineError;
+use Cortex\Events\PipelineStart;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
@@ -59,9 +60,9 @@ class Agent implements Pipeable
 
     protected ChatPromptTemplate $prompt;
 
-    protected ChatMemoryContract $memory;
-
     protected ObjectSchema|string|null $output = null;
+
+    protected ChatMemoryContract $memory;
 
     protected Pipeline $pipeline;
 
@@ -105,33 +106,34 @@ class Agent implements Pipeable
     public function pipeline(): Pipeline
     {
         $tools = Utils::toToolCollection($this->getTools());
-        $executionPipeline = $this->executionPipeline();
+        $executionStages = $this->executionStages();
 
-        return $executionPipeline->when(
-            $tools->isNotEmpty(),
-            fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(new HandleToolCalls(
-                $tools,
-                $this->memory,
-                $executionPipeline,
-                $this->maxSteps,
-            )),
-        );
+        return new Pipeline(...$executionStages)
+            ->when(
+                $tools->isNotEmpty(),
+                fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
+                    new HandleToolCalls($tools, $this->memory, $executionStages, $this->maxSteps),
+                ),
+            );
     }
 
     /**
-     * This is the main pipeline that will be used to generate the output.
+     * Get the execution stages that will be used to generate the output.
+     * These stages are executed once initially, and then re-executed by HandleToolCalls
+     * when tool calls are made.
+     *
+     * @return array<\Cortex\Contracts\Pipeable|\Closure>
      */
-    public function executionPipeline(): Pipeline
+    protected function executionStages(): array
     {
-        return $this->prompt
-            ->pipe(new TrackAgentStepStart($this))
-            ->pipe($this->llm)
-            ->pipe(new AddMessageToMemory($this->memory))
-            ->pipe(new AppendUsage())
-            ->pipe(new TrackAgentStepEnd($this))
-            ->onError(function (PipelineError $event): void {
-                $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
-            });
+        return [
+            new TrackAgentStepStart($this),
+            $this->prompt,
+            $this->llm,
+            new AddMessageToMemory($this->memory),
+            new AppendUsage(),
+            new TrackAgentStepEnd($this),
+        ];
     }
 
     /**
@@ -243,6 +245,9 @@ class Agent implements Pipeable
         return $this->runtimeConfig?->context?->getUsageSoFar() ?? Usage::empty();
     }
 
+    /**
+     * @return \Illuminate\Support\Collection<int, \Cortex\Agents\Data\Step>
+     */
     public function getSteps(): Collection
     {
         return $this->runtimeConfig?->context?->getSteps() ?? collect();
@@ -253,11 +258,17 @@ class Agent implements Pipeable
         return $this->runtimeConfig;
     }
 
+    /**
+     * Register a listener for the start of the agent.
+     */
     public function onStart(Closure $listener): self
     {
         return $this->on(AgentStart::class, $listener);
     }
 
+    /**
+     * Register a listener for the end of the agent.
+     */
     public function onEnd(Closure $listener): self
     {
         return $this->on(AgentEnd::class, $listener);
@@ -287,9 +298,48 @@ class Agent implements Pipeable
         return $this->on(AgentStepError::class, $listener);
     }
 
+    /**
+     * Convenience method to listen for chunks of the LLM stream.
+     */
     public function onChunk(Closure $listener): self
     {
         $this->llm->onStream($listener);
+
+        return $this;
+    }
+
+    public function withLLM(LLMContract|string|null $llm): self
+    {
+        $this->llm = self::buildLLM(
+            $this->prompt,
+            $this->name,
+            $llm,
+            $this->tools,
+            $this->toolChoice,
+            $this->output,
+            $this->outputMode,
+            $this->strict,
+        );
+
+        return $this;
+    }
+
+    /**
+     * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $output
+     */
+    public function withOutput(ObjectSchema|array|string|null $output): self
+    {
+        $this->output = $output;
+        $this->llm = self::buildLLM(
+            $this->prompt,
+            $this->name,
+            $this->llm,
+            $this->tools,
+            $this->toolChoice,
+            $this->output,
+            $this->outputMode,
+            $this->strict,
+        );
 
         return $this;
     }
@@ -318,23 +368,32 @@ class Agent implements Pipeable
             'messages' => $this->memory->getMessages(),
         ];
 
-        $this->runtimeConfig = $config;
-        $this->dispatchEvent(new AgentStart($this, $config));
-
-        // Ensure that any nested ChatStreamResults are flattened
-        // so that the stream is a single stream of chunks.
-        // TODO: This breaks things like the JSON output parser.
-        // return $result->flatten(1);
+        // For streaming, set up a callback to dispatch AgentEnd after stream completion
+        if ($streaming) {
+            $config ??= new RuntimeConfig();
+            $config->onStreamComplete(function (): void {
+                // Use the runtime config that was set during pipeline execution
+                if ($this->runtimeConfig !== null) {
+                    $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
+                }
+            });
+        }
 
         return $this->pipeline
             ->enableStreaming($streaming)
-            // ->onStart(function (PipelineStart $event): void {
-            //     $this->runtimeConfig = $event->config;
-            //     $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
-            // })
-            ->onEnd(function (PipelineEnd $event): void {
-                $this->runtimeConfig = $event->config;
-                $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
+            ->onStart(function (PipelineStart $event): void {
+                $this->withRuntimeConfig($event->config);
+                $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
+            })
+            ->unless($streaming, function (Pipeline $pipeline): Pipeline {
+                return $pipeline->onEnd(function (PipelineEnd $event): void {
+                    $this->withRuntimeConfig($event->config);
+                    $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
+                });
+            })
+            ->onError(function (PipelineError $event): void {
+                $this->withRuntimeConfig($event->config);
+                $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
             })
             ->invoke($payload, $config);
     }
@@ -440,5 +499,12 @@ class Agent implements Pipeable
     protected function eventBelongsToThisInstance(object $event): bool
     {
         return $event instanceof AgentEvent && $event->agent === $this;
+    }
+
+    protected function withRuntimeConfig(RuntimeConfig $runtimeConfig): self
+    {
+        $this->runtimeConfig = $runtimeConfig;
+
+        return $this;
     }
 }

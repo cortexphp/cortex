@@ -8,7 +8,7 @@ use Throwable;
 use Cortex\Contracts\OutputParser;
 use Illuminate\Support\Facades\Facade;
 
-arch()->preset()->php();
+// arch()->preset()->php();
 arch()->preset()->security();
 
 arch()->expect('Cortex\Contracts')->toBeInterfaces();

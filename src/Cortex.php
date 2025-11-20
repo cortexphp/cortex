@@ -66,11 +66,9 @@ class Cortex
      */
     public static function agent(?string $name = null): Agent|GenericAgentBuilder
     {
-        if ($name === null) {
-            return new GenericAgentBuilder();
-        }
-
-        return AgentRegistry::get($name);
+        return $name === null
+            ? new GenericAgentBuilder()
+            : AgentRegistry::get($name);
     }
 
     /**

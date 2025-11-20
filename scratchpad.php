@@ -111,10 +111,10 @@ $agent = Cortex::agent()
     ->withTools([
         OpenMeteoWeatherTool::class,
     ])
-    ->withOutput(Schema::object()->properties(
+    ->withOutput([
         Schema::string('location')->required(),
         Schema::string('summary')->required(),
-    ))
+    ])
     ->withMaxSteps(3)
     ->withStrict(true);
 

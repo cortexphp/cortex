@@ -10,7 +10,7 @@ use Cortex\AGUI\Enums\EventType;
 
 abstract class AbstractEvent implements Event
 {
-    public readonly EventType $type;
+    public EventType $type;
 
     public function __construct(
         public ?DateTimeImmutable $timestamp = null,

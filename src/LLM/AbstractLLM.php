@@ -113,12 +113,23 @@ abstract class AbstractLLM implements LLM
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
             ? new ChatStreamResult(function () use ($result, $config, $next) {
+                yield from $config->stream->drain();
+
                 foreach ($result as $chunk) {
+                    yield from $config->stream->drain();
+
                     try {
                         yield $next($chunk, $config);
                     } catch (OutputParserException) {
                         // Ignore any parsing errors and continue
                     }
+                }
+
+                yield from $config->stream->drain();
+
+                // Execute stream completion callback if set
+                if ($config->streamCompleteCallback !== null) {
+                    ($config->streamCompleteCallback)();
                 }
             })
             : $next($result, $config);

@@ -5,18 +5,20 @@ declare(strict_types=1);
 namespace Cortex\Agents\Stages;
 
 use Closure;
+use DateTimeImmutable;
 use Cortex\Agents\Agent;
 use Cortex\Agents\Data\Step;
 use Cortex\Contracts\Pipeable;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\AgentStepStart;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Support\Traits\DispatchesEvents;
+use Cortex\LLM\Data\ChatGenerationChunk;
+use Cortex\LLM\Data\Messages\AssistantMessage;
 
 class TrackAgentStepStart implements Pipeable
 {
     use CanPipe;
-    use DispatchesEvents;
 
     public function __construct(
         protected Agent $agent,
@@ -30,13 +32,15 @@ class TrackAgentStepStart implements Pipeable
             $config->context->addStep(new Step(number: 1));
         }
 
-        $this->dispatchEvent(new AgentStepStart($this->agent, $config));
+        $this->agent->dispatchEvent(new AgentStepStart($this->agent, $config));
+
+        $config->stream->push(new ChatGenerationChunk(
+            id: 'step-start',
+            message: new AssistantMessage(''),
+            createdAt: new DateTimeImmutable(),
+            type: ChunkType::StepStart,
+        ));
 
         return $next($payload, $config);
-    }
-
-    protected function eventBelongsToThisInstance(object $event): bool
-    {
-        return $this->agent->eventBelongsToThisInstance($event);
     }
 }

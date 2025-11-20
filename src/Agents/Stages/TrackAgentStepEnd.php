@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace Cortex\Agents\Stages;
 
 use Closure;
+use DateTimeImmutable;
 use Cortex\Agents\Agent;
 use Cortex\Contracts\Pipeable;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGeneration;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\Support\Traits\DispatchesEvents;
+use Cortex\LLM\Data\Messages\AssistantMessage;
 
 class TrackAgentStepEnd implements Pipeable
 {
     use CanPipe;
-    use DispatchesEvents;
 
     public function __construct(
         protected Agent $agent,
@@ -39,13 +40,18 @@ class TrackAgentStepEnd implements Pipeable
             $config->context->getCurrentStep()->setToolCalls($generation->message->toolCalls);
         }
 
-        $this->dispatchEvent(new AgentStepEnd($this->agent, $config));
+        // Only push StepEnd chunk and dispatch event when it's the final chunk or a non-streaming result
+        if ($generation !== null) {
+            $this->agent->dispatchEvent(new AgentStepEnd($this->agent, $config));
+
+            $config->stream->push(new ChatGenerationChunk(
+                id: 'step-end',
+                message: new AssistantMessage(''),
+                createdAt: new DateTimeImmutable(),
+                type: ChunkType::StepEnd,
+            ));
+        }
 
         return $next($payload, $config);
-    }
-
-    protected function eventBelongsToThisInstance(object $event): bool
-    {
-        return $this->agent->eventBelongsToThisInstance($event);
     }
 }
