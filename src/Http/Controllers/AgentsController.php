@@ -90,7 +90,8 @@ class AgentsController extends Controller
             dump('-- step error --');
         });
         $agent->onChunk(function (ChatModelStream $event): void {
-            $toolCalls = $event->chunk->message->toolCalls;
+            // dump($event->chunk->type->value);
+            // $toolCalls = $event->chunk->message->toolCalls;
 
             // if ($toolCalls !== null) {
             //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));

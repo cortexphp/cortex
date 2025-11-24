@@ -39,7 +39,7 @@ trait DispatchesEvents
     /**
      * Dispatch an event.
      */
-    public function dispatchEvent(object $event): void
+    public function dispatchEvent(object $event, bool $dispatchToGlobalDispatcher = true): void
     {
         // Check instance-specific listeners first
         $eventClass = $event::class;
@@ -53,7 +53,9 @@ trait DispatchesEvents
         }
 
         // Then dispatch to global dispatcher
-        $this->getEventDispatcher()?->dispatch($event);
+        if ($dispatchToGlobalDispatcher) {
+            $this->getEventDispatcher()?->dispatch($event);
+        }
     }
 
     /**

@@ -19,6 +19,7 @@ use Cortex\Contracts\Pipeable;
 use Cortex\Events\PipelineEnd;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\PipelineError;
 use Cortex\Events\PipelineStart;
 use Cortex\LLM\Enums\ToolChoice;
@@ -29,6 +30,7 @@ use Cortex\Memory\Contracts\Store;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Illuminate\Support\Collection;
+use Cortex\Events\AgentStreamChunk;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Events\Contracts\AgentEvent;
@@ -38,6 +40,7 @@ use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\Agents\Stages\TrackAgentStepEnd;
+use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Support\Traits\DispatchesEvents;
@@ -346,6 +349,20 @@ class Agent implements Pipeable
         ?RuntimeConfig $config = null,
         bool $streaming = false,
     ): ChatResult|ChatStreamResult {
+        $config ??= new RuntimeConfig();
+
+        if ($streaming) {
+            $config->onStreamChunk(function (RuntimeConfigStreamChunk $event): void {
+                $this->dispatchEvent(new AgentStreamChunk($this, $event->chunk, $event->config));
+
+                if ($event->chunk->type === ChunkType::StepStart) {
+                    $this->dispatchEvent(new AgentStepStart($this, $event->config));
+                } elseif ($event->chunk->type === ChunkType::StepEnd) {
+                    $this->dispatchEvent(new AgentStepEnd($this, $event->config));
+                }
+            });
+        }
+
         $this->memory
             ->setMessages($this->memory->getMessages()->merge($messages))
             ->setVariables([
@@ -365,13 +382,9 @@ class Agent implements Pipeable
                 $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
             })
             ->when($streaming, function (Pipeline $pipeline): Pipeline {
-                return $pipeline
-                    // ->onLLMStreamStepEnd(function (): void {
-                    //     $this->dispatchEvent(new AgentStepEnd($this, $this->runtimeConfig));
-                    // })
-                    ->onLastLLMStreamEnd(function (): void {
-                        $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
-                    });
+                return $pipeline->onLastLLMStreamEnd(function (): void {
+                    $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
+                });
             }, function (Pipeline $pipeline): Pipeline {
                 return $pipeline->onEnd(function (PipelineEnd $event): void {
                     $this->withRuntimeConfig($event->config);

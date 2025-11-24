@@ -344,32 +344,21 @@ test('it can use structured output with an enum', function (): void {
         case Neutral = 'neutral';
     }
 
-    // $result = LLM::provider('ollama')
-    //     ->withModel('mistral-small')
-    //     ->withStructuredOutput(Sentiment::class)
-    //     ->invoke([
-    //         new SystemMessage('You are a helpful assistant that analyzes the sentiment of text.'),
-    //         new UserMessage('Analyze this: This pizza is awful'),
-    //     ]);
-
-    // dd($result);
-
     $llm->withStructuredOutput(Sentiment::class);
 
-    expect($llm->invoke('Analyze the sentiment of this text: This pizza is awesome')->parsedOutput)
-        ->toBe(Sentiment::Positive);
-
-    expect($llm->invoke('Analyze the sentiment of this text: This pizza is okay')->parsedOutput)
-        ->toBe(Sentiment::Neutral);
-
-    expect($llm->invoke('Analyze the sentiment of this text: This pizza is terrible')->parsedOutput)
+    expect($llm->invoke('Analyze the sentiment of this text: This pizza is awesome')->content())
+        ->toBe(Sentiment::Positive)
+        ->and($llm->invoke('Analyze the sentiment of this text: This pizza is okay')->content())
+        ->toBe(Sentiment::Neutral)
+        ->and($llm->invoke('Analyze the sentiment of this text: This pizza is terrible')->content())
         ->toBe(Sentiment::Negative);
 
     $getSentiment = Cortex::prompt('Analyze the sentiment of this text: {input}')->llm($llm);
 
     $result = $getSentiment->invoke('This pizza is average');
 
-    expect($result)->toBeInstanceOf(ChatResult::class)
+    expect($result)
+        ->toBeInstanceOf(ChatResult::class)
         ->and($result->parsedOutput)->toBe(Sentiment::Neutral);
 });
 

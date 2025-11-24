@@ -52,9 +52,7 @@ class HandleToolCalls implements Pipeable
                 $toolMessages->each(fn(ToolMessage $message) => $this->memory->addMessage($message));
 
                 // Track the next step before making the LLM call
-                $config->context->addStep(
-                    new Step($config->context->getCurrentStepNumber() + 1),
-                );
+                $config->context->addNextStep();
 
                 // Send the tool messages to the execution stages to get a new generation.
                 // Create a temporary pipeline from the execution stages.

@@ -29,15 +29,14 @@ class TrackAgentStepStart implements Pipeable
         // Only add step 1 if no steps exist yet (first invocation as a stage)
         // Subsequent invocations from HandleToolCalls will have already added the step
         if (! $config->context->hasSteps()) {
-            $config->context->addStep(new Step(number: 1));
+            $config->context->addInitialStep();
         }
 
-        $this->agent->dispatchEvent(new AgentStepStart($this->agent, $config));
+        // $this->agent->dispatchEvent(new AgentStepStart($this->agent, $config));
 
         $config->stream->push(new ChatGenerationChunk(
             id: 'step-start',
             message: new AssistantMessage(''),
-            createdAt: new DateTimeImmutable(),
             type: ChunkType::StepStart,
         ));
 

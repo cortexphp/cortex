@@ -42,6 +42,7 @@ use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\OutputParsers\EnumOutputParser;
 use Cortex\Events\Contracts\ChatModelEvent;
+use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\OutputParsers\ClassOutputParser;
@@ -121,9 +122,16 @@ abstract class AbstractLLM implements LLM
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
             ? new ChatStreamResult(function () use ($result, $config, $next) {
-                foreach ($result as $chunk) {
+                foreach ($result->flatten(1) as $chunk) {
                     try {
-                        yield $next($chunk, $config);
+                        $chunk = $next($chunk, $config);
+
+                        $config->dispatchEvent(
+                            event: new RuntimeConfigStreamChunk($config, $chunk),
+                            dispatchToGlobalDispatcher: false,
+                        );
+
+                        yield $chunk;
                     } catch (OutputParserException) {
                         // Ignore any parsing errors and continue
                     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
+use DateTimeImmutable;
 use DateTimeInterface;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\FinishReason;
@@ -21,8 +22,8 @@ readonly class ChatGenerationChunk implements Arrayable
     public function __construct(
         public string $id,
         public AssistantMessage $message,
-        public DateTimeInterface $createdAt,
         public ChunkType $type,
+        public DateTimeInterface $createdAt = new DateTimeImmutable(),
         public ?FinishReason $finishReason = null,
         public ?Usage $usage = null,
         public string $contentSoFar = '',
@@ -47,8 +48,8 @@ readonly class ChatGenerationChunk implements Arrayable
         return new self(
             $this->id,
             $this->message,
-            $this->createdAt,
             $this->type,
+            $this->createdAt,
             $this->finishReason,
             $this->usage,
             $this->contentSoFar,

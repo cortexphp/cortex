@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace Cortex\Pipeline;
 
+use Closure;
 use Illuminate\Support\Str;
+use Cortex\Events\RuntimeConfigStreamChunk;
+use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Contracts\Support\Arrayable;
+use Cortex\Events\Contracts\RuntimeConfigEvent;
 
 /**
  * @implements Arrayable<string, mixed>
  */
 class RuntimeConfig implements Arrayable
 {
+    use DispatchesEvents;
+
     public string $runId;
 
     public function __construct(
@@ -20,6 +26,11 @@ class RuntimeConfig implements Arrayable
         public StreamBuffer $stream = new StreamBuffer(),
     ) {
         $this->runId = Str::uuid7()->toString();
+    }
+
+    public function onStreamChunk(Closure $listener): self
+    {
+        return $this->on(RuntimeConfigStreamChunk::class, $listener);
     }
 
     /**
@@ -32,5 +43,10 @@ class RuntimeConfig implements Arrayable
             'context' => $this->context->toArray(),
             'metadata' => $this->metadata->toArray(),
         ];
+    }
+
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return $event instanceof RuntimeConfigEvent && $event->config->runId === $this->runId;
     }
 }

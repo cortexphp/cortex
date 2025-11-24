@@ -88,6 +88,22 @@ class Context extends Fluent
     }
 
     /**
+     * Add the initial step to the context.
+     */
+    public function addInitialStep(): void
+    {
+        $this->addStep(new Step(number: 1));
+    }
+
+    /**
+     * Add a new step whilst incrementing the current step number.
+     */
+    public function addNextStep(): void
+    {
+        $this->addStep(new Step(number: $this->getCurrentStepNumber() + 1));
+    }
+
+    /**
      * Get the usage so far from the context.
      */
     public function getUsageSoFar(): Usage
