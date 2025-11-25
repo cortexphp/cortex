@@ -382,7 +382,10 @@ class Agent implements Pipeable
                 $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
             })
             ->onEnd(function (PipelineEnd $event): void {
-                // $this->withRuntimeConfig($event->config);
+                if (! $event->pipeline->isStreaming()) {
+                    $this->withRuntimeConfig($event->config);
+                }
+
                 $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
             })
             ->onError(function (PipelineError $event): void {

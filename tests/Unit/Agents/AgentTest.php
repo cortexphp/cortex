@@ -718,3 +718,59 @@ test('it dispatches AgentStart, AgentEnd, AgentStepStart, and AgentStepEnd event
     expect($runtimeConfig)->not->toBeNull()
         ->and($runtimeConfig->context->getSteps())->toHaveCount(2, 'Should have 2 steps (tool call + final response)');
 });
+
+test('it dispatches step events in correct order relative to chunks when streaming', function (): void {
+    // This test verifies that:
+    // - StepStart events fire BEFORE the step_start chunk is received by consumers
+    // - StepEnd events fire AFTER the step_end chunk is received by consumers
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    $eventLog = [];
+
+    $agent->onStepStart(function (AgentStepStart $event) use (&$eventLog): void {
+        $eventLog[] = 'step_start_event';
+    });
+
+    $agent->onStepEnd(function (AgentStepEnd $event) use (&$eventLog): void {
+        $eventLog[] = 'step_end_event';
+    });
+
+    $result = $agent->stream(input: [
+        'query' => 'Hello, how are you?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Consume chunks and log when we receive step chunks
+    foreach ($result as $chunk) {
+        if ($chunk->type === ChunkType::StepStart) {
+            $eventLog[] = 'step_start_chunk';
+        } elseif ($chunk->type === ChunkType::StepEnd) {
+            $eventLog[] = 'step_end_chunk';
+        }
+    }
+
+    // Verify the order:
+    // 1. StepStart event should fire BEFORE the step_start chunk is received
+    // 2. StepEnd chunk should be received BEFORE the step_end event fires
+    expect($eventLog)->toContain('step_start_event')
+        ->and($eventLog)->toContain('step_start_chunk')
+        ->and($eventLog)->toContain('step_end_chunk')
+        ->and($eventLog)->toContain('step_end_event');
+
+    $stepStartEventIndex = array_search('step_start_event', $eventLog, true);
+    $stepStartChunkIndex = array_search('step_start_chunk', $eventLog, true);
+    $stepEndChunkIndex = array_search('step_end_chunk', $eventLog, true);
+    $stepEndEventIndex = array_search('step_end_event', $eventLog, true);
+
+    expect($stepStartEventIndex)->toBeLessThan($stepStartChunkIndex, 'StepStart event should fire before step_start chunk is received')
+        ->and($stepEndChunkIndex)->toBeLessThan($stepEndEventIndex, 'step_end chunk should be received before StepEnd event fires');
+});

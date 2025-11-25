@@ -29,11 +29,9 @@ class TrackAgentStepStart implements Pipeable
             $config->context->addInitialStep();
         }
 
-        // $this->agent->dispatchEvent(new AgentStepStart($this->agent, $config));
-
         $config->stream->push(new ChatGenerationChunk(
             id: 'step-start',
-            message: new AssistantMessage(''),
+            message: new AssistantMessage(),
             type: ChunkType::StepStart,
         ));
 

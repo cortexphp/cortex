@@ -13,7 +13,6 @@ use Cortex\Events\AgentStepEnd;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
-use Cortex\Events\ChatModelStream;
 use Illuminate\Routing\Controller;
 
 class AgentsController extends Controller
@@ -90,14 +89,14 @@ class AgentsController extends Controller
             dump('-- step error --');
         });
         // $agent->onChunk(function (ChatModelStream $event): void {
-            // dump($event->chunk->type->value);
-            // $toolCalls = $event->chunk->message->toolCalls;
+        // dump($event->chunk->type->value);
+        // $toolCalls = $event->chunk->message->toolCalls;
 
-            // if ($toolCalls !== null) {
-            //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
-            // } else {
-            //     dump(sprintf('chunk: %s', $event->chunk->message->content));
-            // }
+        // if ($toolCalls !== null) {
+        //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
+        // } else {
+        //     dump(sprintf('chunk: %s', $event->chunk->message->content));
+        // }
         // });
         $result = $agent->stream(input: $request->all());
 
