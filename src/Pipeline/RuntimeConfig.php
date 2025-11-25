@@ -28,9 +28,9 @@ class RuntimeConfig implements Arrayable
         $this->runId = Str::uuid7()->toString();
     }
 
-    public function onStreamChunk(Closure $listener): self
+    public function onStreamChunk(Closure $listener, bool $once = true): self
     {
-        return $this->on(RuntimeConfigStreamChunk::class, $listener);
+        return $this->on(RuntimeConfigStreamChunk::class, $listener, $once);
     }
 
     /**

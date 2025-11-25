@@ -89,7 +89,7 @@ class AgentsController extends Controller
         $agent->onStepError(function (AgentStepError $event): void {
             dump('-- step error --');
         });
-        $agent->onChunk(function (ChatModelStream $event): void {
+        // $agent->onChunk(function (ChatModelStream $event): void {
             // dump($event->chunk->type->value);
             // $toolCalls = $event->chunk->message->toolCalls;
 
@@ -98,14 +98,13 @@ class AgentsController extends Controller
             // } else {
             //     dump(sprintf('chunk: %s', $event->chunk->message->content));
             // }
-
-        });
+        // });
         $result = $agent->stream(input: $request->all());
 
-        // dd(iterator_to_array($result->flatten(1)));
+        // dd(iterator_to_array($result, false));
 
         try {
-            foreach ($result->flatten(1) as $chunk) {
+            foreach ($result as $chunk) {
                 dump($chunk->type->value);
                 // dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content));
             }

@@ -12,11 +12,9 @@ use Cortex\Events\StageStart;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Contracts\Pipeable;
 use Cortex\Events\PipelineEnd;
-use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\PipelineError;
 use Cortex\Events\PipelineStart;
 use Cortex\Contracts\OutputParser;
-use Cortex\Events\ChatModelStream;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Events\ChatModelStreamEnd;
 use Cortex\Events\Contracts\StageEvent;
@@ -42,6 +40,8 @@ class Pipeline implements Pipeable
      * The runtime context for this pipeline execution.
      */
     protected ?RuntimeConfig $config = null;
+
+    protected bool $streaming = false;
 
     public function __construct(Pipeable|Closure ...$stages)
     {
@@ -165,15 +165,9 @@ class Pipeline implements Pipeable
         return $this->pipe($parser);
     }
 
-    /**
-     * Check if an event belongs to this pipeline instance.
-     */
-    protected function eventBelongsToThisInstance(object $event): bool
+    public function isStreaming(): bool
     {
-        return match (true) {
-            $event instanceof PipelineEvent, $event instanceof StageEvent => $event->pipeline === $this,
-            default => false,
-        };
+        return $this->streaming;
     }
 
     /**
@@ -189,6 +183,10 @@ class Pipeline implements Pipeable
      */
     public function onEnd(Closure $listener): self
     {
+        if ($this->streaming) {
+            return $this->onLastLLMStreamEnd($listener);
+        }
+
         return $this->on(PipelineEnd::class, $listener);
     }
 
@@ -222,6 +220,17 @@ class Pipeline implements Pipeable
     public function onStageError(Closure $listener): self
     {
         return $this->on(StageError::class, $listener);
+    }
+
+    /**
+     * Check if an event belongs to this pipeline instance.
+     */
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return match (true) {
+            $event instanceof PipelineEvent, $event instanceof StageEvent => $event->pipeline === $this,
+            default => false,
+        };
     }
 
     /**
@@ -281,24 +290,8 @@ class Pipeline implements Pipeable
                 $this->setLLMStreaming($subStage, $streaming);
             }
         }
-    }
 
-    public function onLLMStreamStepEnd(Closure $listener): self
-    {
-        $this->onStageEnd(function (StageEnd $event) use ($listener): void {
-            if ($event->stage instanceof LLM && $event->stage->isStreaming()) {
-                // $event->stage->onStreamEnd(function (ChatModelStreamEnd $streamEndEvent) use ($listener): void {
-                //     $listener($streamEndEvent);
-                // });
-                $event->stage->onStream(function (ChatModelStream $streamEvent) use ($listener): void {
-                    if ($streamEvent->chunk->type === ChunkType::StepEnd) {
-                        $listener($streamEvent);
-                    }
-                });
-            }
-        });
-
-        return $this;
+        $this->streaming = $streaming;
     }
 
     /**
@@ -323,11 +316,11 @@ class Pipeline implements Pipeable
 
                 // Register listener on the LLM instance for ChatModelStreamEnd events
                 // AbstractLLM implements onStreamEnd, so we can call it via method_exists check
-                $currentLLM->onStreamEnd(function (ChatModelStreamEnd $streamEndEvent) use ($listener, &$streamEndDispatched, &$lastLLM, $currentLLM): void {
+                $currentLLM->onStreamEnd(function (ChatModelStreamEnd $streamEndEvent) use ($listener, &$streamEndDispatched, &$lastLLM, $currentLLM, $event): void {
                     // Only dispatch if this is the last LLM we tracked and it hasn't been dispatched yet
                     if (! $streamEndDispatched && $streamEndEvent->llm === $lastLLM && $streamEndEvent->llm === $currentLLM) {
                         $streamEndDispatched = true;
-                        $listener($streamEndEvent);
+                        $listener(new PipelineEnd($this, $event->payload, $event->config, $event->result));
                     }
                 });
             }

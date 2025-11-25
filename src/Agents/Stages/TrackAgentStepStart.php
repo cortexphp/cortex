@@ -5,12 +5,9 @@ declare(strict_types=1);
 namespace Cortex\Agents\Stages;
 
 use Closure;
-use DateTimeImmutable;
 use Cortex\Agents\Agent;
-use Cortex\Agents\Data\Step;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Enums\ChunkType;
-use Cortex\Events\AgentStepStart;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGenerationChunk;

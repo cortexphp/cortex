@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Cortex\Agents\Stages;
 
 use Closure;
-use DateTimeImmutable;
 use Cortex\Agents\Agent;
 use Cortex\Contracts\Pipeable;
-use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\Pipeline\RuntimeConfig;

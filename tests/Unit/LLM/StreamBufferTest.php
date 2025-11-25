@@ -92,7 +92,7 @@ it('handles buffer items pushed after stream completion', function (): void {
 
     $result = $llm->handlePipeable('input', $config, $next);
 
-    $items = iterator_to_array($result);
+    $items = iterator_to_array($result, false);
 
     // MapsStreamResponse drains buffer after stream completes (line 179-181)
     // So items pushed after the final chunk should be drained and yielded

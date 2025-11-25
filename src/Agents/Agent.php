@@ -375,28 +375,21 @@ class Agent implements Pipeable
             'messages' => $this->memory->getMessages(),
         ];
 
-        $pipeline = $this->pipeline
+        return $this->pipeline
             ->enableStreaming($streaming)
             ->onStart(function (PipelineStart $event): void {
                 $this->withRuntimeConfig($event->config);
                 $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
             })
-            ->when($streaming, function (Pipeline $pipeline): Pipeline {
-                return $pipeline->onLastLLMStreamEnd(function (): void {
-                    $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
-                });
-            }, function (Pipeline $pipeline): Pipeline {
-                return $pipeline->onEnd(function (PipelineEnd $event): void {
-                    $this->withRuntimeConfig($event->config);
-                    $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
-                });
+            ->onEnd(function (PipelineEnd $event): void {
+                // $this->withRuntimeConfig($event->config);
+                $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
             })
             ->onError(function (PipelineError $event): void {
                 $this->withRuntimeConfig($event->config);
                 $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
-            });
-
-        return $pipeline->invoke($payload, $config);
+            })
+            ->invoke($payload, $config);
     }
 
     /**

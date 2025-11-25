@@ -6,7 +6,6 @@ namespace Cortex\Agents\Stages;
 
 use Closure;
 use Cortex\Pipeline;
-use Cortex\Agents\Data\Step;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Contracts\ChatMemory;

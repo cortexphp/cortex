@@ -9,8 +9,10 @@ use Cortex\Events\AgentEnd;
 use Cortex\Agents\Data\Step;
 use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
+use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\Events\AgentStepStart;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -637,9 +639,9 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
         ->and($endCalled)->toBe(1, 'AgentEnd should be dispatched exactly once');
 });
 
-test('it dispatches AgentStart and AgentEnd events only once when streaming with tool calls and multiple steps', function (): void {
+test('it dispatches AgentStart, AgentEnd, AgentStepStart, and AgentStepEnd events only once when streaming with tool calls and multiple steps', function (): void {
     // This test verifies that even with multiple steps (tool call + final response),
-    // AgentStart and AgentEnd are only dispatched once
+    // AgentStart, AgentEnd, AgentStepStart, and AgentStepEnd are only dispatched exactly once.
     $multiplyTool = tool(
         'multiply',
         'Multiply two numbers together',
@@ -666,6 +668,8 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
 
     $startCalled = 0;
     $endCalled = 0;
+    $stepStartCalled = 0;
+    $stepEndCalled = 0;
 
     $agent->onStart(function (AgentStart $event) use ($agent, &$startCalled): void {
         $startCalled++;
@@ -674,6 +678,16 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
 
     $agent->onEnd(function (AgentEnd $event) use ($agent, &$endCalled): void {
         $endCalled++;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $agent->onStepStart(function (AgentStepStart $event) use ($agent, &$stepStartCalled): void {
+        $stepStartCalled++;
+        expect($event->agent)->toBe($agent);
+    });
+
+    $agent->onStepEnd(function (AgentStepEnd $event) use ($agent, &$stepEndCalled): void {
+        $stepEndCalled++;
         expect($event->agent)->toBe($agent);
     });
 
@@ -695,7 +709,9 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
     // Verify final counts after stream is fully consumed
     expect($chunkCount)->toBeGreaterThan(0, 'Should have consumed some chunks')
         ->and($startCalled)->toBe(1, 'AgentStart should be dispatched exactly once even with multiple steps')
-        ->and($endCalled)->toBe(1, 'AgentEnd should be dispatched exactly once even with multiple steps');
+        ->and($endCalled)->toBe(1, 'AgentEnd should be dispatched exactly once even with multiple steps')
+        ->and($stepStartCalled)->toBe(2, 'AgentStepStart should be dispatched exactly twice even with multiple steps')
+        ->and($stepEndCalled)->toBe(2, 'AgentStepEnd should be dispatched exactly twice even with multiple steps');
 
     // Verify runtime config shows multiple steps
     $runtimeConfig = $agent->getRuntimeConfig();

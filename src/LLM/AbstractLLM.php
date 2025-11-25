@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\LLM;
 
 use Closure;
+use Generator;
 use BackedEnum;
 use Cortex\Pipeline;
 use Cortex\Support\Utils;
@@ -122,22 +123,38 @@ abstract class AbstractLLM implements LLM
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
             ? new ChatStreamResult(function () use ($result, $config, $next) {
-                foreach ($result->flatten(1) as $chunk) {
+                foreach ($result as $chunk) {
                     try {
                         $chunk = $next($chunk, $config);
 
-                        $config->dispatchEvent(
-                            event: new RuntimeConfigStreamChunk($config, $chunk),
-                            dispatchToGlobalDispatcher: false,
-                        );
-
-                        yield $chunk;
+                        yield from $this->flattenAndYield($chunk, $config, dispatchEvents: true);
                     } catch (OutputParserException) {
                         // Ignore any parsing errors and continue
                     }
                 }
             })
             : $next($result, $config);
+    }
+
+    protected function flattenAndYield(mixed $content, RuntimeConfig $config, bool $dispatchEvents = false): Generator
+    {
+        if ($content instanceof ChatStreamResult) {
+            // When flattening a nested stream, don't dispatch events here
+            // The inner stream's AbstractLLM already dispatched them
+            foreach ($content as $chunk) {
+                yield from $this->flattenAndYield($chunk, $config, dispatchEvents: false);
+            }
+        } else {
+            // Only dispatch events when we're at the top level (not flattening nested streams)
+            if ($dispatchEvents && $content instanceof ChatGenerationChunk) {
+                $config->dispatchEvent(
+                    event: new RuntimeConfigStreamChunk($config, $content),
+                    dispatchToGlobalDispatcher: false,
+                );
+            }
+
+            yield $content;
+        }
     }
 
     public function output(OutputParser $parser): Pipeline

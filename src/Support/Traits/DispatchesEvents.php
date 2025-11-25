@@ -61,8 +61,12 @@ trait DispatchesEvents
     /**
      * Register an instance-specific listener.
      */
-    public function on(string $eventClass, Closure $listener): static
+    public function on(string $eventClass, Closure $listener, bool $once = false): static
     {
+        if ($once && $this->hasListener($eventClass)) {
+            return $this;
+        }
+
         if (! isset($this->instanceListeners[$eventClass])) {
             $this->instanceListeners[$eventClass] = [];
         }
@@ -70,6 +74,19 @@ trait DispatchesEvents
         $this->instanceListeners[$eventClass][] = $listener;
 
         return $this;
+    }
+
+    public function hasListener(string $eventClass): bool
+    {
+        return isset($this->instanceListeners[$eventClass]) && count($this->instanceListeners[$eventClass]) > 0;
+    }
+
+    /**
+     * Register an instance-specific listener only if it hasn't been registered yet.
+     */
+    public function once(string $eventClass, Closure $listener): static
+    {
+        return $this->on($eventClass, $listener, once: true);
     }
 
     /**
