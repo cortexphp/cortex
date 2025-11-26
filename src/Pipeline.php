@@ -116,6 +116,8 @@ class Pipeline implements Pipeable
     {
         $config ??= new RuntimeConfig();
 
+        $config->setStreaming($this->streaming);
+
         $this->dispatchEvent(new PipelineStart($this, $payload, $config));
 
         try {

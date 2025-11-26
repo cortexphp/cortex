@@ -626,6 +626,7 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
     // Consume chunks one by one to simulate real streaming consumption
     $chunkCount = 0;
     foreach ($result as $chunk) {
+        dump($chunk->type->value);
         $chunkCount++;
         // Verify events haven't been called multiple times during consumption
         expect($startCalled)->toBeLessThanOrEqual(1, sprintf('AgentStart should not be called more than once, but was called %d times after %d chunks', $startCalled, $chunkCount));

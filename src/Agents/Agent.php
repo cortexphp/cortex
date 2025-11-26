@@ -107,43 +107,6 @@ class Agent implements Pipeable
         $this->pipeline = $this->buildPipeline();
     }
 
-    public function buildPipeline(): Pipeline
-    {
-        $tools = Utils::toToolCollection($this->getTools());
-        $executionStages = $this->executionStages();
-
-        $pipeline = new Pipeline(
-            new TrackAgentStart($this),
-            ...$executionStages,
-        );
-
-        return $pipeline->when(
-            $tools->isNotEmpty(),
-            fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
-                new HandleToolCalls($tools, $this->memory, $executionStages, $this->maxSteps),
-            ),
-        );
-    }
-
-    /**
-     * Get the execution stages that will be used to generate the output.
-     * These stages are executed once initially, and then re-executed by HandleToolCalls
-     * when tool calls are made.
-     *
-     * @return array<\Cortex\Contracts\Pipeable|\Closure>
-     */
-    protected function executionStages(): array
-    {
-        return [
-            new TrackAgentStepStart($this),
-            $this->prompt,
-            $this->llm,
-            new AddMessageToMemory($this->memory),
-            new AppendUsage(),
-            new TrackAgentStepEnd($this),
-        ];
-    }
-
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
@@ -338,6 +301,43 @@ class Agent implements Pipeable
         $this->output = self::buildOutput($output);
 
         return $this->withLLM($this->llm);
+    }
+
+    protected function buildPipeline(): Pipeline
+    {
+        $tools = Utils::toToolCollection($this->getTools());
+        $executionStages = $this->executionStages();
+
+        $pipeline = new Pipeline(
+            new TrackAgentStart($this),
+            ...$executionStages,
+        );
+
+        return $pipeline->when(
+            $tools->isNotEmpty(),
+            fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
+                new HandleToolCalls($tools, $this->memory, $executionStages, $this->maxSteps),
+            ),
+        );
+    }
+
+    /**
+     * Get the execution stages that will be used to generate the output.
+     * These stages are executed once initially, and then re-executed by HandleToolCalls
+     * when tool calls are made.
+     *
+     * @return array<\Cortex\Contracts\Pipeable|\Closure>
+     */
+    protected function executionStages(): array
+    {
+        return [
+            new TrackAgentStepStart($this),
+            $this->prompt,
+            $this->llm,
+            new AddMessageToMemory($this->memory),
+            new AppendUsage(),
+            new TrackAgentStepEnd($this),
+        ];
     }
 
     /**
