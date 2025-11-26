@@ -182,7 +182,8 @@ trait MapsStreamResponse
                     : null;
 
                 $chatGenerationChunk = new ChatGenerationChunk(
-                    id: $responseId ?? 'unknown',
+                    type: $chunkType,
+                    id: $responseId,
                     message: new AssistantMessage(
                         content: $currentDelta,
                         toolCalls: $accumulatedToolCalls,
@@ -198,7 +199,6 @@ trait MapsStreamResponse
                     createdAt: $responseCreatedAt !== null
                         ? DateTimeImmutable::createFromFormat('U', (string) $responseCreatedAt)
                         : new DateTimeImmutable(),
-                    type: $chunkType,
                     finishReason: $finishReason,
                     usage: $responseUsage,
                     contentSoFar: $contentSoFar,

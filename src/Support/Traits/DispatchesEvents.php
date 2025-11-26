@@ -78,7 +78,8 @@ trait DispatchesEvents
 
     public function hasListener(string $eventClass): bool
     {
-        return isset($this->instanceListeners[$eventClass]) && count($this->instanceListeners[$eventClass]) > 0;
+        return isset($this->instanceListeners[$eventClass])
+            && count($this->instanceListeners[$eventClass]) > 0;
     }
 
     /**

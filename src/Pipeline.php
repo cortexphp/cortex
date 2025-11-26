@@ -43,6 +43,20 @@ class Pipeline implements Pipeable
 
     protected bool $streaming = false;
 
+    /**
+     * The exception handler callbacks.
+     *
+     * @var array<\Closure(\Throwable, \Cortex\Pipeline\RuntimeConfig): mixed>
+     */
+    protected array $catchCallbacks = [];
+
+    /**
+     * The finally callback.
+     *
+     * @var null|\Closure(\Cortex\Pipeline\RuntimeConfig, mixed, \Cortex\Pipeline): void
+     */
+    protected ?Closure $finally = null;
+
     public function __construct(Pipeable|Closure ...$stages)
     {
         $this->stages = $stages;
@@ -61,6 +75,20 @@ class Pipeline implements Pipeable
         $this->stages[] = is_array($stage)
             ? new ParallelGroup(...$stage)
             : $stage;
+
+        return $this;
+    }
+
+    /**
+     * Pipe multiple stages into the pipeline.
+     *
+     * @param array<\Cortex\Contracts\Pipeable|\Closure> $stages
+     */
+    public function pipeMany(Pipeable|Closure ...$stages): self
+    {
+        foreach ($stages as $stage) {
+            $this->pipe($stage);
+        }
 
         return $this;
     }
@@ -96,10 +124,18 @@ class Pipeline implements Pipeable
         } catch (Throwable $e) {
             $this->dispatchEvent(new PipelineError($this, $payload, $config, $e));
 
+            foreach ($this->catchCallbacks as $callback) {
+                $callback($e, $config->setException($e));
+            }
+
             throw $e;
+        } finally {
+            if ($this->finally !== null) {
+                ($this->finally)($config, $payload, $this);
+            }
         }
 
-        $this->dispatchEvent(new PipelineEnd($this, $payload, $config, $result));
+        $this->dispatchEvent(new PipelineEnd($this, $payload, $config, $result ?? null));
 
         return $result;
     }
@@ -199,6 +235,32 @@ class Pipeline implements Pipeable
     }
 
     /**
+     * Register a callback to catch exceptions during pipeline execution.
+     * The callback receives the exception and RuntimeConfig instance.
+     * Multiple callbacks can be registered and will all be called when an exception occurs.
+     *
+     * @param \Closure(\Throwable, \Cortex\Pipeline\RuntimeConfig): mixed $callback
+     */
+    public function catch(Closure $callback): self
+    {
+        $this->catchCallbacks[] = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Register a callback to run when the pipeline finally completes.
+     *
+     * @param \Closure(\Cortex\Pipeline\RuntimeConfig, mixed, \Cortex\Pipeline): void $callback
+     */
+    public function finally(Closure $callback): self
+    {
+        $this->finally = $callback;
+
+        return $this;
+    }
+
+    /**
      * Register a listener for when a stage starts in this pipeline.
      */
     public function onStageStart(Closure $listener): self
@@ -253,7 +315,15 @@ class Pipeline implements Pipeable
             } catch (Throwable $e) {
                 $this->dispatchEvent(new StageError($this, $stage, $payload, $config, $e));
 
+                foreach ($this->catchCallbacks as $callback) {
+                    $callback($e, $config->setException($e));
+                }
+
                 throw $e;
+            } finally {
+                if ($this->finally !== null) {
+                    ($this->finally)($config, $payload, $this);
+                }
             }
         };
     }

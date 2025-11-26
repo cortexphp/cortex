@@ -16,7 +16,6 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ToolConfig;
-use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
@@ -146,15 +145,14 @@ abstract class AbstractLLM implements LLM
                 yield from $this->flattenAndYield($chunk, $config, dispatchEvents: false);
             }
         } else {
+            $shouldDispatchEvent = $dispatchEvents && $content instanceof ChatGenerationChunk;
             // Dispatch events at the right time based on chunk type:
             // - "Start" events should fire BEFORE the chunk is yielded (so listeners can prepare/initialize)
             // - "End" events should fire AFTER the chunk is yielded (so consumers see the chunk first)
             // - Other events fire before yielding (default behavior)
-            $shouldDispatchAfterYield = $dispatchEvents
-                && $content instanceof ChatGenerationChunk
-                && $this->shouldDispatchEventAfterYield($content);
+            $shouldDispatchAfterYield = $shouldDispatchEvent && $content->type->isEnd();
 
-            if ($dispatchEvents && $content instanceof ChatGenerationChunk && ! $shouldDispatchAfterYield) {
+            if ($shouldDispatchEvent && ! $shouldDispatchAfterYield) {
                 $config->dispatchEvent(
                     event: new RuntimeConfigStreamChunk($config, $content),
                     dispatchToGlobalDispatcher: false,
@@ -163,30 +161,13 @@ abstract class AbstractLLM implements LLM
 
             yield $content;
 
-            if ($shouldDispatchAfterYield) {
+            if ($shouldDispatchEvent && $shouldDispatchAfterYield) {
                 $config->dispatchEvent(
                     event: new RuntimeConfigStreamChunk($config, $content),
                     dispatchToGlobalDispatcher: false,
                 );
             }
         }
-    }
-
-    /**
-     * Determine if the event for this chunk should be dispatched after yielding.
-     * "End" type chunks should dispatch after yielding so consumers receive the chunk first.
-     */
-    protected function shouldDispatchEventAfterYield(ChatGenerationChunk $chunk): bool
-    {
-        return match ($chunk->type) {
-            ChunkType::MessageEnd,
-            ChunkType::TextEnd,
-            ChunkType::ReasoningEnd,
-            ChunkType::ToolInputEnd,
-            ChunkType::ToolOutputEnd,
-            ChunkType::StepEnd => true,
-            default => false,
-        };
     }
 
     public function output(OutputParser $parser): Pipeline

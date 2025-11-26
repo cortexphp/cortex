@@ -8,10 +8,10 @@ use Closure;
 use Cortex\Agents\Agent;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\Events\AgentStepStart;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\LLM\Data\Messages\AssistantMessage;
 
 class TrackAgentStepStart implements Pipeable
 {
@@ -29,11 +29,11 @@ class TrackAgentStepStart implements Pipeable
             $config->context->addInitialStep();
         }
 
-        $config->stream->push(new ChatGenerationChunk(
-            id: 'step-start',
-            message: new AssistantMessage(),
-            type: ChunkType::StepStart,
-        ));
+        if ($config->streaming) {
+            $config->stream->push(new ChatGenerationChunk(ChunkType::StepStart));
+        } else {
+            $this->agent->dispatchEvent(new AgentStepStart($this->agent, $config));
+        }
 
         return $next($payload, $config);
     }

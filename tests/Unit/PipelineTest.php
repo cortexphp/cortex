@@ -6,6 +6,7 @@ namespace Cortex\Tests\Unit;
 
 use Closure;
 use Exception;
+use Throwable;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
 use Cortex\Attributes\Tool;
@@ -516,6 +517,107 @@ test('pipeline instance-specific stage error listeners work correctly', function
     }
 
     expect($stageErrorCalled)->toBeTrue();
+});
+
+test('pipeline catch method receives exception and RuntimeConfig', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => throw new Exception('Test error'),
+    );
+
+    $catchCalled = false;
+    $receivedException = null;
+    $receivedConfig = null;
+
+    $pipeline->catch(function (Throwable $exception, RuntimeConfig $config) use (&$catchCalled, &$receivedException, &$receivedConfig): void {
+        $catchCalled = true;
+        $receivedException = $exception;
+        $receivedConfig = $config;
+    });
+
+    $config = new RuntimeConfig();
+
+    try {
+        $pipeline->invoke('test', $config);
+    } catch (Exception $e) {
+        expect($e->getMessage())->toBe('Test error');
+    }
+
+    expect($catchCalled)->toBeTrue();
+    expect($receivedException)->not->toBeNull();
+
+    if ($receivedException !== null) {
+        expect($receivedException)->toBeInstanceOf(Exception::class);
+        expect($receivedException->getMessage())->toBe('Test error');
+    }
+
+    expect($receivedConfig)->toBe($config);
+});
+
+test('pipeline catch method works for stage-level exceptions', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => $next($payload, $config),
+        fn($payload, RuntimeConfig $config, $next) => throw new Exception('Stage error'),
+    );
+
+    $catchCalled = false;
+    $receivedException = null;
+    $receivedConfig = null;
+
+    $pipeline->catch(function (Throwable $exception, RuntimeConfig $config) use (&$catchCalled, &$receivedException, &$receivedConfig): void {
+        $catchCalled = true;
+        $receivedException = $exception;
+        $receivedConfig = $config;
+    });
+
+    $config = new RuntimeConfig();
+
+    try {
+        $pipeline->invoke('test', $config);
+    } catch (Exception $e) {
+        expect($e->getMessage())->toBe('Stage error');
+    }
+
+    expect($catchCalled)->toBeTrue();
+    expect($receivedException)->not->toBeNull();
+
+    if ($receivedException !== null) {
+        expect($receivedException)->toBeInstanceOf(Exception::class);
+        expect($receivedException->getMessage())->toBe('Stage error');
+    }
+
+    expect($receivedConfig)->toBe($config);
+});
+
+test('pipeline catch method can register multiple callbacks', function (): void {
+    $pipeline = new Pipeline(
+        fn($payload, RuntimeConfig $config, $next) => throw new Exception('Test error'),
+    );
+
+    $catch1Called = false;
+    $catch2Called = false;
+    $catch3Called = false;
+
+    $pipeline
+        ->catch(function (Throwable $exception, RuntimeConfig $config) use (&$catch1Called): void {
+            $catch1Called = true;
+        })
+        ->catch(function (Throwable $exception, RuntimeConfig $config) use (&$catch2Called): void {
+            $catch2Called = true;
+        })
+        ->catch(function (Throwable $exception, RuntimeConfig $config) use (&$catch3Called): void {
+            $catch3Called = true;
+        });
+
+    try {
+        $pipeline->invoke('test');
+    } catch (Exception $e) {
+        expect($e->getMessage())->toBe('Test error');
+    }
+
+    // All catch callbacks should be called
+    expect($catch1Called)->toBeTrue();
+    expect($catch2Called)->toBeTrue();
+    expect($catch3Called)->toBeTrue();
 });
 
 test('multiple pipeline instances have separate listeners', function (): void {

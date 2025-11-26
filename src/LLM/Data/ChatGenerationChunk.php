@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
+use Throwable;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Cortex\LLM\Enums\ChunkType;
@@ -20,9 +21,9 @@ readonly class ChatGenerationChunk implements Arrayable
      * @param array<string, mixed>|null $rawChunk
      */
     public function __construct(
-        public string $id,
-        public AssistantMessage $message,
         public ChunkType $type,
+        public ?string $id = null,
+        public AssistantMessage $message = new AssistantMessage(),
         public DateTimeInterface $createdAt = new DateTimeImmutable(),
         public ?FinishReason $finishReason = null,
         public ?Usage $usage = null,
@@ -31,6 +32,8 @@ readonly class ChatGenerationChunk implements Arrayable
         public mixed $parsedOutput = null,
         public ?string $outputParserError = null,
         public ?array $rawChunk = null,
+        public ?Throwable $exception = null,
+        public array $metadata = [],
     ) {}
 
     public function content(): mixed
@@ -46,9 +49,9 @@ readonly class ChatGenerationChunk implements Arrayable
     public function cloneWithParsedOutput(mixed $parsedOutput): self
     {
         return new self(
+            $this->type,
             $this->id,
             $this->message,
-            $this->type,
             $this->createdAt,
             $this->finishReason,
             $this->usage,
@@ -73,6 +76,8 @@ readonly class ChatGenerationChunk implements Arrayable
             'output_parser_error' => $this->outputParserError,
             'created_at' => $this->createdAt,
             'raw_chunk' => $this->rawChunk,
+            'exception' => $this->exception?->getMessage(),
+            'metadata' => $this->metadata,
         ];
     }
 }

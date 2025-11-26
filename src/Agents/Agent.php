@@ -36,7 +36,9 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Agents\Stages\HandleToolCalls;
+use Cortex\Agents\Stages\TrackAgentStart;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\Agents\Stages\TrackAgentStepEnd;
@@ -69,8 +71,6 @@ class Agent implements Pipeable
 
     protected Pipeline $pipeline;
 
-    protected ?RuntimeConfig $runtimeConfig = null;
-
     /**
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $output
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
@@ -89,6 +89,7 @@ class Agent implements Pipeable
         protected array $initialPromptVariables = [],
         protected int $maxSteps = 5,
         protected bool $strict = true,
+        protected ?RuntimeConfig $runtimeConfig = null,
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
         $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
@@ -103,21 +104,25 @@ class Agent implements Pipeable
             $this->outputMode,
             $this->strict,
         );
-        $this->pipeline = $this->pipeline();
+        $this->pipeline = $this->buildPipeline();
     }
 
-    public function pipeline(): Pipeline
+    public function buildPipeline(): Pipeline
     {
         $tools = Utils::toToolCollection($this->getTools());
         $executionStages = $this->executionStages();
 
-        return new Pipeline(...$executionStages)
-            ->when(
-                $tools->isNotEmpty(),
-                fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
-                    new HandleToolCalls($tools, $this->memory, $executionStages, $this->maxSteps),
-                ),
-            );
+        $pipeline = new Pipeline(
+            new TrackAgentStart($this),
+            ...$executionStages,
+        );
+
+        return $pipeline->when(
+            $tools->isNotEmpty(),
+            fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
+                new HandleToolCalls($tools, $this->memory, $executionStages, $this->maxSteps),
+            ),
+        );
     }
 
     /**
@@ -302,13 +307,11 @@ class Agent implements Pipeable
     }
 
     /**
-     * Convenience method to listen for chunks of the LLM stream.
+     * Register a listener for the stream chunks of the agent.
      */
     public function onChunk(Closure $listener): self
     {
-        $this->llm->onStream($listener);
-
-        return $this;
+        return $this->on(AgentStreamChunk::class, $listener);
     }
 
     public function withLLM(LLMContract|string|null $llm): self
@@ -349,16 +352,25 @@ class Agent implements Pipeable
         ?RuntimeConfig $config = null,
         bool $streaming = false,
     ): ChatResult|ChatStreamResult {
-        $config ??= new RuntimeConfig();
+        $config ??= $this->runtimeConfig ?? new RuntimeConfig();
+        $this->withRuntimeConfig($config);
 
         if ($streaming) {
             $config->onStreamChunk(function (RuntimeConfigStreamChunk $event): void {
+                $this->withRuntimeConfig($event->config);
                 $this->dispatchEvent(new AgentStreamChunk($this, $event->chunk, $event->config));
 
-                if ($event->chunk->type === ChunkType::StepStart) {
-                    $this->dispatchEvent(new AgentStepStart($this, $event->config));
-                } elseif ($event->chunk->type === ChunkType::StepEnd) {
-                    $this->dispatchEvent(new AgentStepEnd($this, $event->config));
+                $event = match ($event->chunk->type) {
+                    ChunkType::StepStart => new AgentStepStart($this, $event->config),
+                    ChunkType::StepEnd => new AgentStepEnd($this, $event->config),
+                    ChunkType::RunStart => new AgentStart($this, $event->config),
+                    ChunkType::RunEnd => new AgentEnd($this, $event->config),
+                    ChunkType::Error => new AgentStepError($this, $event->config->exception),
+                    default => null,
+                };
+
+                if ($event !== null) {
+                    $this->dispatchEvent($event);
                 }
             });
         }
@@ -379,18 +391,24 @@ class Agent implements Pipeable
             ->enableStreaming($streaming)
             ->onStart(function (PipelineStart $event): void {
                 $this->withRuntimeConfig($event->config);
-                $this->dispatchEvent(new AgentStart($this, $this->runtimeConfig));
             })
-            ->onEnd(function (PipelineEnd $event): void {
-                if (! $event->pipeline->isStreaming()) {
-                    $this->withRuntimeConfig($event->config);
-                }
-
-                $this->dispatchEvent(new AgentEnd($this, $this->runtimeConfig));
-            })
-            ->onError(function (PipelineError $event): void {
+            ->onEnd(function (PipelineEnd $event) use ($streaming): void {
                 $this->withRuntimeConfig($event->config);
-                $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
+
+                if ($streaming) {
+                    $event->config->stream->push(new ChatGenerationChunk(ChunkType::RunEnd));
+                } else {
+                    $this->dispatchEvent(new AgentEnd($this, $event->config));
+                }
+            })
+            ->onError(function (PipelineError $event) use ($streaming): void {
+                $this->withRuntimeConfig($event->config);
+
+                if ($streaming) {
+                    $event->config->stream->push(new ChatGenerationChunk(ChunkType::Error));
+                } else {
+                    $this->dispatchEvent(new AgentStepError($this, $event->config->exception, $event->config));
+                }
             })
             ->invoke($payload, $config);
     }

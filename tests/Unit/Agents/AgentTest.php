@@ -525,8 +525,7 @@ test('it interleaves step start and end chunks with LLM stream chunks', function
     // Verify StepEnd is the last chunk
     $lastChunk = $chunks[count($chunks) - 1];
     expect($lastChunk)->toBeInstanceOf(ChatGenerationChunk::class)
-        ->and($lastChunk->type)->toBe(ChunkType::StepEnd)
-        ->and($lastChunk->id)->toBe('step-end');
+        ->and($lastChunk->type)->toBe(ChunkType::StepEnd);
 
     // Verify there are LLM chunks between StepStart and StepEnd
     $llmChunks = array_filter($chunks, fn(ChatGenerationChunk $chunk): bool => $chunk->type !== ChunkType::StepStart && $chunk->type !== ChunkType::StepEnd);

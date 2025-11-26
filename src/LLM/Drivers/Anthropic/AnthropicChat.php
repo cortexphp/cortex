@@ -275,7 +275,8 @@ class AnthropicChat extends AbstractLLM
                 }
 
                 $chunk = new ChatGenerationChunk(
-                    id: $messageId ?? 'unknown',
+                    type: ChunkType::TextDelta,
+                    id: $messageId,
                     message: new AssistantMessage(
                         content: $chunkDelta,
                         toolCalls: $accumulatedToolCallsSoFar,
@@ -287,8 +288,7 @@ class AnthropicChat extends AbstractLLM
                             usage: $usage,
                         ),
                     ),
-                    createdAt: new DateTimeImmutable(),
-                    type: ChunkType::TextDelta, // TODO
+                    createdAt: new DateTimeImmutable(), // TODO
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,

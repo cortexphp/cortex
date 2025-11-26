@@ -14,6 +14,7 @@ use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
+use Cortex\Events\AgentStreamChunk;
 
 class AgentsController extends Controller
 {
@@ -22,23 +23,23 @@ class AgentsController extends Controller
         try {
             $agent = Cortex::agent($agent);
             $agent->onStart(function (AgentStart $event): void {
-                // dump('-- agent start');
+                dump('-- agent start');
             });
             $agent->onEnd(function (AgentEnd $event): void {
-                // dump('-- agent end');
+                dump('-- agent end');
             });
 
             $agent->onStepStart(function (AgentStepStart $event): void {
-                // dump(
-                //     sprintf('---- step %d start', $event->config?->context?->getCurrentStepNumber()),
-                //     // $event->config?->context->toArray(),
-                // );
+                dump(
+                    sprintf('---- step %d start', $event->config?->context?->getCurrentStepNumber()),
+                    // $event->config?->context->toArray(),
+                );
             });
             $agent->onStepEnd(function (AgentStepEnd $event): void {
-                // dump(
-                //     sprintf('---- step %d end', $event->config?->context?->getCurrentStepNumber()),
-                //     // $event->config?->toArray(),
-                // );
+                dump(
+                    sprintf('---- step %d end', $event->config?->context?->getCurrentStepNumber()),
+                    // $event->config?->toArray(),
+                );
             });
             $agent->onStepError(function (AgentStepError $event): void {
                 // dump(sprintf('step error: %d', $event->config?->context?->getCurrentStepNumber()));
@@ -53,13 +54,13 @@ class AgentsController extends Controller
             ], 500);
         }
 
-        // dd([
-        //     'result' => $result->toArray(),
-        //     // 'config' => $agent->getRuntimeConfig()?->toArray(),
-        //     'memory' => $agent->getMemory()->getMessages()->toArray(),
-        //     'steps' => $agent->getSteps()->toArray(),
-        //     'total_usage' => $agent->getTotalUsage()->toArray(),
-        // ]);
+        dd([
+            'result' => $result->toArray(),
+            // 'config' => $agent->getRuntimeConfig()?->toArray(),
+            'memory' => $agent->getMemory()->getMessages()->toArray(),
+            'steps' => $agent->getSteps()->toArray(),
+            'total_usage' => $agent->getTotalUsage()->toArray(),
+        ]);
 
         return response()->json([
             'result' => $result,
@@ -74,30 +75,30 @@ class AgentsController extends Controller
     {
         $agent = Cortex::agent($agent);
         $agent->onStart(function (AgentStart $event): void {
-            dump('---- agent start ----');
+            dump('---- AGENT START ----');
         });
         $agent->onEnd(function (AgentEnd $event): void {
-            dump('---- agent end ----');
+            dump('---- AGENT END ----');
         });
         $agent->onStepStart(function (AgentStepStart $event): void {
-            dump('-- step start --');
+            dump('-- STEP START --');
         });
         $agent->onStepEnd(function (AgentStepEnd $event): void {
-            dump('-- step end --');
+            dump('-- STEP END --');
         });
         $agent->onStepError(function (AgentStepError $event): void {
-            dump('-- step error --');
+            dump('-- STEP ERROR --');
         });
-        // $agent->onChunk(function (ChatModelStream $event): void {
-        // dump($event->chunk->type->value);
-        // $toolCalls = $event->chunk->message->toolCalls;
+        $agent->onChunk(function (AgentStreamChunk $event): void {
+            // dump($event->chunk->type->value);
+            // $toolCalls = $event->chunk->message->toolCalls;
 
-        // if ($toolCalls !== null) {
-        //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
-        // } else {
-        //     dump(sprintf('chunk: %s', $event->chunk->message->content));
-        // }
-        // });
+            // if ($toolCalls !== null) {
+            //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
+            // } else {
+            //     dump(sprintf('chunk: %s', $event->chunk->message->content));
+            // }
+        });
         $result = $agent->stream(input: $request->all());
 
         // dd(iterator_to_array($result, false));

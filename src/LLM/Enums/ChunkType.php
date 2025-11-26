@@ -48,6 +48,10 @@ enum ChunkType: string
     /** Contains the result of tool execution. */
     case ToolOutputEnd = 'tool_output_end';
 
+    case RunStart = 'run_start';
+
+    case RunEnd = 'run_end';
+
     /** A part indicating the start of a step. */
     case StepStart = 'step_start';
 
@@ -62,10 +66,38 @@ enum ChunkType: string
 
     public function isText(): bool
     {
-        return in_array($this, [
+        return match ($this) {
             self::TextStart,
-            self::TextDelta,
+            self::TextDelta => true,
+            self::TextEnd => true,
+            default => false,
+        };
+    }
+
+    public function isStart(): bool
+    {
+        return match ($this) {
+            self::MessageStart,
+            self::TextStart,
+            self::ReasoningStart,
+            self::ToolInputStart,
+            self::RunStart,
+            self::StepStart => true,
+            default => false,
+        };
+    }
+
+    public function isEnd(): bool
+    {
+        return match ($this) {
+            self::MessageEnd,
             self::TextEnd,
-        ], true);
+            self::ReasoningEnd,
+            self::ToolInputEnd,
+            self::ToolOutputEnd,
+            self::RunEnd,
+            self::StepEnd => true,
+            default => false,
+        };
     }
 }
