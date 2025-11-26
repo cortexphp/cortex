@@ -145,6 +145,7 @@ trait MapsStreamResponse
                 }
 
                 $chatGenerationChunk = new ChatGenerationChunk(
+                    type: $chunkType,
                     id: $chunk->id,
                     message: new AssistantMessage(
                         content: $choice->delta->content ?? null,
@@ -158,7 +159,6 @@ trait MapsStreamResponse
                         ),
                     ),
                     createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
-                    type: $chunkType,
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,

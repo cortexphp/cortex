@@ -47,7 +47,7 @@ class GenericAgentBuilder extends AbstractAgentBuilder
         return $this->toolChoice;
     }
 
-    public function output(): ObjectSchema|string|null
+    public function output(): ObjectSchema|array|string|null
     {
         return $this->output;
     }
@@ -74,6 +74,12 @@ class GenericAgentBuilder extends AbstractAgentBuilder
     public function initialPromptVariables(): array
     {
         return $this->initialPromptVariables;
+    }
+
+    #[Override]
+    public function middleware(): array
+    {
+        return $this->middleware;
     }
 
     public function withName(string $name): self

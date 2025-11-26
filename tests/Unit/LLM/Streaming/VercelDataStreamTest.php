@@ -26,10 +26,10 @@ beforeEach(function (): void {
 
 it('maps MessageStart chunk to start type with messageId', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageStart,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -40,10 +40,10 @@ it('maps MessageStart chunk to start type with messageId', function (): void {
 
 it('maps MessageEnd chunk to finish type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -58,10 +58,10 @@ it('maps TextStart chunk to text-start type with id', function (): void {
         provider: ModelProvider::OpenAI,
     );
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextStart,
         id: 'msg_123',
         message: new AssistantMessage(content: '', metadata: $metadata),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextStart,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -72,10 +72,10 @@ it('maps TextStart chunk to text-start type with id', function (): void {
 
 it('maps TextDelta chunk to text-delta type with delta and id', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Hello, '),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -88,10 +88,10 @@ it('maps TextDelta chunk to text-delta type with delta and id', function (): voi
 
 it('maps TextEnd chunk to text-end type with id', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -102,10 +102,10 @@ it('maps TextEnd chunk to text-end type with id', function (): void {
 
 it('maps ReasoningStart chunk to reasoning-start type with id', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ReasoningStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ReasoningStart,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -116,10 +116,10 @@ it('maps ReasoningStart chunk to reasoning-start type with id', function (): voi
 
 it('maps ReasoningDelta chunk to reasoning-delta type with delta', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ReasoningDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Thinking step 1...'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ReasoningDelta,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -132,10 +132,10 @@ it('maps ReasoningDelta chunk to reasoning-delta type with delta', function (): 
 
 it('maps ReasoningEnd chunk to reasoning-end type with id', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ReasoningEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ReasoningEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -146,10 +146,10 @@ it('maps ReasoningEnd chunk to reasoning-end type with id', function (): void {
 
 it('maps ToolInputStart chunk to tool-input-start type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ToolInputStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ToolInputStart,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -159,10 +159,10 @@ it('maps ToolInputStart chunk to tool-input-start type', function (): void {
 
 it('maps ToolInputDelta chunk to tool-input-delta type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ToolInputDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ToolInputDelta,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -172,10 +172,10 @@ it('maps ToolInputDelta chunk to tool-input-delta type', function (): void {
 
 it('maps ToolInputEnd chunk to tool-input-available type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ToolInputEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ToolInputEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -185,10 +185,10 @@ it('maps ToolInputEnd chunk to tool-input-available type', function (): void {
 
 it('maps ToolOutputEnd chunk to tool-output-available type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ToolOutputEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ToolOutputEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -198,10 +198,10 @@ it('maps ToolOutputEnd chunk to tool-output-available type', function (): void {
 
 it('maps StepStart chunk to start-step type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::StepStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::StepStart,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -211,10 +211,10 @@ it('maps StepStart chunk to start-step type', function (): void {
 
 it('maps StepEnd chunk to finish-step type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::StepEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::StepEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -224,10 +224,10 @@ it('maps StepEnd chunk to finish-step type', function (): void {
 
 it('maps Error chunk to error type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::Error,
         id: 'msg_123',
         message: new AssistantMessage(content: 'An error occurred'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::Error,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -238,10 +238,10 @@ it('maps Error chunk to error type', function (): void {
 
 it('maps SourceDocument chunk to source-document type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::SourceDocument,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::SourceDocument,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -251,10 +251,10 @@ it('maps SourceDocument chunk to source-document type', function (): void {
 
 it('maps File chunk to file type', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::File,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::File,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -276,10 +276,10 @@ it('includes tool calls in payload when present', function (): void {
     $toolCalls = new ToolCallCollection([$toolCall]);
 
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ToolInputEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: '', toolCalls: $toolCalls),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ToolInputEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -298,10 +298,10 @@ it('includes usage information when available', function (): void {
     );
 
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         usage: $usage,
     );
 
@@ -315,10 +315,10 @@ it('includes usage information when available', function (): void {
 
 it('includes finish reason for final chunks', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         finishReason: FinishReason::Stop,
         isFinal: true,
     );
@@ -330,10 +330,10 @@ it('includes finish reason for final chunks', function (): void {
 
 it('does not include finish reason for non-final chunks', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Hello'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
         finishReason: null,
         isFinal: false,
     );
@@ -350,10 +350,10 @@ it('uses metadata id over chunk id for text blocks when available', function ():
         provider: ModelProvider::OpenAI,
     );
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_chunk_id',
         message: new AssistantMessage(content: 'test', metadata: $metadata),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -363,10 +363,10 @@ it('uses metadata id over chunk id for text blocks when available', function ():
 
 it('falls back to chunk id when metadata id is not available', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_chunk_id',
         message: new AssistantMessage(content: 'test'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -376,10 +376,10 @@ it('falls back to chunk id when metadata id is not available', function (): void
 
 it('does not add content key when delta is present', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Hello'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -390,10 +390,10 @@ it('does not add content key when delta is present', function (): void {
 
 it('adds content key when delta is not present and content is available', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Full message'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -404,10 +404,10 @@ it('adds content key when delta is not present and content is available', functi
 
 it('does not add content or delta when content is null', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageStart,
         id: 'msg_123',
         message: new AssistantMessage(),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageStart,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -419,16 +419,16 @@ it('does not add content or delta when content is null', function (): void {
 it('returns streamResponse closure that can be invoked', function (): void {
     $chunks = [
         new ChatGenerationChunk(
+            type: ChunkType::MessageStart,
             id: 'msg_123',
             message: new AssistantMessage(content: ''),
             createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-            type: ChunkType::MessageStart,
         ),
         new ChatGenerationChunk(
+            type: ChunkType::TextDelta,
             id: 'msg_123',
             message: new AssistantMessage(content: 'Hello'),
             createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-            type: ChunkType::TextDelta,
         ),
     ];
 
@@ -469,10 +469,10 @@ it('handles multiple tool calls in a single chunk', function (): void {
     $toolCalls = new ToolCallCollection([$toolCall1, $toolCall2]);
 
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ToolInputEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: '', toolCalls: $toolCalls),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ToolInputEnd,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -485,10 +485,10 @@ it('handles multiple tool calls in a single chunk', function (): void {
 
 it('includes finish reason stop correctly', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         finishReason: FinishReason::Stop,
         isFinal: true,
     );
@@ -500,10 +500,10 @@ it('includes finish reason stop correctly', function (): void {
 
 it('includes finish reason length correctly', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         finishReason: FinishReason::Length,
         isFinal: true,
     );
@@ -515,10 +515,10 @@ it('includes finish reason length correctly', function (): void {
 
 it('includes finish reason tool_calls correctly', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         finishReason: FinishReason::ToolCalls,
         isFinal: true,
     );
@@ -530,10 +530,10 @@ it('includes finish reason tool_calls correctly', function (): void {
 
 it('includes finish reason content_filter correctly', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         finishReason: FinishReason::ContentFilter,
         isFinal: true,
     );
@@ -545,10 +545,10 @@ it('includes finish reason content_filter correctly', function (): void {
 
 it('handles unknown chunk types by using the enum value', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::Done,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::Done,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -558,17 +558,17 @@ it('handles unknown chunk types by using the enum value', function (): void {
 
 it('only includes messageId for MessageStart events', function (): void {
     $startChunk = new ChatGenerationChunk(
+        type: ChunkType::MessageStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageStart,
     );
 
     $deltaChunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: 'text'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
     );
 
     $startPayload = $this->stream->mapChunkToPayload($startChunk);

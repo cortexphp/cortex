@@ -46,9 +46,9 @@ interface AgentBuilder
     /**
      * Specify the output schema or class string that the LLM should output.
      *
-     * @return class-string<\BackedEnum>|class-string|\Cortex\JsonSchema\Types\ObjectSchema|null
+     * @return class-string<\BackedEnum>|class-string|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null
      */
-    public function output(): ObjectSchema|string|null;
+    public function output(): ObjectSchema|array|string|null;
 
     /**
      * Specify the structured output mode for the agent.
@@ -76,6 +76,13 @@ interface AgentBuilder
      * Specify the memory store for the agent.
      */
     public function memoryStore(): ?Store;
+
+    /**
+     * Specify the middleware for the agent.
+     *
+     * @return array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware>
+     */
+    public function middleware(): array;
 
     /**
      * Build the agent instance using the methods defined in this class.

@@ -22,10 +22,10 @@ beforeEach(function (): void {
 
 it('maps MessageStart chunk to RunStarted and TextMessageStart events', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageStart,
     );
 
     $payload = $this->stream->mapChunkToPayload($chunk);
@@ -38,10 +38,10 @@ it('maps MessageStart chunk to RunStarted and TextMessageStart events', function
 
 it('maps TextDelta chunk to TextMessageContent event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Hello, '),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -58,10 +58,10 @@ it('maps TextDelta chunk to TextMessageContent event', function (): void {
 
 it('maps TextEnd chunk to TextMessageEnd event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextEnd,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -77,10 +77,10 @@ it('maps TextEnd chunk to TextMessageEnd event', function (): void {
 
 it('maps ReasoningStart chunk to ReasoningStart event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ReasoningStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ReasoningStart,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -96,10 +96,10 @@ it('maps ReasoningStart chunk to ReasoningStart event', function (): void {
 
 it('maps ReasoningDelta chunk to ReasoningMessageContent event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ReasoningDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Thinking...'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ReasoningDelta,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -116,10 +116,10 @@ it('maps ReasoningDelta chunk to ReasoningMessageContent event', function (): vo
 
 it('maps ReasoningEnd chunk to ReasoningEnd event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::ReasoningEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::ReasoningEnd,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -135,10 +135,10 @@ it('maps ReasoningEnd chunk to ReasoningEnd event', function (): void {
 
 it('maps StepStart chunk to StepStarted event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::StepStart,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::StepStart,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -154,10 +154,10 @@ it('maps StepStart chunk to StepStarted event', function (): void {
 
 it('maps StepEnd chunk to StepFinished event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::StepEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::StepEnd,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -173,10 +173,10 @@ it('maps StepEnd chunk to StepFinished event', function (): void {
 
 it('maps Error chunk to RunError event', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::Error,
         id: 'msg_123',
         message: new AssistantMessage(content: 'Something went wrong'),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::Error,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -192,10 +192,10 @@ it('maps Error chunk to RunError event', function (): void {
 
 it('maps MessageEnd final chunk to TextMessageEnd and RunFinished events', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         finishReason: FinishReason::Stop,
         isFinal: true,
     );
@@ -229,10 +229,10 @@ it('includes usage information in RunFinished result when available', function (
     );
 
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::MessageEnd,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::MessageEnd,
         finishReason: FinishReason::Stop,
         usage: $usage,
         isFinal: true,
@@ -255,10 +255,10 @@ it('includes usage information in RunFinished result when available', function (
 
 it('does not emit text content events for empty deltas', function (): void {
     $chunk = new ChatGenerationChunk(
+        type: ChunkType::TextDelta,
         id: 'msg_123',
         message: new AssistantMessage(content: ''),
         createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-        type: ChunkType::TextDelta,
     );
 
     $reflection = new ReflectionClass($this->stream);
@@ -272,16 +272,16 @@ it('does not emit text content events for empty deltas', function (): void {
 it('returns streamResponse closure that can be invoked', function (): void {
     $chunks = [
         new ChatGenerationChunk(
+            type: ChunkType::MessageStart,
             id: 'msg_123',
             message: new AssistantMessage(content: ''),
             createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-            type: ChunkType::MessageStart,
         ),
         new ChatGenerationChunk(
+            type: ChunkType::TextDelta,
             id: 'msg_123',
             message: new AssistantMessage(content: 'Hello'),
             createdAt: new DateTimeImmutable('2024-01-01 12:00:00'),
-            type: ChunkType::TextDelta,
         ),
     ];
 

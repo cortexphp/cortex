@@ -14,6 +14,9 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Agents\Contracts\AgentBuilder;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\Agents\Contracts\AfterModelMiddleware;
+use Cortex\Agents\Contracts\BeforeModelMiddleware;
+use Cortex\Agents\Contracts\BeforePromptMiddleware;
 
 abstract class AbstractAgentBuilder implements AgentBuilder
 {
@@ -35,7 +38,7 @@ abstract class AbstractAgentBuilder implements AgentBuilder
         return ToolChoice::Auto;
     }
 
-    public function output(): ObjectSchema|string|null
+    public function output(): ObjectSchema|array|string|null
     {
         return null;
     }
@@ -68,6 +71,14 @@ abstract class AbstractAgentBuilder implements AgentBuilder
         return [];
     }
 
+    /**
+     * @return array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware>
+     */
+    public function middleware(): array
+    {
+        return [];
+    }
+
     public function build(): Agent
     {
         return new Agent(
@@ -82,6 +93,7 @@ abstract class AbstractAgentBuilder implements AgentBuilder
             initialPromptVariables: $this->initialPromptVariables(),
             maxSteps: $this->maxSteps(),
             strict: $this->strict(),
+            middleware: $this->middleware(),
         );
     }
 

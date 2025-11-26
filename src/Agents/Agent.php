@@ -54,6 +54,9 @@ use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
+use Cortex\Agents\Contracts\AfterModelMiddleware;
+use Cortex\Agents\Contracts\BeforeModelMiddleware;
+use Cortex\Agents\Contracts\BeforePromptMiddleware;
 use Cortex\Contracts\ChatMemory as ChatMemoryContract;
 
 class Agent implements Pipeable
@@ -75,6 +78,7 @@ class Agent implements Pipeable
      * @param class-string|\Cortex\JsonSchema\Types\ObjectSchema|array<array-key, \Cortex\JsonSchema\Contracts\JsonSchema>|null $output
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
      * @param array<string, mixed> $initialPromptVariables
+     * @param array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware> $middleware
      */
     public function __construct(
         protected string $name,
@@ -90,6 +94,7 @@ class Agent implements Pipeable
         protected int $maxSteps = 5,
         protected bool $strict = true,
         protected ?RuntimeConfig $runtimeConfig = null,
+        protected array $middleware = [],
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
         $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
@@ -211,6 +216,9 @@ class Agent implements Pipeable
         return $this->memory;
     }
 
+    /**
+     * Get the total usage for the agent after all steps have been executed.
+     */
     public function getTotalUsage(): Usage
     {
         return $this->runtimeConfig?->context?->getUsageSoFar() ?? Usage::empty();
@@ -330,10 +338,27 @@ class Agent implements Pipeable
      */
     protected function executionStages(): array
     {
+        $beforePrompt = [];
+        $beforeModel = [];
+        $afterModel = [];
+
+        foreach ($this->middleware as $middleware) {
+            if ($middleware instanceof BeforePromptMiddleware) {
+                $beforePrompt[] = $middleware;
+            } elseif ($middleware instanceof BeforeModelMiddleware) {
+                $beforeModel[] = $middleware;
+            } elseif ($middleware instanceof AfterModelMiddleware) {
+                $afterModel[] = $middleware;
+            }
+        }
+
         return [
             new TrackAgentStepStart($this),
+            ...$beforePrompt,
             $this->prompt,
+            ...$beforeModel,
             $this->llm,
+            ...$afterModel,
             new AddMessageToMemory($this->memory),
             new AppendUsage(),
             new TrackAgentStepEnd($this),

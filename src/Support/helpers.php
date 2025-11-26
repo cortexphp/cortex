@@ -13,6 +13,9 @@ use Cortex\Tools\ClosureTool;
 use Cortex\Prompts\Contracts\PromptBuilder;
 use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\Agents\Middleware\AfterModelClosureMiddleware;
+use Cortex\Agents\Middleware\BeforeModelClosureMiddleware;
+use Cortex\Agents\Middleware\BeforePromptClosureMiddleware;
 
 /**
  * Helper function to create a chat prompt builder.
@@ -50,4 +53,31 @@ function agent(?string $name = null): Agent|GenericAgentBuilder
 function tool(string $name, string $description, Closure $closure): ClosureTool
 {
     return new ClosureTool($closure, $name, $description);
+}
+
+/**
+ * Helper function to wrap a closure as before-model middleware.
+ * The closure signature should match: fn(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+ */
+function beforeModel(Closure $closure): BeforeModelClosureMiddleware
+{
+    return new BeforeModelClosureMiddleware($closure);
+}
+
+/**
+ * Helper function to wrap a closure as after-model middleware.
+ * The closure signature should match: fn(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+ */
+function afterModel(Closure $closure): AfterModelClosureMiddleware
+{
+    return new AfterModelClosureMiddleware($closure);
+}
+
+/**
+ * Helper function to wrap a closure as before-prompt middleware.
+ * The closure signature should match: fn(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+ */
+function beforePrompt(Closure $closure): BeforePromptClosureMiddleware
+{
+    return new BeforePromptClosureMiddleware($closure);
 }

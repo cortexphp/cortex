@@ -12,6 +12,9 @@ use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
+use Cortex\Agents\Contracts\AfterModelMiddleware;
+use Cortex\Agents\Contracts\BeforeModelMiddleware;
+use Cortex\Agents\Contracts\BeforePromptMiddleware;
 
 trait SetsAgentProperties
 {
@@ -43,6 +46,11 @@ trait SetsAgentProperties
      * @var array<string, mixed>
      */
     protected array $initialPromptVariables = [];
+
+    /**
+     * @var array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware>
+     */
+    protected array $middleware = [];
 
     public function withPrompt(ChatPromptTemplate|ChatPromptBuilder|string $prompt): self
     {
@@ -127,6 +135,16 @@ trait SetsAgentProperties
     public function withInitialPromptVariables(array $initialPromptVariables): self
     {
         $this->initialPromptVariables = $initialPromptVariables;
+
+        return $this;
+    }
+
+    /**
+     * @param array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware> $middleware
+     */
+    public function withMiddleware(array $middleware): self
+    {
+        $this->middleware = $middleware;
 
         return $this;
     }
