@@ -81,8 +81,6 @@ class Pipeline implements Pipeable
 
     /**
      * Pipe multiple stages into the pipeline.
-     *
-     * @param array<\Cortex\Contracts\Pipeable|\Closure> $stages
      */
     public function pipeMany(Pipeable|Closure ...$stages): self
     {

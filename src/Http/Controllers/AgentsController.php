@@ -54,13 +54,13 @@ class AgentsController extends Controller
             ], 500);
         }
 
-        dd([
-            'result' => $result->toArray(),
-            // 'config' => $agent->getRuntimeConfig()?->toArray(),
-            'memory' => $agent->getMemory()->getMessages()->toArray(),
-            'steps' => $agent->getSteps()->toArray(),
-            'total_usage' => $agent->getTotalUsage()->toArray(),
-        ]);
+        // dd([
+        //     'result' => $result->toArray(),
+        //     // 'config' => $agent->getRuntimeConfig()?->toArray(),
+        //     'memory' => $agent->getMemory()->getMessages()->toArray(),
+        //     'steps' => $agent->getSteps()->toArray(),
+        //     'total_usage' => $agent->getTotalUsage()->toArray(),
+        // ]);
 
         return response()->json([
             'result' => $result,

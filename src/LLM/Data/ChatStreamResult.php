@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
+use Generator;
 use DateTimeImmutable;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\FinishReason;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\LazyCollection;
 use Cortex\LLM\Streaming\AgUiDataStream;
 use Cortex\LLM\Streaming\VercelDataStream;
 use Cortex\LLM\Streaming\VercelTextStream;
+use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\LLM\Contracts\StreamingProtocol;
 use Cortex\LLM\Streaming\DefaultDataStream;
 use Cortex\LLM\Data\Messages\AssistantMessage;
@@ -21,6 +24,38 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ChatStreamResult extends LazyCollection
 {
+    public function appendStreamBuffer(RuntimeConfig $config): self
+    {
+        return new self(function () use ($config): Generator {
+            foreach ($this as $chunk) {
+                yield $chunk;
+            }
+
+            // Drain items from the buffer and dispatch events for them
+            if ($config->stream->isNotEmpty()) {
+                foreach ($config->stream->drain() as $chunk) {
+                    $shouldYieldBeforeEvent = $chunk instanceof ChatGenerationChunk && ! $chunk->type->isEnd();
+
+                    if ($shouldYieldBeforeEvent) {
+                        $config->dispatchEvent(
+                            event: new RuntimeConfigStreamChunk($config, $chunk),
+                            dispatchToGlobalDispatcher: false,
+                        );
+                    }
+
+                    yield $chunk;
+
+                    if (! $shouldYieldBeforeEvent) {
+                        $config->dispatchEvent(
+                            event: new RuntimeConfigStreamChunk($config, $chunk),
+                            dispatchToGlobalDispatcher: false,
+                        );
+                    }
+                }
+            }
+        });
+    }
+
     /**
      * Create a streaming response using the Vercel AI SDK protocol.
      */
@@ -82,10 +117,10 @@ class ChatStreamResult extends LazyCollection
                 $isFinal = count($chunks) === $index + 1;
 
                 $chunk = new ChatGenerationChunk(
+                    type: ChunkType::TextDelta,
                     id: 'fake-' . $index,
                     message: new AssistantMessage($chunk, $toolCalls),
                     createdAt: new DateTimeImmutable(),
-                    type: ChunkType::TextDelta,
                     finishReason: $isFinal ? FinishReason::Stop : null,
                     usage: new Usage(
                         promptTokens: 0,

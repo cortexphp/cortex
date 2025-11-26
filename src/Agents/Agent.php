@@ -387,7 +387,7 @@ class Agent implements Pipeable
             'messages' => $this->memory->getMessages(),
         ];
 
-        return $this->pipeline
+        $result = $this->pipeline
             ->enableStreaming($streaming)
             ->onStart(function (PipelineStart $event): void {
                 $this->withRuntimeConfig($event->config);
@@ -411,6 +411,14 @@ class Agent implements Pipeable
                 }
             })
             ->invoke($payload, $config);
+
+        // Append any final chunks from the stream buffer to the result.
+        // This ensures RunEnd chunk pushed in onEnd callback is included
+        if ($result instanceof ChatStreamResult) {
+            return $result->appendStreamBuffer($config);
+        }
+
+        return $result;
     }
 
     /**

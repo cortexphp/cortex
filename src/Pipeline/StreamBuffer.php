@@ -41,4 +41,12 @@ class StreamBuffer
     {
         return $this->buffer === [];
     }
+
+    /**
+     * Check if the buffer is not empty.
+     */
+    public function isNotEmpty(): bool
+    {
+        return ! $this->isEmpty();
+    }
 }

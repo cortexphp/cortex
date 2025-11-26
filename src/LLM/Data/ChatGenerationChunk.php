@@ -19,6 +19,7 @@ readonly class ChatGenerationChunk implements Arrayable
 {
     /**
      * @param array<string, mixed>|null $rawChunk
+     * @param array<string, mixed> $metadata
      */
     public function __construct(
         public ChunkType $type,

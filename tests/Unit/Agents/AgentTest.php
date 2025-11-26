@@ -504,11 +504,15 @@ test('it interleaves step start and end chunks with LLM stream chunks', function
     // Verify we have chunks
     expect($chunks)->not->toBeEmpty('Should have at least some chunks');
 
-    // Verify ordering: StepStart should be first
+    // Verify ordering: RunStart should be first, then StepStart
     $firstChunk = $chunks[0];
     expect($firstChunk)->toBeInstanceOf(ChatGenerationChunk::class)
-        ->and($firstChunk->type)->toBe(ChunkType::StepStart)
-        ->and($firstChunk->id)->toBe('step-start');
+        ->and($firstChunk->type)->toBe(ChunkType::RunStart);
+
+    // StepStart should be second
+    $secondChunk = $chunks[1];
+    expect($secondChunk)->toBeInstanceOf(ChatGenerationChunk::class)
+        ->and($secondChunk->type)->toBe(ChunkType::StepStart);
 
     // Verify StepEnd appears after all LLM chunks
     // Find the last chunk that is not StepEnd (should be the last LLM chunk)
@@ -522,10 +526,15 @@ test('it interleaves step start and end chunks with LLM stream chunks', function
 
     expect($lastLLMChunkIndex)->not->toBeNull('Should have LLM chunks');
 
-    // Verify StepEnd is the last chunk
+    // Verify RunEnd is the last chunk (StepEnd should be second to last)
     $lastChunk = $chunks[count($chunks) - 1];
     expect($lastChunk)->toBeInstanceOf(ChatGenerationChunk::class)
-        ->and($lastChunk->type)->toBe(ChunkType::StepEnd);
+        ->and($lastChunk->type)->toBe(ChunkType::RunEnd);
+
+    // StepEnd should be second to last
+    $secondLastChunk = $chunks[count($chunks) - 2];
+    expect($secondLastChunk)->toBeInstanceOf(ChatGenerationChunk::class)
+        ->and($secondLastChunk->type)->toBe(ChunkType::StepEnd);
 
     // Verify there are LLM chunks between StepStart and StepEnd
     $llmChunks = array_filter($chunks, fn(ChatGenerationChunk $chunk): bool => $chunk->type !== ChunkType::StepStart && $chunk->type !== ChunkType::StepEnd);
@@ -626,7 +635,6 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
     // Consume chunks one by one to simulate real streaming consumption
     $chunkCount = 0;
     foreach ($result as $chunk) {
-        dump($chunk->type->value);
         $chunkCount++;
         // Verify events haven't been called multiple times during consumption
         expect($startCalled)->toBeLessThanOrEqual(1, sprintf('AgentStart should not be called more than once, but was called %d times after %d chunks', $startCalled, $chunkCount));
