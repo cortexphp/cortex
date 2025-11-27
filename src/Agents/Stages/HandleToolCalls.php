@@ -13,6 +13,7 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Illuminate\Support\Collection;
 use Cortex\LLM\Data\ChatGeneration;
+use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\ToolMessage;
 
@@ -54,10 +55,23 @@ class HandleToolCalls implements Pipeable
                 // Create a temporary pipeline from the execution stages.
                 // Since this is a new Pipeline instance, its Pipeline events won't trigger
                 // the main pipeline's callbacks due to eventBelongsToThisInstance filtering.
-                $payload = new Pipeline(...$this->executionStages)->invoke([
+                $nestedPipeline = new Pipeline(...$this->executionStages);
+
+                // Enable streaming on the nested pipeline if the config has streaming enabled
+                if ($config->streaming) {
+                    $nestedPipeline->enableStreaming();
+                }
+
+                $payload = $nestedPipeline->invoke([
                     'messages' => $this->memory->getMessages(),
                     ...$this->memory->getVariables(),
                 ], $config);
+
+                // If the payload is a stream result, append any stream buffer chunks
+                // (like StepStart/StepEnd) that were pushed during the nested pipeline execution
+                if ($payload instanceof ChatStreamResult) {
+                    $payload = $payload->appendStreamBuffer($config);
+                }
 
                 // Update the generation so that the loop can check the new generation for tool calls.
                 $generation = $this->getGeneration($payload);
