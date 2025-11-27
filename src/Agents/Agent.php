@@ -33,6 +33,7 @@ use Illuminate\Support\Collection;
 use Cortex\Events\AgentStreamChunk;
 use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
+use Cortex\Agents\Contracts\Middleware;
 use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
@@ -338,31 +339,29 @@ class Agent implements Pipeable
      */
     protected function executionStages(): array
     {
-        $beforePrompt = [];
-        $beforeModel = [];
-        $afterModel = [];
-
-        foreach ($this->middleware as $middleware) {
-            if ($middleware instanceof BeforePromptMiddleware) {
-                $beforePrompt[] = $middleware;
-            } elseif ($middleware instanceof BeforeModelMiddleware) {
-                $beforeModel[] = $middleware;
-            } elseif ($middleware instanceof AfterModelMiddleware) {
-                $afterModel[] = $middleware;
-            }
-        }
-
         return [
             new TrackAgentStepStart($this),
-            ...$beforePrompt,
+            ...$this->getMiddleware(BeforePromptMiddleware::class),
             $this->prompt,
-            ...$beforeModel,
+            ...$this->getMiddleware(BeforeModelMiddleware::class),
             $this->llm,
-            ...$afterModel,
+            ...$this->getMiddleware(AfterModelMiddleware::class),
             new AddMessageToMemory($this->memory),
             new AppendUsage(),
             new TrackAgentStepEnd($this),
         ];
+    }
+
+    /**
+     * Get the middleware of a specific type.
+     *
+     * @param class-string<\Cortex\Agents\Contracts\Middleware> $type
+     *
+     * @return array<int, \Cortex\Agents\Contracts\Middleware>
+     */
+    protected function getMiddleware(string $type): array
+    {
+        return array_filter($this->middleware, fn(Middleware $middleware): bool => $middleware instanceof $type);
     }
 
     /**

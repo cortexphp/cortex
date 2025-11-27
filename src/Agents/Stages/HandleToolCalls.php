@@ -38,9 +38,6 @@ class HandleToolCalls implements Pipeable
         $generation = $this->getGeneration($payload);
 
         while ($generation?->message?->hasToolCalls() && $this->currentStep++ < $this->maxSteps) {
-            // Update the current step to indicate it had tool calls
-            $config->context->getCurrentStep()->setAssistantMessage($generation->message);
-
             // Get the results of the tool calls, represented as tool messages.
             $toolMessages = $generation->message->toolCalls->invokeAsToolMessages($this->tools);
 

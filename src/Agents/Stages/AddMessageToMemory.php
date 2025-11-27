@@ -34,6 +34,9 @@ class AddMessageToMemory implements Pipeable
             // Add the message to the memory
             $this->memory->addMessage($message);
 
+            // Set the message for the current step
+            $config->context->getCurrentStep()->setAssistantMessage($message);
+
             // Set the message history in the context
             $config->context->setMessageHistory($this->memory->getMessages());
         }

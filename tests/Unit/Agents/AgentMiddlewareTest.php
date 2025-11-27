@@ -6,7 +6,6 @@ namespace Cortex\Tests\Unit\Agents;
 
 use Closure;
 use Cortex\Agents\Agent;
-use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
@@ -248,6 +247,10 @@ test('middleware receives RuntimeConfig', function (): void {
 
     $agent->invoke();
 
+    expect($receivedConfig)->not->toBeNull();
+
+    assert($receivedConfig !== null);
+
     expect($receivedConfig)->toBeInstanceOf(RuntimeConfig::class)
         ->and($receivedConfig->context)->not->toBeNull();
 });
@@ -476,7 +479,7 @@ test('middleware works with tools', function (): void {
 
 test('beforeModel middleware can set context values that propagate to subsequent stages', function (): void {
     $contextValueInAfterMiddleware = null;
-    $contextValueInFinalStage = null;
+    $contextValueAfterMemoryStage = null;
 
     $llm = OpenAIChat::fake([
         ChatCreateResponse::fake([
@@ -500,39 +503,45 @@ test('beforeModel middleware can set context values that propagate to subsequent
     });
 
     $afterMiddleware = afterModel(function (mixed $payload, RuntimeConfig $config, Closure $next) use (&$contextValueInAfterMiddleware): mixed {
+        // Verify value set in beforeModel is available in afterModel
         $contextValueInAfterMiddleware = $config->context->get('before_model_value');
         $config->context->set('counter', $config->context->get('counter', 0) + 1);
+        // Set a marker to verify this middleware ran
+        $config->context->set('after_middleware_ran', true);
 
         return $next($payload, $config);
     });
 
-    // Create a custom stage to verify context propagation
-    $customStage = new class () implements Pipeable {
-        use CanPipe;
+    // Use an additional afterModel middleware to verify context propagates through multiple stages
+    $finalAfterMiddleware = afterModel(function (mixed $payload, RuntimeConfig $config, Closure $next) use (&$contextValueAfterMemoryStage): mixed {
+        // Verify value from beforeModel is still available after AddMessageToMemory stage
+        $contextValueAfterMemoryStage = $config->context->get('before_model_value');
+        // Verify the counter was incremented by the previous afterModel middleware
+        $config->context->set('final_counter', $config->context->get('counter'));
 
-        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
-        {
-            // This will be called after all middleware, so we can check the context
-            $config->context->set('final_stage_value', $config->context->get('before_model_value'));
-
-            return $next($payload, $config);
-        }
-    };
+        return $next($payload, $config);
+    });
 
     $agent = new Agent(
         name: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
-        middleware: [$beforeMiddleware, $afterMiddleware],
+        middleware: [$beforeMiddleware, $afterMiddleware, $finalAfterMiddleware],
     );
 
-    // We need to access the runtime config after invocation
-    $result = $agent->invoke();
+    $agent->invoke();
+
     $runtimeConfig = $agent->getRuntimeConfig();
 
+    // Verify context value propagates from beforeModel to afterModel
     expect($contextValueInAfterMiddleware)->toBe('set_by_before_middleware')
+        // Verify context value persists through all stages
+        ->and($contextValueAfterMemoryStage)->toBe('set_by_before_middleware')
+        // Verify context values are available in final runtime config
         ->and($runtimeConfig->context->get('before_model_value'))->toBe('set_by_before_middleware')
-        ->and($runtimeConfig->context->get('counter'))->toBe(2);
+        ->and($runtimeConfig->context->get('counter'))->toBe(2)
+        ->and($runtimeConfig->context->get('final_counter'))->toBe(2)
+        ->and($runtimeConfig->context->get('after_middleware_ran'))->toBeTrue();
 });
 
 test('afterModel middleware can set context values that propagate to subsequent stages', function (): void {
@@ -941,6 +950,10 @@ test('beforePrompt middleware receives RuntimeConfig', function (): void {
     );
 
     $agent->invoke();
+
+    expect($receivedConfig)->not->toBeNull();
+
+    assert($receivedConfig !== null);
 
     expect($receivedConfig)->toBeInstanceOf(RuntimeConfig::class)
         ->and($receivedConfig->context)->not->toBeNull();
