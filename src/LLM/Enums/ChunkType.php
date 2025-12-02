@@ -48,8 +48,10 @@ enum ChunkType: string
     /** Contains the result of tool execution. */
     case ToolOutputEnd = 'tool_output_end';
 
+    /** Indicates the beginning of a run. */
     case RunStart = 'run_start';
 
+    /** Indicates the end of a run. */
     case RunEnd = 'run_end';
 
     /** A part indicating the start of a step. */

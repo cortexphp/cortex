@@ -20,12 +20,11 @@ use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use OpenAI\Responses\Responses\CreateResponse;
-use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Responses\Output\OutputMessage;
 use OpenAI\Responses\Responses\Streaming\OutputItem;
-use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use OpenAI\Responses\Responses\Output\OutputReasoning;
 use OpenAI\Responses\Responses\Streaming\OutputTextDelta;
+use OpenAI\Responses\Responses\Streaming\ReasoningTextDelta;
 use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
 use OpenAI\Responses\Responses\Streaming\ReasoningSummaryTextDelta;
 use OpenAI\Responses\Responses\Streaming\FunctionCallArgumentsDelta;
@@ -46,6 +45,7 @@ trait MapsStreamResponse
             $contentSoFar = '';
             $toolCallsSoFar = [];
             $reasoningSoFar = [];
+            $reasoningTextSoFar = [];
             $responseId = null;
             $responseModel = null;
             $responseCreatedAt = null;
@@ -53,9 +53,13 @@ trait MapsStreamResponse
             $responseStatus = null;
             $messageId = null;
             $chatGenerationChunk = null;
+            $isNewToolCall = false;
+
+            yield from $this->streamBuffer?->drain() ?? [];
 
             /** @var \OpenAI\Responses\Responses\CreateStreamedResponse $streamChunk */
             foreach ($response as $streamChunk) {
+                yield from $this->streamBuffer?->drain() ?? [];
                 $event = $streamChunk->event;
                 $data = $streamChunk->response;
 
@@ -69,6 +73,25 @@ trait MapsStreamResponse
                     if ($data->usage !== null) {
                         $responseUsage = $this->mapUsage($data->usage);
                     }
+
+                    // Extract tool calls from the completed response if present
+                    // This ensures tool calls are included in the final chunk
+                    foreach ($data->output as $outputItem) {
+                        if ($outputItem instanceof OutputFunctionToolCall) {
+                            $toolCallsSoFar[$outputItem->id] = [
+                                'id' => $outputItem->id,
+                                'function' => [
+                                    'name' => $outputItem->name,
+                                    'arguments' => $outputItem->arguments ?? '',
+                                ],
+                            ];
+
+                            // If we have tool calls but no message ID yet, use the response ID as fallback
+                            if ($messageId === null) {
+                                $messageId = $responseId;
+                            }
+                        }
+                    }
                 }
 
                 // Handle output items (message, tool calls, reasoning)
@@ -80,8 +103,9 @@ trait MapsStreamResponse
                         $messageId = $item->id;
                     }
 
-                    // Track function tool calls
+                    // Track function tool calls - this indicates tool call start
                     if ($item instanceof OutputFunctionToolCall) {
+                        $isNewToolCall = ! isset($toolCallsSoFar[$item->id]);
                         $toolCallsSoFar[$item->id] = [
                             'id' => $item->id,
                             'function' => [
@@ -89,6 +113,12 @@ trait MapsStreamResponse
                                 'arguments' => $item->arguments ?? '',
                             ],
                         ];
+
+                        // If we have tool calls but no message ID yet, use the response ID as fallback
+                        // This handles cases where Responses API returns only tool calls without a message item
+                        if ($messageId === null && $responseId !== null) {
+                            $messageId = $responseId;
+                        }
                     }
 
                     // Track reasoning blocks
@@ -126,6 +156,17 @@ trait MapsStreamResponse
                     }
                 }
 
+                // Handle reasoning text deltas (full reasoning content, not just summary)
+                if ($data instanceof ReasoningTextDelta) {
+                    $itemId = $data->itemId;
+
+                    if (! isset($reasoningTextSoFar[$itemId])) {
+                        $reasoningTextSoFar[$itemId] = '';
+                    }
+
+                    $reasoningTextSoFar[$itemId] .= $data->delta;
+                }
+
                 // Build accumulated tool calls
                 $accumulatedToolCalls = null;
 
@@ -152,21 +193,8 @@ trait MapsStreamResponse
                     );
                 }
 
-                // Build content array with reasoning and text
-                $content = [];
-                foreach ($reasoningSoFar as $reasoning) {
-                    $content[] = new ReasoningContent(
-                        $reasoning['id'],
-                        $reasoning['summary'],
-                    );
-                }
-
-                if ($contentSoFar !== '') {
-                    $content[] = new TextContent($contentSoFar);
-                }
-
                 // Determine finish reason
-                $finishReason = static::mapFinishReason($responseStatus);
+                $finishReason = $this->mapFinishReason($responseStatus);
                 $isFinal = in_array($event, [
                     'response.completed',
                     'response.failed',
@@ -174,18 +202,29 @@ trait MapsStreamResponse
                 ], true);
 
                 // Determine chunk type
-                $chunkType = $this->resolveResponsesChunkType($event, $currentDelta, $contentSoFar, $finishReason);
+                // For output_item.added events, check if it's a new tool call to determine chunk type
+                $chunkType = $this->resolveResponsesChunkType(
+                    $event,
+                    $currentDelta,
+                    $contentSoFar,
+                    $finishReason,
+                    $event === 'response.output_item.added' && $isNewToolCall && $data instanceof OutputItem && $data->item instanceof OutputFunctionToolCall,
+                );
 
                 /** @var array<string, mixed>|null $rawChunk */
                 $rawChunk = $this->includeRaw
                     ? $streamChunk->toArray()
                     : null;
 
+                // Determine content for message - use delta for text deltas, null otherwise (matching Chat API pattern)
+                // The accumulated content is tracked in contentSoFar, not in message->content
+                $messageContent = $data instanceof OutputTextDelta ? $currentDelta : null;
+
                 $chatGenerationChunk = new ChatGenerationChunk(
                     type: $chunkType,
                     id: $responseId,
                     message: new AssistantMessage(
-                        content: $currentDelta,
+                        content: $messageContent,
                         toolCalls: $accumulatedToolCalls,
                         metadata: new ResponseMetadata(
                             id: $responseId,
@@ -211,7 +250,12 @@ trait MapsStreamResponse
                 $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
 
                 yield $chatGenerationChunk;
+
+                // Reset tool call flag after processing
+                $isNewToolCall = false;
             }
+
+            yield from $this->streamBuffer?->drain() ?? [];
 
             $this->dispatchEvent(new ChatModelStreamEnd($this, $chatGenerationChunk));
         });
@@ -229,7 +273,13 @@ trait MapsStreamResponse
         ?string $currentDelta,
         string $contentSoFar,
         ?FinishReason $finishReason,
+        bool $isNewToolCall = false,
     ): ChunkType {
+        // Handle error events
+        if ($event === 'error') {
+            return ChunkType::Error;
+        }
+
         // Final chunks based on response status
         if ($finishReason !== null) {
             return match ($finishReason) {
@@ -246,7 +296,8 @@ trait MapsStreamResponse
             'response.completed', 'response.failed', 'response.incomplete' => ChunkType::Done,
 
             // Output item events
-            'response.output_item.added' => ChunkType::MessageStart,
+            // When a function call is added, it's the start of tool input
+            'response.output_item.added' => $isNewToolCall ? ChunkType::ToolInputStart : ChunkType::MessageStart,
             'response.output_item.done' => ChunkType::MessageEnd,
 
             // Content part events
@@ -256,20 +307,60 @@ trait MapsStreamResponse
             // Text delta events
             'response.output_text.delta' => $contentSoFar === $currentDelta ? ChunkType::TextStart : ChunkType::TextDelta,
             'response.output_text.done' => ChunkType::TextEnd,
+            'response.output_text.annotation.added' => ChunkType::TextDelta, // Annotation is part of text
 
             // Tool call events
             'response.function_call_arguments.delta' => ChunkType::ToolInputDelta,
             'response.function_call_arguments.done' => ChunkType::ToolInputEnd,
 
-            // Reasoning events
+            // Reasoning events - summary
             'response.reasoning_summary_part.added' => ChunkType::ReasoningStart,
             'response.reasoning_summary_part.done' => ChunkType::ReasoningEnd,
             'response.reasoning_summary_text.delta' => ChunkType::ReasoningDelta,
             'response.reasoning_summary_text.done' => ChunkType::ReasoningEnd,
 
+            // Reasoning events - full text
+            'response.reasoning_text.delta' => ChunkType::ReasoningDelta,
+            'response.reasoning_text.done' => ChunkType::ReasoningEnd,
+
             // Refusal events
             'response.refusal.delta' => ChunkType::TextDelta,
             'response.refusal.done' => ChunkType::Done,
+
+            // Tool-specific events (file search, web search, code interpreter, etc.)
+            // These are treated as tool calls, map to appropriate chunk types
+            'response.file_search_call.in_progress',
+            'response.file_search_call.searching' => ChunkType::ToolInputDelta,
+            'response.file_search_call.completed' => ChunkType::ToolInputEnd,
+
+            'response.web_search_call.in_progress',
+            'response.web_search_call.searching' => ChunkType::ToolInputDelta,
+            'response.web_search_call.completed' => ChunkType::ToolInputEnd,
+
+            'response.code_interpreter_call.in_progress',
+            'response.code_interpreter_call.running',
+            'response.code_interpreter_call.interpreting' => ChunkType::ToolInputDelta,
+            'response.code_interpreter_call.completed' => ChunkType::ToolInputEnd,
+            'response.code_interpreter_call_code.delta' => ChunkType::ToolInputDelta,
+            'response.code_interpreter_call_code.done' => ChunkType::ToolInputEnd,
+
+            // MCP (Model Context Protocol) events - treat as tool calls
+            'response.mcp_list_tools.in_progress',
+            'response.mcp_list_tools.failed',
+            'response.mcp_list_tools.completed' => ChunkType::ToolInputDelta,
+            'response.mcp_call.in_progress',
+            'response.mcp_call.failed',
+            'response.mcp_call.completed' => ChunkType::ToolInputDelta,
+            'response.mcp_call.arguments.delta',
+            'response.mcp_call_arguments.delta' => ChunkType::ToolInputDelta,
+            'response.mcp_call.arguments.done',
+            'response.mcp_call_arguments.done' => ChunkType::ToolInputEnd,
+
+            // Image generation events - treat as tool output
+            'response.image_generation_call.in_progress',
+            'response.image_generation_call.generating',
+            'response.image_generation_call.completed',
+            'response.image_generation_call.partial_image' => ChunkType::ToolOutputEnd,
 
             // Default fallback for unknown events
             default => ChunkType::TextDelta,

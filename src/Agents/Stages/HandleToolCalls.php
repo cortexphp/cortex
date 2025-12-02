@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Cortex\Agents\Stages;
 
 use Closure;
+use Generator;
 use Cortex\Pipeline;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Contracts\ChatMemory;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
@@ -36,53 +38,106 @@ class HandleToolCalls implements Pipeable
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        $generation = $this->getGeneration($payload);
+        return match (true) {
+            $payload instanceof ChatGenerationChunk && $payload->type === ChunkType::ToolInputEnd => $this->handleStreamingChunk($payload, $config, $next),
+            $payload instanceof ChatStreamResult => $this->handleStreamingResult($payload),
+            default => $this->handleNonStreaming($payload, $config, $next),
+        };
+    }
 
-        while ($generation?->message?->hasToolCalls() && $this->currentStep++ < $this->maxSteps) {
-            // Get the results of the tool calls, represented as tool messages.
-            $toolMessages = $generation->message->toolCalls->invokeAsToolMessages($this->tools);
+    /**
+     * Handle streaming chunks (individual ChatGenerationChunk objects).
+     */
+    protected function handleStreamingChunk(ChatGenerationChunk $chunk, RuntimeConfig $config, Closure $next): mixed
+    {
+        $processedChunk = $next($chunk, $config);
 
-            // If there are any tool messages, add them to the memory.
-            // And send them to the execution pipeline to get a new generation.
-            if ($toolMessages->isNotEmpty()) {
-                // @phpstan-ignore argument.type
-                $toolMessages->each(fn(ToolMessage $message) => $this->memory->addMessage($message));
+        // Process tool calls if needed
+        if ($chunk->message->hasToolCalls() && $this->currentStep++ < $this->maxSteps) {
+            $nestedPayload = $this->processToolCalls($chunk, $config);
 
-                // Track the next step before making the LLM call
-                $config->context->addNextStep();
+            if ($nestedPayload !== null) {
+                // Return stream with ToolInputEnd chunk + nested stream
+                // AbstractLLM will yield from this stream
+                return new ChatStreamResult(function () use ($processedChunk, $nestedPayload): Generator {
+                    if ($processedChunk instanceof ChatGenerationChunk) {
+                        yield $processedChunk;
+                    }
 
-                // Send the tool messages to the execution stages to get a new generation.
-                // Create a temporary pipeline from the execution stages.
-                // Since this is a new Pipeline instance, its Pipeline events won't trigger
-                // the main pipeline's callbacks due to eventBelongsToThisInstance filtering.
-                $nestedPipeline = new Pipeline(...$this->executionStages);
-
-                // Enable streaming on the nested pipeline if the config has streaming enabled
-                if ($config->streaming) {
-                    $nestedPipeline->enableStreaming();
-                }
-
-                $payload = $nestedPipeline->invoke([
-                    'messages' => $this->memory->getMessages(),
-                    ...$this->memory->getVariables(),
-                ], $config);
-
-                // If the payload is a stream result, append any stream buffer chunks
-                // (like StepStart/StepEnd) that were pushed during the nested pipeline execution
-                if ($payload instanceof ChatStreamResult) {
-                    $payload = $payload->appendStreamBuffer($config);
-                }
-
-                // Update the generation so that the loop can check the new generation for tool calls.
-                $generation = $this->getGeneration($payload);
+                    if ($nestedPayload instanceof ChatStreamResult) {
+                        foreach ($nestedPayload as $nestedChunk) {
+                            yield $nestedChunk;
+                        }
+                    }
+                });
             }
         }
 
-        // The final step is already properly set - no need to update it
-        // If it has tool calls, they were set in the while loop
-        // If it doesn't have tool calls, it was initialized with an empty ToolCallCollection
+        return $processedChunk;
+    }
+
+    /**
+     * Handle streaming results (ChatStreamResult from nested pipeline).
+     */
+    protected function handleStreamingResult(ChatStreamResult $result): ChatStreamResult
+    {
+        // This happens when we return a nested stream - AbstractLLM will handle it
+        return $result;
+    }
+
+    /**
+     * Handle non-streaming payloads (ChatResult, ChatGeneration, etc.).
+     */
+    protected function handleNonStreaming(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+    {
+        $generation = $this->getGeneration($payload);
+
+        while ($generation?->message?->hasToolCalls() && $this->currentStep++ < $this->maxSteps) {
+            $nestedPayload = $this->processToolCalls($generation, $config);
+
+            if ($nestedPayload !== null) {
+                // Update the generation so that the loop can check the new generation for tool calls
+                $generation = $this->getGeneration($nestedPayload);
+                $payload = $nestedPayload;
+            }
+        }
 
         return $next($payload, $config);
+    }
+
+    /**
+     * Process tool calls and return the nested pipeline result.
+     *
+     * @return ChatResult|ChatStreamResult|null Returns null if no tool calls to process
+     */
+    protected function processToolCalls(ChatGeneration|ChatGenerationChunk $generation, RuntimeConfig $config): ChatResult|ChatStreamResult|null
+    {
+        $toolMessages = $generation->message->toolCalls->invokeAsToolMessages($this->tools);
+
+        if ($toolMessages->isEmpty()) {
+            return null;
+        }
+
+        // @phpstan-ignore argument.type
+        $toolMessages->each(fn(ToolMessage $message) => $this->memory->addMessage($message));
+
+        $config->context->addNextStep();
+
+        $nestedPipeline = new Pipeline(...$this->executionStages)
+            ->enableStreaming($config->streaming);
+
+        $nestedPayload = $nestedPipeline->invoke([
+            'messages' => $this->memory->getMessages(),
+            ...$this->memory->getVariables(),
+        ], $config);
+
+        // If the payload is a stream result, append any stream buffer chunks
+        // (like StepStart/StepEnd) that were pushed during the nested pipeline execution
+        if ($nestedPayload instanceof ChatStreamResult) {
+            return $nestedPayload->appendStreamBuffer($config);
+        }
+
+        return $nestedPayload;
     }
 
     /**
@@ -92,8 +147,8 @@ class HandleToolCalls implements Pipeable
     {
         return match (true) {
             $payload instanceof ChatGeneration => $payload,
-            // When streaming, only the final chunk will contain the completed tool calls and content.
-            $payload instanceof ChatGenerationChunk && $payload->isFinal => $payload,
+            // When streaming, We need to wait for the ToolInputEnd chunk to get the completed tool calls and content.
+            $payload instanceof ChatGenerationChunk && $payload->type === ChunkType::ToolInputEnd => $payload,
             $payload instanceof ChatResult => $payload->generation,
             default => null,
         };

@@ -86,8 +86,8 @@ test('it can stream', function (): void {
     expect($chunkTypes)->toHaveCount(39)
         ->and($chunkTypes[0])->toBe(ChunkType::TextStart)   // First text content
         ->and($chunkTypes[1])->toBe(ChunkType::TextDelta)   // Subsequent text
-        ->and($chunkTypes[36])->toBe(ChunkType::TextDelta)   // Last text content
-        ->and($chunkTypes[37])->toBe(ChunkType::TextEnd);    // Text end in flush
+        ->and($chunkTypes[37])->toBe(ChunkType::TextDelta)   // Last text content
+        ->and($chunkTypes[38])->toBe(ChunkType::TextEnd);    // Text end in flush
 });
 
 test('it can use tools', function (): void {
@@ -441,25 +441,18 @@ test('it correctly maps chunk types for streaming', function (): void {
         new UserMessage('Hello, how are you?'),
     ]);
 
-    $chunkTypes = [];
-    $chunks->each(function (ChatGenerationChunk $chunk) use (&$chunkTypes): void {
-        $chunkTypes[] = $chunk->type;
+    $chunksData = [];
+    $chunks->each(function (ChatGenerationChunk $chunk) use (&$chunksData): void {
+        $chunksData[] = $chunk;
     });
 
     // Verify the expected chunk type sequence
-    expect($chunkTypes)->toHaveCount(39)
-        ->and($chunkTypes[1])->toBe(ChunkType::TextStart)   // First text content "I"
-        ->and($chunkTypes[2])->toBe(ChunkType::TextDelta)   // " am"
-        ->and($chunkTypes[3])->toBe(ChunkType::TextDelta)   // " doing"
-        ->and($chunkTypes[4])->toBe(ChunkType::TextDelta)   // " well,"
-        ->and($chunkTypes[5])->toBe(ChunkType::TextDelta)   // " thank"
-        ->and($chunkTypes[6])->toBe(ChunkType::TextDelta)   // " you"
-        ->and($chunkTypes[7])->toBe(ChunkType::TextDelta)   // " for"
-        ->and($chunkTypes[8])->toBe(ChunkType::TextDelta)   // " asking"
-        ->and($chunkTypes[9])->toBe(ChunkType::TextDelta)   // "!"
-        ->and($chunkTypes[10])->toBe(ChunkType::TextEnd)    // Text end with finish_reason (isFinal=true)
-        ->and($chunkTypes[11])->toBe(ChunkType::MessageEnd); // Message end in flush
-})->todo();
+    expect($chunksData)->toHaveCount(39)
+        ->and($chunksData[0]->type)->toBe(ChunkType::TextStart)
+        ->and($chunksData[1]->type)->toBe(ChunkType::TextDelta)
+        ->and($chunksData[37]->type)->toBe(ChunkType::TextDelta)
+        ->and($chunksData[38]->type)->toBe(ChunkType::TextEnd);
+});
 
 test('it correctly maps chunk types for tool calls streaming', function (): void {
     $llm = OpenAIChat::fake([
@@ -479,42 +472,42 @@ test('it correctly maps chunk types for tool calls streaming', function (): void
         new UserMessage('What is 3 times 4?'),
     ]);
 
-    $chunkTypes = [];
+    $chunksData = [];
     $finalChunk = null;
 
-    $chunks->each(function (ChatGenerationChunk $chunk) use (&$chunkTypes, &$finalChunk): void {
-        dump($chunk->toArray());
-        $chunkTypes[] = $chunk->type;
+    $chunks->each(function (ChatGenerationChunk $chunk) use (&$chunksData, &$finalChunk): void {
+        $chunksData[] = $chunk;
 
         if ($chunk->isFinal) {
             $finalChunk = $chunk;
         }
     });
 
-    dd(array_column($chunkTypes, 'value'));
-
     // Verify the expected chunk type sequence for tool calls
-    // 1 ToolInputStart + 5 ToolInputDelta + 1 ToolInputEnd (JSON complete) + 1 empty delta with finish_reason
-    // expect($chunkTypes)->toHaveCount(8)
-    //     ->and($chunkTypes[0])->toBe(ChunkType::ToolInputStart)  // Tool call starts with ID and name
-    //     ->and($chunkTypes[1])->toBe(ChunkType::ToolInputDelta)  // Arguments being streamed: {"x"
-    //     ->and($chunkTypes[2])->toBe(ChunkType::ToolInputDelta)  // More arguments: :3
-    //     ->and($chunkTypes[3])->toBe(ChunkType::ToolInputDelta)  // More arguments: ,
-    //     ->and($chunkTypes[4])->toBe(ChunkType::ToolInputDelta)  // More arguments: "y"
-    //     ->and($chunkTypes[5])->toBe(ChunkType::ToolInputDelta)  // More arguments: :4
-    //     ->and($chunkTypes[6])->toBe(ChunkType::ToolInputEnd)    // Final arguments: } (JSON now complete and parseable)
-    //     ->and($chunkTypes[7])->toBe(ChunkType::ToolInputDelta);  // Empty delta with finish_reason (isFinal=true)
+    expect($chunksData)->toHaveCount(12)
+        ->and($chunksData[0]->type)->toBe(ChunkType::ToolInputStart)
+        ->and($chunksData[1]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[2]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[3]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[4]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[5]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[6]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[7]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[8]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[9]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[10]->type)->toBe(ChunkType::ToolInputDelta)
+        ->and($chunksData[11]->type)->toBe(ChunkType::ToolInputEnd);
 
     // // Verify the final chunk has tool calls
-    // expect($finalChunk)->not->toBeNull();
-    // expect($finalChunk?->message->toolCalls)->not->toBeNull()
-    //     ->toHaveCount(1);
-    // expect($finalChunk?->message->toolCalls?->first()->function->name)->toBe('multiply');
-    // expect($finalChunk?->message->toolCalls?->first()->function->arguments)->toBe([
-    //     'x' => 3,
-    //     'y' => 4,
-    // ]);
-})->todo();
+    expect($finalChunk)->not->toBeNull();
+    expect($finalChunk?->message->toolCalls)->not->toBeNull()
+        ->toHaveCount(1);
+    expect($finalChunk?->message->toolCalls?->first()->function->name)->toBe('multiply');
+    expect($finalChunk?->message->toolCalls?->first()->function->arguments)->toBe([
+        'x' => 3,
+        'y' => 4,
+    ]);
+});
 
 test('LLM instance-specific listeners work correctly', function (): void {
     $llm = OpenAIChat::fake([

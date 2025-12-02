@@ -11,18 +11,23 @@ use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Data\FunctionCall;
+use Cortex\Events\ChatModelStream;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
+use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use OpenAI\Responses\Responses\CreateResponse;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use OpenAI\Responses\Responses\CreateStreamedResponse;
 use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
 
 test('it responds to messages', function (): void {
@@ -475,10 +480,59 @@ test('LLM instance-specific error listeners work correctly', function (): void {
 });
 
 test('LLM instance-specific stream listeners work correctly', function (): void {
-    // Note: Responses API streaming uses a different format than Chat API
-    // and requires a different fixture format. Skipping for now until we have
-    // a proper Responses API streaming fixture.
-})->skip('Responses API streaming requires a different fixture format');
+    $llm = OpenAIResponses::fake([
+        CreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/responses-stream.txt', 'r')),
+    ]);
+
+    $llm->withStreaming();
+
+    $streamCalls = [];
+    $streamEndCalled = false;
+    $eventOrder = [];
+
+    $llm->onStream(function (ChatModelStream $event) use ($llm, &$streamCalls, &$eventOrder): void {
+        expect($event->llm)->toBe($llm);
+        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
+        $streamCalls[] = $event->chunk;
+        $eventOrder[] = 'stream';
+    });
+
+    $llm->onStreamEnd(function (ChatModelStreamEnd $event) use ($llm, &$streamEndCalled, &$eventOrder): void {
+        $streamEndCalled = true;
+        expect($event->llm)->toBe($llm);
+        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
+        $eventOrder[] = 'streamEnd';
+    });
+
+    $result = $llm->invoke([
+        new UserMessage('Hello'),
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Iterate over the stream to trigger stream events
+    $chunkTypes = [];
+    foreach ($result as $chunk) {
+        $chunkTypes[] = $chunk->type;
+    }
+
+    // Verify stream events were dispatched
+    expect($streamCalls)->not->toBeEmpty()
+        ->and($streamCalls)->toBeArray()
+        ->and(count($streamCalls))->toBeGreaterThan(0);
+
+    // Verify stream end event was dispatched after streaming completes
+    expect($streamEndCalled)->toBeTrue();
+
+    // Verify chunk types are correctly mapped
+    expect($chunkTypes)->toContain(ChunkType::MessageStart)
+        ->and($chunkTypes)->toContain(ChunkType::TextDelta)
+        ->and($chunkTypes)->toContain(ChunkType::Done);
+
+    // Verify that stream end event is the final event
+    expect($eventOrder)->not->toBeEmpty()
+        ->and(end($eventOrder))->toBe('streamEnd');
+});
 
 test('multiple LLM instances have separate listeners', function (): void {
     $llm1 = OpenAIResponses::fake([
@@ -639,4 +693,52 @@ test('LLM can chain multiple instance-specific listeners', function (): void {
     $llm->invoke([new UserMessage('Hello')]);
 
     expect($callOrder)->toBe(['start1', 'start2', 'end1', 'end2']);
+});
+
+test('it correctly maps chunk types for streaming with tool calls', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/responses-stream-tool-calls.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('What is 3 times 4?'),
+    ]);
+
+    $chunkTypes = [];
+    foreach ($chunks as $chunk) {
+        $chunkTypes[] = $chunk->type;
+    }
+
+    // Verify chunk types for tool calls
+    expect($chunkTypes)->toContain(ChunkType::ToolInputStart)  // When output_item.added with function_call
+        ->and($chunkTypes)->toContain(ChunkType::ToolInputDelta)  // function_call_arguments.delta
+        ->and($chunkTypes)->toContain(ChunkType::ToolInputEnd)  // function_call_arguments.done
+        ->and($chunkTypes)->toContain(ChunkType::Done);  // response.completed
+});
+
+test('it correctly maps chunk types for streaming with reasoning', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/responses-stream-reasoning.txt', 'r')),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('What is the meaning of life?'),
+    ]);
+
+    $chunkTypes = [];
+    foreach ($chunks as $chunk) {
+        $chunkTypes[] = $chunk->type;
+    }
+
+    // Verify chunk types for reasoning
+    expect($chunkTypes)->toContain(ChunkType::ReasoningStart)  // reasoning_summary_part.added
+        ->and($chunkTypes)->toContain(ChunkType::ReasoningDelta)  // reasoning_summary_text.delta
+        ->and($chunkTypes)->toContain(ChunkType::ReasoningEnd)  // reasoning_summary_text.done
+        ->and($chunkTypes)->toContain(ChunkType::TextDelta)  // output_text.delta
+        ->and($chunkTypes)->toContain(ChunkType::Done);  // response.completed
 });

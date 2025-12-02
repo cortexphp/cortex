@@ -122,10 +122,11 @@ class Pipeline implements Pipeable
             $pipeline = $this->getInvokablePipeline(fn(mixed $payload, RuntimeConfig $config): mixed => $payload, $config);
             $result = $pipeline($payload, $config);
         } catch (Throwable $e) {
+            $config->setException($e);
             $this->dispatchEvent(new PipelineError($this, $payload, $config, $e));
 
             foreach ($this->catchCallbacks as $callback) {
-                $callback($e, $config->setException($e));
+                $callback($e, $config);
             }
 
             throw $e;

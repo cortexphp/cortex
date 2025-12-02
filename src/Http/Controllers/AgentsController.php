@@ -23,23 +23,23 @@ class AgentsController extends Controller
         try {
             $agent = Cortex::agent($agent);
             $agent->onStart(function (AgentStart $event): void {
-                dump('-- agent start');
+                // dump('-- agent start');
             });
             $agent->onEnd(function (AgentEnd $event): void {
-                dump('-- agent end');
+                // dump('-- agent end');
             });
 
             $agent->onStepStart(function (AgentStepStart $event): void {
-                dump(
-                    sprintf('---- step %d start', $event->config?->context?->getCurrentStepNumber()),
-                    // $event->config?->context->toArray(),
-                );
+                // dump(
+                //     sprintf('---- step %d start', $event->config?->context?->getCurrentStepNumber()),
+                //     // $event->config?->context->toArray(),
+                // );
             });
             $agent->onStepEnd(function (AgentStepEnd $event): void {
-                dump(
-                    sprintf('---- step %d end', $event->config?->context?->getCurrentStepNumber()),
-                    // $event->config?->toArray(),
-                );
+                // dump(
+                //     sprintf('---- step %d end', $event->config?->context?->getCurrentStepNumber()),
+                //     // $event->config?->toArray(),
+                // );
             });
             $agent->onStepError(function (AgentStepError $event): void {
                 // dump(sprintf('step error: %d', $event->config?->context?->getCurrentStepNumber()));
@@ -64,10 +64,10 @@ class AgentsController extends Controller
 
         return response()->json([
             'result' => $result,
-            // 'config' => $agent->getRuntimeConfig()?->toArray(),
-            // 'memory' => $agent->getMemory()->getMessages()->toArray(),
+            'config' => $agent->getRuntimeConfig()?->toArray(),
             'steps' => $agent->getSteps()->toArray(),
             'total_usage' => $agent->getTotalUsage()->toArray(),
+            // 'memory' => $agent->getMemory()->getMessages()->toArray(),
         ]);
     }
 
@@ -106,7 +106,7 @@ class AgentsController extends Controller
         try {
             foreach ($result as $chunk) {
                 // dump($chunk->type->value);
-                dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content));
+                dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content()));
             }
 
             // return $result->streamResponse();

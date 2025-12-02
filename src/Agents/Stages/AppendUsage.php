@@ -18,7 +18,7 @@ class AppendUsage implements Pipeable
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $usage = match (true) {
-            $payload instanceof ChatResult, $payload instanceof ChatGenerationChunk && $payload->isFinal => $payload->usage,
+            $payload instanceof ChatResult, $payload instanceof ChatGenerationChunk && $payload->usage !== null => $payload->usage,
             default => null,
         };
 

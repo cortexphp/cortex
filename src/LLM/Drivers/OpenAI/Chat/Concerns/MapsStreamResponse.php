@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Cortex\LLM\Drivers\OpenAI\Chat\Concerns;
 
 use Generator;
-use JsonException;
 use DateTimeImmutable;
+use Cortex\LLM\Data\Usage;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\FunctionCall;
@@ -65,6 +65,7 @@ trait MapsStreamResponse
                         $finishReason,
                         $toolCallsSoFar,
                         $isActiveText,
+                        $usage,
                     );
 
                     // Now update content and tool call tracking
@@ -137,11 +138,24 @@ trait MapsStreamResponse
                     }
 
                     // This is the last content chunk if we have a finish reason
-                    $isLastContentChunk = $finishReason !== null;
+                    $isLastContentChunk = $usage !== null;
 
                     $chunkType = $isActiveText && $isLastContentChunk
                         ? ChunkType::TextEnd
                         : $chunkType;
+                } elseif ($usage !== null) {
+                    // This else case will always represent the end of the stream,
+                    // since choices is empty and usage is present.
+
+                    // We will also correct the end of the tool call if delta is currently set.
+                    if ($chunkType === ChunkType::ToolInputDelta) {
+                        $chunkType = ChunkType::ToolInputEnd;
+                    }
+
+                    // And the end of the text if delta is currently set.
+                    if ($chunkType === ChunkType::TextDelta) {
+                        $chunkType = ChunkType::TextEnd;
+                    }
                 }
 
                 $chatGenerationChunk = new ChatGenerationChunk(
@@ -159,10 +173,10 @@ trait MapsStreamResponse
                         ),
                     ),
                     createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
-                    finishReason: $finishReason,
+                    finishReason: $usage !== null ? $finishReason : null,
                     usage: $usage,
                     contentSoFar: $contentSoFar,
-                    isFinal: $isLastContentChunk && $usage !== null,
+                    isFinal: $usage !== null,
                     rawChunk: $this->includeRaw ? $chunk->toArray() : null,
                 );
 
@@ -175,7 +189,9 @@ trait MapsStreamResponse
 
             yield from $this->streamBuffer?->drain() ?? [];
 
-            $this->dispatchEvent(new ChatModelStreamEnd($this, $chatGenerationChunk));
+            if ($chatGenerationChunk !== null) {
+                $this->dispatchEvent(new ChatModelStreamEnd($this, $chatGenerationChunk));
+            }
         });
     }
 
@@ -189,6 +205,7 @@ trait MapsStreamResponse
         ?FinishReason $finishReason,
         array $toolCallsSoFar,
         bool $isActiveText,
+        ?Usage $usage,
     ): ChunkType {
         // Process tool calls
         foreach ($choice->delta->toolCalls as $toolCall) {
@@ -210,14 +227,6 @@ trait MapsStreamResponse
 
                 // If we have arguments in this delta
                 if ($toolCall->function->arguments !== '') {
-                    // Check if the accumulated arguments (including this delta) are now parseable JSON
-                    $accumulatedArgs = $existingToolCall['function']['arguments'] . $toolCall->function->arguments;
-
-                    if ($this->isParsableJson($accumulatedArgs) && $finishReason !== null) {
-                        return ChunkType::ToolInputEnd;
-                    }
-
-                    // Otherwise it's a delta
                     return ChunkType::ToolInputDelta;
                 }
             }
@@ -232,6 +241,10 @@ trait MapsStreamResponse
 
             // Otherwise it's a text delta
             return ChunkType::TextDelta;
+        }
+
+        if ($finishReason === FinishReason::ToolCalls && $usage !== null) {
+            return ChunkType::ToolInputEnd;
         }
 
         // Default fallback - this handles empty deltas and other cases
@@ -249,12 +262,6 @@ trait MapsStreamResponse
             return false;
         }
 
-        try {
-            json_decode($value, true, flags: JSON_THROW_ON_ERROR);
-
-            return true;
-        } catch (JsonException) {
-            return false;
-        }
+        return json_validate($value);
     }
 }

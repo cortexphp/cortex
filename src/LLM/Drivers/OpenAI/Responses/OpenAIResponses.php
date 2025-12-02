@@ -87,17 +87,15 @@ class OpenAIResponses extends AbstractLLM
             $this->supportsFeatureOrFail(ModelFeature::StructuredOutput);
 
             $schema = $this->structuredOutputConfig->schema;
-            $params['response_format'] = [
+            $params['text']['format'] = [
                 'type' => 'json_schema',
-                'json_schema' => [
-                    'name' => $this->structuredOutputConfig->name,
-                    'description' => $this->structuredOutputConfig->description ?? $schema->getDescription(),
-                    'schema' => $schema->additionalProperties(false)->toArray(),
-                    'strict' => $this->structuredOutputConfig->strict,
-                ],
+                'name' => $this->structuredOutputConfig->name,
+                'description' => $this->structuredOutputConfig->description ?? $schema->getDescription(),
+                'schema' => $schema->additionalProperties(false)->toArray(),
+                'strict' => $this->structuredOutputConfig->strict,
             ];
         } elseif ($this->forceJsonOutput) {
-            $params['response_format'] = [
+            $params['text']['format'] = [
                 'type' => 'json_object',
             ];
         }

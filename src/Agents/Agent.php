@@ -431,7 +431,7 @@ class Agent implements Pipeable
                 if ($streaming) {
                     $event->config->stream->push(new ChatGenerationChunk(ChunkType::Error));
                 } else {
-                    $this->dispatchEvent(new AgentStepError($this, $event->config->exception, $event->config));
+                    $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
                 }
             })
             ->invoke($payload, $config);
