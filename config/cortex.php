@@ -369,13 +369,4 @@ return [
     'agents' => [
         WeatherAgent::class,
     ],
-
-    /*
-     * Configure the cache settings.
-     */
-    'cache' => [
-        'enabled' => env('CORTEX_CACHE_ENABLED', false),
-        'store' => env('CORTEX_CACHE_STORE'),
-        'ttl' => env('CORTEX_CACHE_TTL', 3600),
-    ],
 ];

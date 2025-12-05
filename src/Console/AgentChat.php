@@ -35,26 +35,13 @@ class AgentChat extends Command
      */
     public function handle(): int
     {
-        $agentName = $this->argument('agent');
+        $agent = $this->getAgent();
 
-        try {
-            $agent = Cortex::agent($agentName);
-        } catch (InvalidArgumentException $e) {
-            $this->error(sprintf("Agent '%s' not found in registry.", $agentName));
-
-            $availableAgents = AgentRegistry::names();
-
-            if (! empty($availableAgents)) {
-                $this->info('Available agents:');
-                foreach ($availableAgents as $name) {
-                    $this->line('  - ' . $name);
-                }
-            }
-
+        if ($agent === null) {
             return self::FAILURE;
         }
 
-        $this->info('Chatting with agent: ' . $agentName);
+        $this->info('Chatting with agent: ' . $agent->getName());
         $this->line("Type 'exit' or 'quit' to end the conversation.\n");
 
         while (true) {
@@ -69,16 +56,14 @@ class AgentChat extends Command
                 continue;
             }
 
-            // Create user message and pass it to stream
-            $userMessage = new UserMessage($userInput);
-
             try {
                 $this->line("\nAgent:");
-                $this->streamAgentResponse($agent, $userMessage);
+                $this->streamAgentResponse($agent, new UserMessage($userInput));
                 $this->newLine();
             } catch (Throwable $e) {
-                $this->error('Error: ' . $e->getMessage());
-                $this->newLine();
+                $this->renderErrorMessage($e->getMessage());
+
+                return self::FAILURE;
             }
         }
 
@@ -229,8 +214,34 @@ class AgentChat extends Command
      */
     protected function handleError(ChatGenerationChunk $chunk): void
     {
-        $errorMessage = $chunk->exception?->getMessage() ?? 'An error occurred';
+        $this->renderErrorMessage($chunk->exception?->getMessage() ?? 'An error occurred');
+    }
+
+    protected function renderErrorMessage(string $message): void
+    {
         $this->newLine();
-        $this->error('Error: ' . $errorMessage);
+        $this->error('Error: ' . $message);
+    }
+
+    protected function getAgent(): ?Agent
+    {
+        $agentName = $this->argument('agent');
+
+        try {
+            return Cortex::agent($agentName);
+        } catch (InvalidArgumentException $e) {
+            $this->error(sprintf("Agent '%s' not found in registry.", $agentName));
+
+            $availableAgents = AgentRegistry::names();
+
+            if (! empty($availableAgents)) {
+                $this->info('Available agents:');
+                foreach ($availableAgents as $name) {
+                    $this->line('  - ' . $name);
+                }
+            }
+
+            return null;
+        }
     }
 }

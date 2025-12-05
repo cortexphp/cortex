@@ -37,6 +37,26 @@ class LLMManager extends Manager
     }
 
     /**
+     * Override the driver method to always return a cloned instance.
+     * This ensures that each consumer gets its own independent LLM instance
+     * and prevents mutations from affecting other consumers.
+     *
+     * @param string|null $driver
+     *
+     * @return LLM
+     *
+     * @throws \InvalidArgumentException
+     */
+    #[Override]
+    public function driver($driver = null) // @pest-ignore-type
+    {
+        /** @var LLM $instance */
+        $instance = parent::driver($driver);
+
+        return clone $instance;
+    }
+
+    /**
      * @param string $driver This is actually the name of the LLM provider.
      *
      * @throws \InvalidArgumentException
@@ -66,7 +86,7 @@ class LLMManager extends Manager
      *
      * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
-    public function createOpenAIDriver(array $config, string $name): OpenAIChat|CacheDecorator
+    public function createOpenAIDriver(array $config, string $name): OpenAIChat
     {
         $driver = new OpenAIChat(
             $this->buildOpenAIClient($config),
@@ -78,7 +98,7 @@ class LLMManager extends Manager
         $driver->withParameters(Arr::get($config, 'default_parameters', []));
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
 
-        return $this->getCacheDecorator($driver) ?? $driver;
+        return $driver;
     }
 
     /**
@@ -98,7 +118,7 @@ class LLMManager extends Manager
         $driver->withParameters(Arr::get($config, 'default_parameters', []));
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
 
-        return $this->getCacheDecorator($driver) ?? $driver;
+        return $driver;
     }
 
     /**
@@ -106,7 +126,7 @@ class LLMManager extends Manager
      *
      * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
-    public function createAnthropicDriver(array $config, string $name): AnthropicChat|CacheDecorator
+    public function createAnthropicDriver(array $config, string $name): AnthropicChat
     {
         $client = Anthropic::factory()
             ->withApiKey(Arr::get($config, 'options.api_key') ?? '')
@@ -140,7 +160,7 @@ class LLMManager extends Manager
         );
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
 
-        return $this->getCacheDecorator($driver) ?? $driver;
+        return $driver;
     }
 
     /**
@@ -185,18 +205,5 @@ class LLMManager extends Manager
         }
 
         return $modelProvider;
-    }
-
-    protected function getCacheDecorator(LLM $llm): ?CacheDecorator
-    {
-        if ($this->config->get('cortex.cache.enabled')) {
-            return new CacheDecorator(
-                $llm,
-                $this->container->make('cache')->store($this->config->get('cortex.cache.store')),
-                $this->config->get('cortex.cache.ttl'),
-            );
-        }
-
-        return null;
     }
 }

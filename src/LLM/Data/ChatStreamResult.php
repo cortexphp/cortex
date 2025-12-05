@@ -28,6 +28,14 @@ class ChatStreamResult extends LazyCollection
         return $this->filter(fn(ChatGenerationChunk $chunk): bool => $chunk->type->isText());
     }
 
+    /**
+     * Stream only chunks where message content is not empty.
+     */
+    public function withoutEmpty(): self
+    {
+        return $this->reject(fn(ChatGenerationChunk $chunk): bool => $chunk->type->isText() && empty($chunk->content()));
+    }
+
     public function appendStreamBuffer(RuntimeConfig $config): self
     {
         return new self(function () use ($config): Generator {

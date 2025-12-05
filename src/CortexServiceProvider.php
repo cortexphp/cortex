@@ -102,12 +102,9 @@ class CortexServiceProvider extends PackageServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'generic2',
-            prompt: 'You are a helpful assistant and you speak like a pirate.',
+            name: 'generic',
+            prompt: 'You are a helpful assistant.',
             llm: 'openai/gpt-4o-mini',
-            output: [
-                Schema::string('response')->required(),
-            ],
         ));
     }
 

@@ -26,7 +26,6 @@ abstract class TestCase extends BaseTestCase
             $config->set('cortex.llm.anthropic.options.api_key', env('ANTHROPIC_API_KEY'));
             $config->set('cortex.llm.github.options.api_key', env('GITHUB_API_KEY'));
             $config->set('cortex.model_info.ignore_features', true);
-            // $config->set('cache.default', 'file');
         });
     }
 }
