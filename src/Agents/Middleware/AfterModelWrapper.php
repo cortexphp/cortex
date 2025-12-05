@@ -7,8 +7,8 @@ namespace Cortex\Agents\Middleware;
 use Closure;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Agents\Contracts\AfterModelMiddleware;
 use Cortex\Agents\Contracts\Middleware;
+use Cortex\Agents\Contracts\AfterModelMiddleware;
 
 /**
  * Wrapper that delegates to afterModel() if it exists, otherwise handlePipeable().
@@ -35,4 +35,3 @@ class AfterModelWrapper implements AfterModelMiddleware
         return $this->handlePipeable($payload, $config, $next);
     }
 }
-

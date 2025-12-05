@@ -52,15 +52,15 @@ use Cortex\Agents\Stages\AddMessageToMemory;
 use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\Agents\Stages\TrackAgentStepStart;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
+use Cortex\Agents\Middleware\AfterModelWrapper;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\Agents\Middleware\BeforeModelWrapper;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 use Cortex\Agents\Contracts\AfterModelMiddleware;
+use Cortex\Agents\Middleware\BeforePromptWrapper;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
-use Cortex\Agents\Middleware\BeforePromptWrapper;
-use Cortex\Agents\Middleware\BeforeModelWrapper;
-use Cortex\Agents\Middleware\AfterModelWrapper;
 use Cortex\Contracts\ChatMemory as ChatMemoryContract;
 
 class Agent implements Pipeable
@@ -406,7 +406,7 @@ class Agent implements Pipeable
                 // If it only implements one interface, still wrap to ensure hook method is called
                 return $this->wrapMiddleware($middleware, $type);
             },
-            array_filter($this->middleware, fn(Middleware $middleware): bool => $middleware instanceof $type)
+            array_filter($this->middleware, fn(Middleware $middleware): bool => $middleware instanceof $type),
         );
     }
 

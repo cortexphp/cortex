@@ -7,8 +7,8 @@ namespace Cortex\Agents\Middleware;
 use Closure;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\Middleware;
+use Cortex\Agents\Contracts\BeforeModelMiddleware;
 
 /**
  * Wrapper that delegates to beforeModel() if it exists, otherwise handlePipeable().
@@ -35,4 +35,3 @@ class BeforeModelWrapper implements BeforeModelMiddleware
         return $this->handlePipeable($payload, $config, $next);
     }
 }
-

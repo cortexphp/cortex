@@ -115,4 +115,3 @@ abstract class AbstractMiddleware implements Middleware
         return $next($payload, $config);
     }
 }
-

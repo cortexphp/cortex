@@ -7,8 +7,8 @@ namespace Cortex\Agents\Middleware;
 use Closure;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Agents\Contracts\BeforePromptMiddleware;
 use Cortex\Agents\Contracts\Middleware;
+use Cortex\Agents\Contracts\BeforePromptMiddleware;
 
 /**
  * Wrapper that delegates to beforePrompt() if it exists, otherwise handlePipeable().
@@ -35,4 +35,3 @@ class BeforePromptWrapper implements BeforePromptMiddleware
         return $this->handlePipeable($payload, $config, $next);
     }
 }
-

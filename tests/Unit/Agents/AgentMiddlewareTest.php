@@ -7,21 +7,21 @@ namespace Cortex\Tests\Unit\Agents;
 use Closure;
 use Cortex\Agents\Agent;
 use Cortex\LLM\Data\ChatResult;
-use function Cortex\Support\tool;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatStreamResult;
-use function Cortex\Support\afterModel;
-use function Cortex\Support\beforeModel;
-use function Cortex\Support\beforePrompt;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\Agents\Middleware\AbstractMiddleware;
-
 use Cortex\Agents\Contracts\AfterModelMiddleware;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 use OpenAI\Responses\Chat\CreateStreamedResponse as ChatCreateStreamedResponse;
+
+use function Cortex\Support\tool;
+use function Cortex\Support\afterModel;
+use function Cortex\Support\beforeModel;
+use function Cortex\Support\beforePrompt;
 
 test('beforeModel middleware runs before LLM call', function (): void {
     $executionOrder = [];
@@ -280,6 +280,7 @@ test('beforeModel middleware can modify payload', function (): void {
         if (is_array($payload)) {
             $payload['middleware_modified'] = true;
         }
+
         $payloadWasModified = true; // Mark that middleware ran and attempted modification
 
         return $next($payload, $config);
@@ -641,6 +642,7 @@ test('multiple middleware can read and modify context values in sequence', funct
     );
 
     $agent->invoke();
+
     $runtimeConfig = $agent->getRuntimeConfig();
 
     expect($runtimeConfig->context->get('chain_value'))->toBe('before1->before2->after1->after2')
@@ -844,6 +846,7 @@ test('beforePrompt middleware can set context values', function (): void {
     );
 
     $agent->invoke();
+
     $runtimeConfig = $agent->getRuntimeConfig();
 
     expect($runtimeConfig->context->get('before_prompt_value'))->toBe('set_by_before_prompt');
