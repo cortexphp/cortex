@@ -58,6 +58,9 @@ use Cortex\Prompts\Templates\ChatPromptTemplate;
 use Cortex\Agents\Contracts\AfterModelMiddleware;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
+use Cortex\Agents\Middleware\BeforePromptWrapper;
+use Cortex\Agents\Middleware\BeforeModelWrapper;
+use Cortex\Agents\Middleware\AfterModelWrapper;
 use Cortex\Contracts\ChatMemory as ChatMemoryContract;
 
 class Agent implements Pipeable
@@ -383,6 +386,8 @@ class Agent implements Pipeable
 
     /**
      * Get the middleware of a specific type.
+     * If middleware implements multiple middleware interfaces, wrap it appropriately
+     * to delegate to the correct hook method (beforePrompt, beforeModel, or afterModel).
      *
      * @param class-string<\Cortex\Agents\Contracts\Middleware> $type
      *
@@ -390,7 +395,44 @@ class Agent implements Pipeable
      */
     protected function getMiddleware(string $type): array
     {
-        return array_filter($this->middleware, fn(Middleware $middleware): bool => $middleware instanceof $type);
+        return array_map(
+            function (Middleware $middleware) use ($type): Middleware {
+                // Wrap all hook-based middleware to ensure hook methods are called
+                if (! $this->isHookMiddlewareType($type)) {
+                    return $middleware;
+                }
+
+                // If middleware implements multiple interfaces, wrap to delegate to correct hook
+                // If it only implements one interface, still wrap to ensure hook method is called
+                return $this->wrapMiddleware($middleware, $type);
+            },
+            array_filter($this->middleware, fn(Middleware $middleware): bool => $middleware instanceof $type)
+        );
+    }
+
+    /**
+     * Check if the given type is a hook-based middleware interface.
+     */
+    protected function isHookMiddlewareType(string $type): bool
+    {
+        return in_array($type, [
+            BeforePromptMiddleware::class,
+            BeforeModelMiddleware::class,
+            AfterModelMiddleware::class,
+        ], true);
+    }
+
+    /**
+     * Wrap middleware to delegate to the appropriate hook method.
+     */
+    protected function wrapMiddleware(Middleware $middleware, string $type): Middleware
+    {
+        return match ($type) {
+            BeforePromptMiddleware::class => new BeforePromptWrapper($middleware),
+            BeforeModelMiddleware::class => new BeforeModelWrapper($middleware),
+            AfterModelMiddleware::class => new AfterModelWrapper($middleware),
+            default => $middleware,
+        };
     }
 
     /**

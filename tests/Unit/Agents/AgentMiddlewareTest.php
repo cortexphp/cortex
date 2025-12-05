@@ -7,20 +7,21 @@ namespace Cortex\Tests\Unit\Agents;
 use Closure;
 use Cortex\Agents\Agent;
 use Cortex\LLM\Data\ChatResult;
+use function Cortex\Support\tool;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\LLM\Data\ChatStreamResult;
+use function Cortex\Support\afterModel;
+use function Cortex\Support\beforeModel;
+use function Cortex\Support\beforePrompt;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
+use Cortex\Agents\Middleware\AbstractMiddleware;
+
 use Cortex\Agents\Contracts\AfterModelMiddleware;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 use OpenAI\Responses\Chat\CreateStreamedResponse as ChatCreateStreamedResponse;
-
-use function Cortex\Support\tool;
-use function Cortex\Support\afterModel;
-use function Cortex\Support\beforeModel;
-use function Cortex\Support\beforePrompt;
 
 test('beforeModel middleware runs before LLM call', function (): void {
     $executionOrder = [];
@@ -93,7 +94,7 @@ test('afterModel middleware runs after LLM call', function (): void {
     expect($executionOrder)->toContain('afterModel');
 });
 
-test('middleware execution order is correct', function (): void {
+test('beforeModel middleware runs before afterModel middleware', function (): void {
     $executionOrder = [];
 
     $llm = OpenAIChat::fake([
@@ -140,8 +141,6 @@ test('middleware execution order is correct', function (): void {
 });
 
 test('class-based beforeModel middleware works', function (): void {
-    $executionOrder = [];
-
     $llm = OpenAIChat::fake([
         ChatCreateResponse::fake([
             'model' => 'gpt-4o',
@@ -156,11 +155,12 @@ test('class-based beforeModel middleware works', function (): void {
         ]),
     ], 'gpt-4o');
 
-    $middleware = new class () implements BeforeModelMiddleware {
-        use CanPipe;
-
-        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+    $middleware = new class () extends AbstractMiddleware implements BeforeModelMiddleware {
+        public function beforeModel(mixed $payload, RuntimeConfig $config, Closure $next): mixed
         {
+            // Verify middleware ran by setting a context value
+            $config->context->set('before_model_middleware_ran', true);
+
             return $next($payload, $config);
         }
     };
@@ -173,13 +173,13 @@ test('class-based beforeModel middleware works', function (): void {
     );
 
     $result = $agent->invoke();
+    $runtimeConfig = $agent->getRuntimeConfig();
 
-    expect($result)->toBeInstanceOf(ChatResult::class);
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($runtimeConfig->context->get('before_model_middleware_ran'))->toBeTrue();
 });
 
 test('class-based afterModel middleware works', function (): void {
-    $executionOrder = [];
-
     $llm = OpenAIChat::fake([
         ChatCreateResponse::fake([
             'model' => 'gpt-4o',
@@ -194,11 +194,12 @@ test('class-based afterModel middleware works', function (): void {
         ]),
     ], 'gpt-4o');
 
-    $middleware = new class () implements AfterModelMiddleware {
-        use CanPipe;
-
-        public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+    $middleware = new class () extends AbstractMiddleware implements AfterModelMiddleware {
+        public function afterModel(mixed $payload, RuntimeConfig $config, Closure $next): mixed
         {
+            // Verify middleware ran by setting a context value
+            $config->context->set('after_model_middleware_ran', true);
+
             return $next($payload, $config);
         }
     };
@@ -211,11 +212,13 @@ test('class-based afterModel middleware works', function (): void {
     );
 
     $result = $agent->invoke();
+    $runtimeConfig = $agent->getRuntimeConfig();
 
-    expect($result)->toBeInstanceOf(ChatResult::class);
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($runtimeConfig->context->get('after_model_middleware_ran'))->toBeTrue();
 });
 
-test('middleware receives RuntimeConfig', function (): void {
+test('beforeModel middleware receives RuntimeConfig', function (): void {
     $receivedConfig = null;
 
     $llm = OpenAIChat::fake([
@@ -255,7 +258,9 @@ test('middleware receives RuntimeConfig', function (): void {
         ->and($receivedConfig->context)->not->toBeNull();
 });
 
-test('middleware can modify payload', function (): void {
+test('beforeModel middleware can modify payload', function (): void {
+    $payloadWasModified = false;
+
     $llm = OpenAIChat::fake([
         ChatCreateResponse::fake([
             'model' => 'gpt-4o',
@@ -270,11 +275,12 @@ test('middleware can modify payload', function (): void {
         ]),
     ], 'gpt-4o');
 
-    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-        // Modify payload to add a custom key
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next) use (&$payloadWasModified): mixed {
+        // Modify payload to add a custom key and verify it was set
         if (is_array($payload)) {
             $payload['middleware_modified'] = true;
         }
+        $payloadWasModified = true; // Mark that middleware ran and attempted modification
 
         return $next($payload, $config);
     });
@@ -288,7 +294,8 @@ test('middleware can modify payload', function (): void {
 
     $result = $agent->invoke();
 
-    expect($result)->toBeInstanceOf(ChatResult::class);
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($payloadWasModified)->toBeTrue();
 });
 
 test('multiple beforeModel middleware execute in order', function (): void {
@@ -383,7 +390,7 @@ test('multiple afterModel middleware execute in order', function (): void {
         ->and($after1Index)->toBeLessThan($after2Index);
 });
 
-test('middleware works with agent streaming', function (): void {
+test('beforeModel middleware works with agent streaming', function (): void {
     $executionOrder = [];
 
     $llm = OpenAIChat::fake([
@@ -409,7 +416,7 @@ test('middleware works with agent streaming', function (): void {
         ->and($executionOrder)->toContain('beforeModel');
 });
 
-test('middleware works with tools', function (): void {
+test('beforeModel middleware works with tools', function (): void {
     $executionOrder = [];
 
     $multiplyTool = tool(
@@ -633,58 +640,11 @@ test('multiple middleware can read and modify context values in sequence', funct
         middleware: [$before1, $before2, $after1, $after2],
     );
 
-    $result = $agent->invoke();
+    $agent->invoke();
     $runtimeConfig = $agent->getRuntimeConfig();
 
     expect($runtimeConfig->context->get('chain_value'))->toBe('before1->before2->after1->after2')
         ->and($runtimeConfig->context->get('chain_count'))->toBe(4);
-});
-
-test('context values set in beforeModel middleware are available during LLM execution', function (): void {
-    $llm = OpenAIChat::fake([
-        ChatCreateResponse::fake([
-            'model' => 'gpt-4o',
-            'choices' => [
-                [
-                    'message' => [
-                        'role' => 'assistant',
-                        'content' => 'Hello',
-                    ],
-                ],
-            ],
-        ]),
-    ], 'gpt-4o');
-
-    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-        $config->context->set('request_id', 'req_12345');
-        $config->context->set('timestamp', time());
-
-        return $next($payload, $config);
-    });
-
-    $afterMiddleware = afterModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
-        // Verify that values set in beforeModel are still available
-        $requestId = $config->context->get('request_id');
-        $timestamp = $config->context->get('timestamp');
-
-        expect($requestId)->toBe('req_12345')
-            ->and($timestamp)->toBeInt();
-
-        return $next($payload, $config);
-    });
-
-    $agent = new Agent(
-        name: 'TestAgent',
-        prompt: 'Say hello',
-        llm: $llm,
-        middleware: [$beforeMiddleware, $afterMiddleware],
-    );
-
-    $result = $agent->invoke();
-    $runtimeConfig = $agent->getRuntimeConfig();
-
-    expect($runtimeConfig->context->get('request_id'))->toBe('req_12345')
-        ->and($runtimeConfig->context->get('timestamp'))->toBeInt();
 });
 
 test('context modifications persist across tool call iterations', function (): void {
@@ -804,6 +764,9 @@ test('beforePrompt middleware runs before prompt processing', function (): void 
 });
 
 test('beforePrompt middleware can modify input variables', function (): void {
+    $originalValue = null;
+    $modifiedValue = null;
+
     $llm = OpenAIChat::fake([
         ChatCreateResponse::fake([
             'model' => 'gpt-4o',
@@ -818,11 +781,12 @@ test('beforePrompt middleware can modify input variables', function (): void {
         ]),
     ], 'gpt-4o');
 
-    $beforePromptMiddleware = beforePrompt(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+    $beforePromptMiddleware = beforePrompt(function (mixed $payload, RuntimeConfig $config, Closure $next) use (&$originalValue, &$modifiedValue): mixed {
         if (is_array($payload)) {
+            $originalValue = $payload['value'] ?? null;
             $payload['modified_by_middleware'] = true;
-            $payload['original_value'] = $payload['value'] ?? null;
             $payload['value'] = 'modified';
+            $modifiedValue = $payload['value'];
         }
 
         return $next($payload, $config);
@@ -839,7 +803,9 @@ test('beforePrompt middleware can modify input variables', function (): void {
         'value' => 'original',
     ]);
 
-    expect($result)->toBeInstanceOf(ChatResult::class);
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($originalValue)->toBe('original')
+        ->and($modifiedValue)->toBe('modified');
 });
 
 test('beforePrompt middleware can set context values', function (): void {
@@ -877,7 +843,7 @@ test('beforePrompt middleware can set context values', function (): void {
         middleware: [$beforePromptMiddleware, $beforeModelMiddleware],
     );
 
-    $result = $agent->invoke();
+    $agent->invoke();
     $runtimeConfig = $agent->getRuntimeConfig();
 
     expect($runtimeConfig->context->get('before_prompt_value'))->toBe('set_by_before_prompt');
@@ -905,6 +871,14 @@ test('class-based beforePrompt middleware works', function (): void {
         {
             return $next($payload, $config);
         }
+
+        public function beforePrompt(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+        {
+            // Verify middleware ran by setting a context value
+            $config->context->set('before_prompt_middleware_ran', true);
+
+            return $this->handlePipeable($payload, $config, $next);
+        }
     };
 
     $agent = new Agent(
@@ -915,8 +889,10 @@ test('class-based beforePrompt middleware works', function (): void {
     );
 
     $result = $agent->invoke();
+    $runtimeConfig = $agent->getRuntimeConfig();
 
-    expect($result)->toBeInstanceOf(ChatResult::class);
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($runtimeConfig->context->get('before_prompt_middleware_ran'))->toBeTrue();
 });
 
 test('beforePrompt middleware receives RuntimeConfig', function (): void {

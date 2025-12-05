@@ -25,4 +25,9 @@ class BeforePromptClosureMiddleware implements BeforePromptMiddleware
     {
         return ($this->closure)($payload, $config, $next);
     }
+
+    public function beforePrompt(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+    {
+        return $this->handlePipeable($payload, $config, $next);
+    }
 }

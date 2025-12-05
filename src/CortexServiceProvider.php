@@ -105,6 +105,9 @@ class CortexServiceProvider extends PackageServiceProvider
             name: 'generic2',
             prompt: 'You are a helpful assistant and you speak like a pirate.',
             llm: 'openai/gpt-4o-mini',
+            output: [
+                Schema::string('response')->required(),
+            ],
         ));
     }
 

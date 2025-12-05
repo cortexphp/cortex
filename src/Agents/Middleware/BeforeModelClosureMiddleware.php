@@ -25,4 +25,9 @@ class BeforeModelClosureMiddleware implements BeforeModelMiddleware
     {
         return ($this->closure)($payload, $config, $next);
     }
+
+    public function beforeModel(mixed $payload, RuntimeConfig $config, Closure $next): mixed
+    {
+        return $this->handlePipeable($payload, $config, $next);
+    }
 }
