@@ -509,8 +509,10 @@ abstract class AbstractLLM implements LLM
     ): ChatGeneration|ChatGenerationChunk {
         if ($this->shouldParseOutput && $this->outputParser !== null) {
             try {
+                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserStart));
                 $this->dispatchEvent(new OutputParserStart($this->outputParser, $generationOrChunk));
                 $parsedOutput = $this->outputParser->parse($generationOrChunk);
+                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserEnd));
                 $this->dispatchEvent(new OutputParserEnd($this->outputParser, $parsedOutput));
 
                 $generationOrChunk = $generationOrChunk->cloneWithParsedOutput($parsedOutput);

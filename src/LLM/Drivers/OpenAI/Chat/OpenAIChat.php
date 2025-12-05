@@ -55,6 +55,8 @@ class OpenAIChat extends AbstractLLM
             'messages' => $this->mapMessagesForInput($messages),
         ]);
 
+        // dump($params);
+
         $this->dispatchEvent(new ChatModelStart($this, $messages, $params));
 
         try {

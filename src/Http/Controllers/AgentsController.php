@@ -14,7 +14,6 @@ use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
-use Cortex\Events\AgentStreamChunk;
 
 class AgentsController extends Controller
 {
@@ -74,38 +73,37 @@ class AgentsController extends Controller
     public function stream(string $agent, Request $request): void// : StreamedResponse
     {
         $agent = Cortex::agent($agent);
-        $agent->onStart(function (AgentStart $event): void {
-            dump('---- AGENT START ----');
-        });
-        $agent->onEnd(function (AgentEnd $event): void {
-            dump('---- AGENT END ----');
-        });
-        $agent->onStepStart(function (AgentStepStart $event): void {
-            dump('-- STEP START --');
-        });
-        $agent->onStepEnd(function (AgentStepEnd $event): void {
-            dump('-- STEP END --');
-        });
-        $agent->onStepError(function (AgentStepError $event): void {
-            dump('-- STEP ERROR --');
-        });
-        $agent->onChunk(function (AgentStreamChunk $event): void {
-            // dump($event->chunk->type->value);
-            // $toolCalls = $event->chunk->message->toolCalls;
 
-            // if ($toolCalls !== null) {
-            //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
-            // } else {
-            //     dump(sprintf('chunk: %s', $event->chunk->message->content));
-            // }
-        });
+        // $agent->onStart(function (AgentStart $event): void {
+        //     dump('---- AGENT START ----');
+        // });
+        // $agent->onEnd(function (AgentEnd $event): void {
+        //     dump('---- AGENT END ----');
+        // });
+        // $agent->onStepStart(function (AgentStepStart $event): void {
+        //     dump('-- STEP START --');
+        // });
+        // $agent->onStepEnd(function (AgentStepEnd $event): void {
+        //     dump('-- STEP END --');
+        // });
+        // $agent->onStepError(function (AgentStepError $event): void {
+        //     dump('-- STEP ERROR --');
+        // });
+        // $agent->onChunk(function (AgentStreamChunk $event): void {
+        // dump($event->chunk->type->value);
+        // $toolCalls = $event->chunk->message->toolCalls;
+
+        // if ($toolCalls !== null) {
+        //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
+        // } else {
+        //     dump(sprintf('chunk: %s', $event->chunk->message->content));
+        // }
+        // });
+
         $result = $agent->stream(input: $request->all());
-
-        // dd(iterator_to_array($result, false));
 
         try {
             foreach ($result as $chunk) {
-                // dump($chunk->type->value);
                 dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content()));
             }
 
@@ -117,6 +115,7 @@ class AgentsController extends Controller
         dd([
             'total_usage' => $agent->getTotalUsage()->toArray(),
             'steps' => $agent->getSteps()->toArray(),
+            'parsed_output' => $agent->getParsedOutput(),
             'memory' => $agent->getMemory()->getMessages()->toArray(),
         ]);
     }

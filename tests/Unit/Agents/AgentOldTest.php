@@ -20,13 +20,7 @@ use Cortex\LLM\Data\Messages\SystemMessage;
 use function Cortex\Support\llm;
 use function Cortex\Support\tool;
 
-test('it can create an agent', function (): void {
-    // $agent = new Agent(
-    //     name: 'History Tutor',
-    //     prompt: 'You provide assistance with historical queries. Explain important events and context clearly.',
-    //     llm: llm('ollama', 'qwen2.5:14b'),
-    // );
-
+test('it can create an agent with structured output', function (): void {
     $agent = new Agent(
         name: 'Comedian',
         prompt: Prompt::builder()
@@ -36,7 +30,7 @@ test('it can create an agent', function (): void {
             ])
             ->metadata(
                 provider: 'ollama',
-                model: 'qwen2.5:14b',
+                model: 'ministral-3:14b',
                 structuredOutput: Schema::object()->properties(
                     Schema::string('setup')->required(),
                     Schema::string('punchline')->required(),
@@ -44,18 +38,15 @@ test('it can create an agent', function (): void {
             ),
     );
 
-    // $result = $agent->invoke([
-    //     new UserMessage('When did sharks first appear?'),
-    // ]);
-
-    // dd($result);
-
     $result = $agent->stream(input: [
         'topic' => 'dragons',
     ]);
 
-    foreach ($result as $chunk) {
-        dump($chunk->parsedOutput);
+    foreach ($result->text() as $chunk) {
+        dump([
+            'type' => $chunk->type,
+            'content' => $chunk->content(),
+        ]);
     }
 
     dd($agent->getMemory()->getMessages()->toArray());

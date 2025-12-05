@@ -19,6 +19,7 @@ class Step implements Arrayable
         public ?AssistantMessage $message = null,
         public ToolCallCollection $toolCalls = new ToolCallCollection(),
         public ?Usage $usage = null,
+        public mixed $parsedOutput = null,
     ) {}
 
     public function hasToolCalls(): bool
@@ -44,6 +45,13 @@ class Step implements Arrayable
         return $this;
     }
 
+    public function setParsedOutput(mixed $parsedOutput): self
+    {
+        $this->parsedOutput = $parsedOutput;
+
+        return $this;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -53,6 +61,7 @@ class Step implements Arrayable
             'number' => $this->number,
             'message' => $this->message?->toArray(),
             'has_tool_calls' => $this->hasToolCalls(),
+            'parsed_output' => $this->parsedOutput,
             'usage' => $this->usage?->toArray(),
         ];
     }

@@ -99,6 +99,11 @@ class Agent implements Pipeable
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
         $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
+
+        // Reset the prompt to only the message placeholders, since the initial
+        // messages have already been added to the memory.
+        $this->prompt->keepOnlyPlaceholders();
+
         $this->output = self::buildOutput($output);
         $this->llm = self::buildLLM(
             $this->prompt,
@@ -233,6 +238,17 @@ class Agent implements Pipeable
         return $this->runtimeConfig?->context?->getSteps() ?? collect();
     }
 
+    /**
+     * Get the parsed output for the current (or final) step.
+     */
+    public function getParsedOutput(): mixed
+    {
+        return $this->runtimeConfig?->context?->getCurrentStep()?->parsedOutput;
+    }
+
+    /**
+     * Get the runtime config for the agent.
+     */
     public function getRuntimeConfig(): ?RuntimeConfig
     {
         return $this->runtimeConfig;
@@ -286,6 +302,9 @@ class Agent implements Pipeable
         return $this->on(AgentStreamChunk::class, $listener);
     }
 
+    /**
+     * Set the LLM for the agent.
+     */
     public function withLLM(LLMContract|string|null $llm): self
     {
         $this->llm = self::buildLLM(
@@ -310,6 +329,16 @@ class Agent implements Pipeable
         $this->output = self::buildOutput($output);
 
         return $this->withLLM($this->llm);
+    }
+
+    /**
+     * Set the runtime config for the agent.
+     */
+    public function withRuntimeConfig(RuntimeConfig $runtimeConfig): self
+    {
+        $this->runtimeConfig = $runtimeConfig;
+
+        return $this;
     }
 
     protected function buildPipeline(): Pipeline
@@ -546,12 +575,5 @@ class Agent implements Pipeable
     protected function eventBelongsToThisInstance(object $event): bool
     {
         return $event instanceof AgentEvent && $event->agent === $this;
-    }
-
-    protected function withRuntimeConfig(RuntimeConfig $runtimeConfig): self
-    {
-        $this->runtimeConfig = $runtimeConfig;
-
-        return $this;
     }
 }

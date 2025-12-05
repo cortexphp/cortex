@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Cortex\Agents\Prebuilt\WeatherAgent;
+use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
 use Cortex\ModelInfo\Providers\LiteLLMModelInfoProvider;
 use Cortex\ModelInfo\Providers\LMStudioModelInfoProvider;
@@ -38,6 +39,7 @@ return [
 
         'openai_responses' => [
             'driver' => 'openai_responses',
+            'model_provider' => ModelProvider::OpenAI,
             'options' => [
                 'api_key' => env('OPENAI_API_KEY', ''),
                 'base_uri' => env('OPENAI_BASE_URI'),

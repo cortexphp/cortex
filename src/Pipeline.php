@@ -39,7 +39,7 @@ class Pipeline implements Pipeable
     /**
      * The runtime context for this pipeline execution.
      */
-    protected ?RuntimeConfig $config = null;
+    // protected ?RuntimeConfig $config = null;
 
     protected bool $streaming = false;
 

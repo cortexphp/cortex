@@ -213,6 +213,11 @@ trait MapsStreamResponse
 
             // Tool call start: OpenAI returns all information except the arguments in the first chunk
             if (! isset($toolCallsSoFar[$index]) && ($toolCall->id !== null && $toolCall->function->name !== null)) {
+                // Some providers return the full tool call in one chunk, so we need to check if it's parsable JSON.
+                if ($this->isParsableJson($toolCall->function->arguments ?? '')) {
+                    return ChunkType::ToolInputEnd;
+                }
+
                 return ChunkType::ToolInputStart;
             }
 

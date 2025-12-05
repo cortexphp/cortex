@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\FinishReason;
+use Cortex\LLM\Data\Messages\ToolMessage;
 use Illuminate\Contracts\Support\Arrayable;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 
@@ -24,7 +25,7 @@ readonly class ChatGenerationChunk implements Arrayable
     public function __construct(
         public ChunkType $type,
         public ?string $id = null,
-        public AssistantMessage $message = new AssistantMessage(),
+        public AssistantMessage|ToolMessage $message = new AssistantMessage(),
         public DateTimeInterface $createdAt = new DateTimeImmutable(),
         public ?FinishReason $finishReason = null,
         public ?Usage $usage = null,

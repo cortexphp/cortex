@@ -146,6 +146,18 @@ class MessageCollection extends Collection
     }
 
     /**
+     * Get only the message placeholders in the collection.
+     *
+     * @return self<int, \Cortex\LLM\Data\Messages\MessagePlaceholder>
+     */
+    public function onlyPlaceholders(): self
+    {
+        return $this->filter(
+            fn(Message|MessagePlaceholder $message): bool => $message instanceof MessagePlaceholder,
+        );
+    }
+
+    /**
      * Determine if the collection has a message placeholder with the given name.
      */
     public function hasPlaceholder(string $name): bool

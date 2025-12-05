@@ -37,6 +37,8 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         if ($this->messages->isEmpty()) {
             throw new PromptException('Messages cannot be empty.');
         }
+
+        $this->inputSchema ??= $this->defaultInputSchema();
     }
 
     public function format(?array $variables = null): MessageCollection
@@ -44,8 +46,7 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         $variables = array_merge($this->initialVariables, $variables ?? []);
 
         if ($this->strict && $variables !== []) {
-            $inputSchema = $this->inputSchema ?? $this->defaultInputSchema();
-            $inputSchema->validate($variables);
+            $this->inputSchema->validate($variables);
         }
 
         // Replace any placeholders with the actual messages and variables with the actual values
@@ -59,9 +60,22 @@ class ChatPromptTemplate extends AbstractPromptTemplate
             ->unique();
     }
 
+    /**
+     * Add a message to the prompt template.
+     */
     public function addMessage(Message|MessagePlaceholder $message): self
     {
         $this->messages->add($message);
+
+        return $this;
+    }
+
+    /**
+     * Keep only the message placeholders in the prompt template and remove all other messages.
+     */
+    public function keepOnlyPlaceholders(): self
+    {
+        $this->messages = $this->messages->onlyPlaceholders();
 
         return $this;
     }

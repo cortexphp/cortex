@@ -23,19 +23,25 @@ class AddMessageToMemory implements Pipeable
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        $message = match (true) {
-            $payload instanceof ChatGeneration => $payload->message,
-            $payload instanceof ChatGenerationChunk && $payload->isFinal => $payload->message->cloneWithContent($payload->contentSoFar),
-            $payload instanceof ChatResult => $payload->generation->message,
+        $generation = match (true) {
+            $payload instanceof ChatGeneration => $payload,
+            $payload instanceof ChatGenerationChunk && $payload->isFinal => $payload,
+            $payload instanceof ChatResult => $payload->generation,
             default => null,
         };
 
-        if ($message !== null) {
+        if ($generation !== null) {
+            $message = $generation instanceof ChatGenerationChunk
+                ? $generation->message->cloneWithContent($generation->contentSoFar)
+                : $generation->message;
+
             // Add the message to the memory
             $this->memory->addMessage($message);
 
-            // Set the message for the current step
-            $config->context->getCurrentStep()->setAssistantMessage($message);
+            // Set the message and parsed output for the current step
+            $config->context->getCurrentStep()
+                ->setAssistantMessage($message)
+                ->setParsedOutput($generation->parsedOutput);
 
             // Set the message history in the context
             $config->context->setMessageHistory($this->memory->getMessages());

@@ -7,6 +7,7 @@ namespace Cortex;
 use Cortex\Agents\Agent;
 use Cortex\LLM\LLMManager;
 use Cortex\Agents\Registry;
+use Cortex\Console\AgentChat;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Mcp\McpServerManager;
@@ -27,7 +28,8 @@ class CortexServiceProvider extends PackageServiceProvider
     {
         $package->name('cortex')
             ->hasConfigFile()
-            ->hasRoutes('api');
+            ->hasRoutes('api')
+            ->hasCommand(AgentChat::class);
     }
 
     public function packageRegistered(): void
@@ -97,6 +99,12 @@ class CortexServiceProvider extends PackageServiceProvider
                     ],
                 ],
             ]),
+        ));
+
+        Cortex::registerAgent(new Agent(
+            name: 'generic2',
+            prompt: 'You are a helpful assistant and you speak like a pirate.',
+            llm: 'openai/gpt-4o-mini',
         ));
     }
 

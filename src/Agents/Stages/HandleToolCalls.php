@@ -108,7 +108,7 @@ class HandleToolCalls implements Pipeable
     /**
      * Process tool calls and return the nested pipeline result.
      *
-     * @return ChatResult|ChatStreamResult|null Returns null if no tool calls to process
+     * @return \Cortex\LLM\Data\ChatResult|\Cortex\LLM\Data\ChatStreamResult|null Returns null if no tool calls to process
      */
     protected function processToolCalls(ChatGeneration|ChatGenerationChunk $generation, RuntimeConfig $config): ChatResult|ChatStreamResult|null
     {
@@ -119,7 +119,18 @@ class HandleToolCalls implements Pipeable
         }
 
         // @phpstan-ignore argument.type
-        $toolMessages->each(fn(ToolMessage $message) => $this->memory->addMessage($message));
+        $toolMessages->each(function (ToolMessage $message) use ($config): void {
+            $this->memory->addMessage($message);
+
+            if ($config->streaming) {
+                // Here we prepend the ToolOutputEnd chunk to the stream buffer so that
+                // it lands before the StepEnd chunk.
+                $config->stream->prepend(new ChatGenerationChunk(
+                    type: ChunkType::ToolOutputEnd,
+                    message: $message,
+                ));
+            }
+        });
 
         $config->context->addNextStep();
 
@@ -147,7 +158,6 @@ class HandleToolCalls implements Pipeable
     {
         return match (true) {
             $payload instanceof ChatGeneration => $payload,
-            // When streaming, We need to wait for the ToolInputEnd chunk to get the completed tool calls and content.
             $payload instanceof ChatGenerationChunk && $payload->type === ChunkType::ToolInputEnd => $payload,
             $payload instanceof ChatResult => $payload->generation,
             default => null,

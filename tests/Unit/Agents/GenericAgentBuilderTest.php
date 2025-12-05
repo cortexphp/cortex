@@ -62,7 +62,7 @@ test('it can build an agent with custom prompt', function (): void {
 
     expect($agent)->toBeInstanceOf(Agent::class)
         ->and($agent->getPrompt())->toBeInstanceOf(ChatPromptTemplate::class)
-        ->and($agent->getPrompt()->messages->first()->text())->toContain('helpful assistant');
+        ->and($agent->getMemory()->getMessages()->first()->text())->toContain('helpful assistant');
 });
 
 test('it can build an agent with ChatPromptBuilder', function (): void {
@@ -368,8 +368,10 @@ test('it can build an agent with initial prompt variables', function (): void {
 
     expect($agent)->toBeInstanceOf(Agent::class);
 
-    // Verify initial prompt variables are used by checking prompt formatting
-    $formattedMessages = $agent->getPrompt()->format([]);
+    // Verify initial prompt variables are used by checking prompt formatting with memory
+    $formattedMessages = $agent->getPrompt()->format([
+        'messages' => $agent->getMemory()->getMessages(),
+    ]);
     expect($formattedMessages->first()->text())->toContain('John');
 });
 

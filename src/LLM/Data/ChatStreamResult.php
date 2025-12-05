@@ -20,6 +20,14 @@ class ChatStreamResult extends LazyCollection
 {
     use HasStreamResponses;
 
+    /**
+     * Stream only text chunks.
+     */
+    public function text(): self
+    {
+        return $this->filter(fn(ChatGenerationChunk $chunk): bool => $chunk->type->isText());
+    }
+
     public function appendStreamBuffer(RuntimeConfig $config): self
     {
         return new self(function () use ($config): Generator {

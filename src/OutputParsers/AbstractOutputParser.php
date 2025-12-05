@@ -7,6 +7,7 @@ namespace Cortex\OutputParsers;
 use Closure;
 use Throwable;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\Contracts\OutputParser;
 use Cortex\Events\OutputParserEnd;
 use Cortex\Pipeline\RuntimeConfig;
@@ -51,7 +52,11 @@ abstract class AbstractOutputParser implements OutputParser
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        $this->dispatchEvent(new OutputParserStart($this, $payload));
+        if ($config->streaming) {
+            $config->stream->push(new ChatGenerationChunk(ChunkType::OutputParserStart));
+        } else {
+            $this->dispatchEvent(new OutputParserStart($this, $payload));
+        }
 
         try {
             $parsed = match (true) {
@@ -67,7 +72,15 @@ abstract class AbstractOutputParser implements OutputParser
             throw $e;
         }
 
-        $this->dispatchEvent(new OutputParserEnd($this, $parsed));
+        if ($config->streaming) {
+            $config->stream->push(
+                new ChatGenerationChunk(ChunkType::OutputParserEnd, metadata: [
+                    'parsed' => $parsed,
+                ]),
+            );
+        } else {
+            $this->dispatchEvent(new OutputParserEnd($this, $parsed));
+        }
 
         return $next($parsed, $config);
     }

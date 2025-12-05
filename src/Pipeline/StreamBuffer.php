@@ -22,6 +22,14 @@ class StreamBuffer
     }
 
     /**
+     * Prepend an item to the buffer.
+     */
+    public function prepend(mixed $item): void
+    {
+        array_unshift($this->buffer, $item);
+    }
+
+    /**
      * Return all items and clear the buffer.
      *
      * @return array<array-key, mixed>

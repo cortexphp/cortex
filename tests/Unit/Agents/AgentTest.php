@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Agents;
 
+use Cortex\Cortex;
 use Cortex\Agents\Agent;
 use Cortex\Events\AgentEnd;
 use Cortex\Agents\Data\Step;
 use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
+use OpenAI\Testing\ClientFake;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
@@ -17,7 +19,13 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
+use Cortex\LLM\Data\Messages\ToolMessage;
+use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
+use Cortex\LLM\Data\Messages\MessagePlaceholder;
+use Cortex\JsonSchema\Exceptions\SchemaException;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 use OpenAI\Responses\Chat\CreateStreamedResponse as ChatCreateStreamedResponse;
 
@@ -781,4 +789,165 @@ test('it dispatches step events in correct order relative to chunks when streami
 
     expect($stepStartEventIndex)->toBeLessThan($stepStartChunkIndex, 'StepStart event should fire before step_start chunk is received')
         ->and($stepEndChunkIndex)->toBeLessThan($stepEndEventIndex, 'step_end chunk should be received before StepEnd event fires');
+});
+
+test('it emits tool_output_end chunk after tool_input_end but before step_end when streaming with tool calls', function (): void {
+    // This test verifies the chunk ordering:
+    // - tool_input_end appears first (when tool call is complete)
+    // - tool_output_end appears after tool_input_end (after tool execution)
+    // - step_end appears after tool_output_end (end of the step)
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool (streaming with tool calls)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream-tool-calls.txt', 'r')),
+        // Second response: LLM responds after tool execution (streaming)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        name: 'Calculator',
+        prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
+        llm: $llm,
+        tools: [$multiplyTool],
+    );
+
+    $result = $agent->stream(input: [
+        'query' => 'What is 3 times 4?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Collect all chunks
+    $chunks = [];
+    foreach ($result as $chunk) {
+        $chunks[] = $chunk;
+    }
+
+    // Find indices of the relevant chunks for the first step (with tool calls)
+    $toolInputEndIndex = null;
+    $toolOutputEndIndex = null;
+    $firstStepEndIndex = null;
+
+    foreach ($chunks as $index => $chunk) {
+        if ($chunk->type === ChunkType::ToolInputEnd && $toolInputEndIndex === null) {
+            $toolInputEndIndex = $index;
+            expect($chunk->message)->toBeInstanceOf(AssistantMessage::class)
+                ->and($chunk->message->toolCalls)->toBeInstanceOf(ToolCallCollection::class)
+                ->and($chunk->message->toolCalls)->toHaveCount(1)
+                ->and($chunk->message->toolCalls[0]->function->name)->toBe('multiply')
+                ->and($chunk->message->toolCalls[0]->function->arguments)->toBe([
+                    'x' => 3,
+                    'y' => 4,
+                ]);
+        }
+
+        if ($chunk->type === ChunkType::ToolOutputEnd && $toolOutputEndIndex === null) {
+            $toolOutputEndIndex = $index;
+            expect($chunk->message)->toBeInstanceOf(ToolMessage::class)
+                ->and($chunk->message->content())->toBe('12');
+        }
+
+        if ($chunk->type === ChunkType::StepEnd && $firstStepEndIndex === null) {
+            $firstStepEndIndex = $index;
+        }
+    }
+
+    // Verify all chunks exist
+    expect($toolInputEndIndex)->not->toBeNull('Should have tool_input_end chunk')
+        ->and($toolOutputEndIndex)->not->toBeNull('Should have tool_output_end chunk')
+        ->and($firstStepEndIndex)->not->toBeNull('Should have step_end chunk');
+
+    // Verify ordering: tool_input_end < tool_output_end < step_end
+    expect($toolInputEndIndex)->toBeLessThan($toolOutputEndIndex, 'tool_input_end should appear before tool_output_end')
+        ->and($toolOutputEndIndex)->toBeLessThan($firstStepEndIndex, 'tool_output_end should appear before step_end');
+});
+
+test('agent memory is initialized with prompt messages and avoids duplication in LLM call', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello there!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o-mini');
+
+    $agent = new Agent(
+        name: 'Test Agent',
+        prompt: Cortex::prompt([
+            new SystemMessage('You are a helpful assistant.'),
+            new UserMessage('What is the weather in {location}?'),
+        ])->build(),
+        llm: $llm,
+    );
+
+    // 1. Verify Memory Initialization
+    $memoryMessages = $agent->getMemory()->getMessages();
+    expect($memoryMessages)->toHaveCount(2)
+        ->and($memoryMessages[0]->role()->value)->toBe('system')
+        ->and($memoryMessages[0]->content())->toBe('You are a helpful assistant.')
+        ->and($memoryMessages[1]->role()->value)->toBe('user')
+        ->and($memoryMessages[1]->content())->toBe('What is the weather in {location}?');
+
+    // 2. Verify InputSchema is Preserved and Necessary
+    // After Agent modifies the prompt to only contain MessagePlaceholder, the schema must be preserved
+    // because defaultInputSchema() would calculate from current messages (only placeholder) and have no required properties
+    $prompt = $agent->getPrompt();
+
+    expect($prompt->messages)->toHaveCount(1)
+        ->and($prompt->messages->first())->toBeInstanceOf(MessagePlaceholder::class)
+        ->and($prompt->inputSchema)->not->toBeNull('InputSchema should be preserved');
+
+    // Verify preserved schema still requires 'location'
+    expect(function () use ($prompt): void {
+        $prompt->inputSchema->validate([]);
+    })->toThrow(SchemaException::class);
+
+    // Verify that without preserved schema, defaultInputSchema() would have no required properties
+    $promptWithoutSchema = clone $prompt;
+    $promptWithoutSchema->inputSchema = null;
+
+    $defaultSchema = $promptWithoutSchema->defaultInputSchema();
+
+    expect($defaultSchema->getPropertyKeys())->toBeEmpty('Without preserved schema, defaultInputSchema() should have no properties');
+    expect(function () use ($defaultSchema): void {
+        $defaultSchema->validate([
+            'location' => 'Manchester',
+        ]);
+    })->not->toThrow(SchemaException::class, 'Empty schema should accept any input');
+
+    // 3. Verify No Duplication in LLM Call
+    $agent->invoke(input: [
+        'location' => 'Manchester',
+    ]);
+
+    /** @var ClientFake $fakeClient */
+    $fakeClient = $llm->getClient();
+    $capturedParams = null;
+
+    $fakeClient->chat()->assertSent(function (string $method, array $parameters) use (&$capturedParams): bool {
+        $capturedParams = $parameters;
+
+        return true;
+    });
+
+    $sentMessages = $capturedParams['messages'];
+    expect($sentMessages)->toHaveCount(2) // Should be 2, NOT 4
+        ->and($sentMessages[0]['role'])->toBe('system')
+        ->and($sentMessages[0]['content'])->toBe('You are a helpful assistant.')
+        ->and($sentMessages[1]['role'])->toBe('user')
+        ->and($sentMessages[1]['content'])->toBe('What is the weather in Manchester?');
 });
