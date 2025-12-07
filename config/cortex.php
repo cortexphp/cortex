@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Cortex\LLM\Enums\LLMDriver;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
@@ -23,7 +24,7 @@ return [
         'default' => env('CORTEX_DEFAULT_LLM', 'openai'),
 
         'openai' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('OPENAI_API_KEY', ''),
                 'base_uri' => env('OPENAI_BASE_URI'),
@@ -32,13 +33,13 @@ return [
             'default_model' => 'gpt-4o',
             'default_parameters' => [
                 'temperature' => null,
-                'max_tokens' => null,
+                'max_tokens' => 1024,
                 'top_p' => null,
             ],
         ],
 
         'openai_responses' => [
-            'driver' => 'openai_responses',
+            'driver' => LLMDriver::OpenAIResponses,
             'model_provider' => ModelProvider::OpenAI,
             'options' => [
                 'api_key' => env('OPENAI_API_KEY', ''),
@@ -54,7 +55,7 @@ return [
         ],
 
         'anthropic' => [
-            'driver' => 'anthropic',
+            'driver' => LLMDriver::Anthropic,
             'options' => [
                 'api_key' => env('ANTHROPIC_API_KEY', ''),
                 'headers' => [],
@@ -68,7 +69,7 @@ return [
         ],
 
         'groq' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('GROQ_API_KEY', ''),
                 'base_uri' => env('GROQ_BASE_URI', 'https://api.groq.com/openai/v1'),
@@ -82,7 +83,7 @@ return [
         ],
 
         'ollama' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => 'ollama',
                 'base_uri' => env('OLLAMA_BASE_URI', 'http://localhost:11434/v1'),
@@ -96,7 +97,7 @@ return [
         ],
 
         'lmstudio' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => 'lmstudio',
                 'base_uri' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234/v1'),
@@ -110,7 +111,7 @@ return [
         ],
 
         'xai' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('XAI_API_KEY', ''),
                 'base_uri' => env('XAI_BASE_URI', 'https://api.x.ai/v1'),
@@ -124,7 +125,7 @@ return [
         ],
 
         'gemini' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('GEMINI_API_KEY', ''),
                 'base_uri' => env('GEMINI_BASE_URI', 'https://generativelanguage.googleapis.com/v1beta/openai'),
@@ -138,7 +139,7 @@ return [
         ],
 
         'mistral' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('MISTRAL_API_KEY', ''),
                 'base_uri' => env('MISTRAL_BASE_URI', 'https://api.mistral.ai/v1'),
@@ -152,7 +153,7 @@ return [
         ],
 
         'together' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('TOGETHER_API_KEY', ''),
                 'base_uri' => env('TOGETHER_BASE_URI', 'https://api.together.xyz/v1'),
@@ -166,7 +167,7 @@ return [
         ],
 
         'openrouter' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('OPENROUTER_API_KEY', ''),
                 'base_uri' => env('OPENROUTER_BASE_URI', 'https://openrouter.ai/api/v1'),
@@ -180,7 +181,7 @@ return [
         ],
 
         'deepseek' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 'api_key' => env('DEEPSEEK_API_KEY', ''),
                 'base_uri' => env('DEEPSEEK_BASE_URI', 'https://api.deepseek.com/v1'),
@@ -194,7 +195,7 @@ return [
         ],
 
         'github' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAI,
             'options' => [
                 // 'api_key' => env('GITHUB_API_KEY', ''),
                 'base_uri' => env('GITHUB_BASE_URI', 'https://models.github.ai/inference'),

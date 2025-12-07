@@ -104,7 +104,7 @@ class CortexServiceProvider extends PackageServiceProvider
         Cortex::registerAgent(new Agent(
             name: 'generic',
             prompt: 'You are a helpful assistant.',
-            llm: 'openai/gpt-4o-mini',
+            llm: 'ollama/gpt-oss:20b',
         ));
     }
 

@@ -229,7 +229,7 @@ class AgentChat extends Command
 
         try {
             return Cortex::agent($agentName);
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             $this->error(sprintf("Agent '%s' not found in registry.", $agentName));
 
             $availableAgents = AgentRegistry::names();

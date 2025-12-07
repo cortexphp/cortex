@@ -362,8 +362,7 @@ trait MapsStreamResponse
             'response.image_generation_call.completed',
             'response.image_generation_call.partial_image' => ChunkType::ToolOutputEnd,
 
-            // Default fallback for unknown events
-            default => ChunkType::TextDelta,
+            default => ChunkType::Custom,
         };
     }
 }

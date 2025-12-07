@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Cortex\LLM\Contracts\LLM;
 use InvalidArgumentException;
+use Cortex\LLM\Enums\LLMDriver;
 use Illuminate\Support\Manager;
 use OpenAI\Contracts\ClientContract;
 use Cortex\ModelInfo\Enums\ModelProvider;
@@ -43,12 +44,10 @@ class LLMManager extends Manager
      *
      * @param string|null $driver
      *
-     * @return LLM
-     *
      * @throws \InvalidArgumentException
      */
     #[Override]
-    public function driver($driver = null) // @pest-ignore-type
+    public function driver($driver = null): LLM // @pest-ignore-type
     {
         /** @var LLM $instance */
         $instance = parent::driver($driver);
@@ -67,6 +66,10 @@ class LLMManager extends Manager
         $name = $driver;
         $config = $this->config->get('cortex.llm.' . $name, []);
         $driver = $config['driver'];
+
+        $driver = $driver instanceof LLMDriver
+            ? $driver->value
+            : $driver;
 
         if (isset($this->customCreators[$driver])) {
             return $this->callCustomCreator($config);

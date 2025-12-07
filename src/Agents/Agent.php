@@ -31,7 +31,6 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Illuminate\Support\Collection;
 use Cortex\Events\AgentStreamChunk;
-use Cortex\Agents\Stages\AppendUsage;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Agents\Contracts\Middleware;
 use Cortex\Events\Contracts\AgentEvent;
@@ -48,7 +47,6 @@ use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Contracts\Support\Arrayable;
-use Cortex\Agents\Stages\AddMessageToMemory;
 use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\Agents\Stages\TrackAgentStepStart;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
@@ -62,6 +60,8 @@ use Cortex\Agents\Middleware\BeforePromptWrapper;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
 use Cortex\Contracts\ChatMemory as ChatMemoryContract;
+use Cortex\Agents\Middleware\Default\AppendUsageMiddleware;
+use Cortex\Agents\Middleware\Default\AddMessageToMemoryMiddleware;
 
 class Agent implements Pipeable
 {
@@ -102,6 +102,7 @@ class Agent implements Pipeable
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
         $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
+        $this->middleware = [...$this->defaultMiddleware(), ...$this->middleware];
 
         // Reset the prompt to only the message placeholders, since the initial
         // messages have already been added to the memory.
@@ -378,8 +379,6 @@ class Agent implements Pipeable
             ...$this->getMiddleware(BeforeModelMiddleware::class),
             $this->llm,
             ...$this->getMiddleware(AfterModelMiddleware::class),
-            new AddMessageToMemory($this->memory),
-            new AppendUsage(),
             new TrackAgentStepEnd($this),
         ];
     }
@@ -612,6 +611,19 @@ class Agent implements Pipeable
         }
 
         return $output;
+    }
+
+    /**
+     * Get the default middleware for the agent.
+     *
+     * @return array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware>
+     */
+    protected function defaultMiddleware(): array
+    {
+        return [
+            new AppendUsageMiddleware(),
+            new AddMessageToMemoryMiddleware($this->memory),
+        ];
     }
 
     protected function eventBelongsToThisInstance(object $event): bool

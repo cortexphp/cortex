@@ -6,6 +6,7 @@ namespace Cortex\Tests\Unit\Agents;
 
 use Cortex\Cortex;
 use Cortex\Agents\Agent;
+use Cortex\LLM\Data\Usage;
 use Cortex\Events\AgentEnd;
 use Cortex\Agents\Data\Step;
 use Cortex\Events\AgentStart;
@@ -157,6 +158,11 @@ test('it tracks agent steps in RuntimeConfig', function (): void {
         // Step 1: LLM decides to call the tool
         ChatCreateResponse::fake([
             'model' => 'gpt-4o',
+            'usage' => [
+                'prompt_tokens' => 50,
+                'completion_tokens' => 30,
+                'total_tokens' => 80,
+            ],
             'choices' => [
                 [
                     'message' => [
@@ -179,6 +185,11 @@ test('it tracks agent steps in RuntimeConfig', function (): void {
         // Step 2: LLM responds after tool execution
         ChatCreateResponse::fake([
             'model' => 'gpt-4o',
+            'usage' => [
+                'prompt_tokens' => 60,
+                'completion_tokens' => 25,
+                'total_tokens' => 85,
+            ],
             'choices' => [
                 [
                     'message' => [
@@ -234,6 +245,30 @@ test('it tracks agent steps in RuntimeConfig', function (): void {
 
     // Verify current_step is set to the last step
     expect($runtimeConfig->context->getCurrentStep()->number)->toBe(2);
+
+    // Verify usage is tracked per step
+    expect($step1->usage)->not->toBeNull('Step 1 should have usage')
+        ->and($step1->usage->promptTokens)->toBe(50)
+        ->and($step1->usage->completionTokens)->toBe(30)
+        ->and($step1->usage->totalTokens)->toBe(80);
+
+    expect($step2->usage)->not->toBeNull('Step 2 should have usage')
+        ->and($step2->usage->promptTokens)->toBe(60)
+        ->and($step2->usage->completionTokens)->toBe(25)
+        ->and($step2->usage->totalTokens)->toBe(85);
+
+    // Verify total usage is accumulated correctly
+    $totalUsage = $agent->getTotalUsage();
+    expect($totalUsage)->toBeInstanceOf(Usage::class)
+        ->and($totalUsage->promptTokens)->toBe(110, 'Total prompt tokens should be sum of both steps (50 + 60)')
+        ->and($totalUsage->completionTokens)->toBe(55, 'Total completion tokens should be sum of both steps (30 + 25)')
+        ->and($totalUsage->totalTokens)->toBe(165, 'Total tokens should be sum of both steps (80 + 85)');
+
+    // Verify usage is also accessible via context
+    $contextUsage = $runtimeConfig->context->getUsageSoFar();
+    expect($contextUsage->promptTokens)->toBe(110)
+        ->and($contextUsage->completionTokens)->toBe(55)
+        ->and($contextUsage->totalTokens)->toBe(165);
 });
 
 test('it tracks steps correctly when agent completes without tool calls', function (): void {
@@ -950,4 +985,29 @@ test('agent memory is initialized with prompt messages and avoids duplication in
         ->and($sentMessages[0]['content'])->toBe('You are a helpful assistant.')
         ->and($sentMessages[1]['role'])->toBe('user')
         ->and($sentMessages[1]['content'])->toBe('What is the weather in Manchester?');
+
+    // 4. Verify Assistant Message is Added to Memory
+    $memoryMessagesAfterInvoke = $agent->getMemory()->getMessages();
+    expect($memoryMessagesAfterInvoke)->toHaveCount(3, 'Memory should contain system, user, and assistant messages')
+        ->and($memoryMessagesAfterInvoke[0]->role()->value)->toBe('system')
+        ->and($memoryMessagesAfterInvoke[0]->content())->toBe('You are a helpful assistant.')
+        ->and($memoryMessagesAfterInvoke[1]->role()->value)->toBe('user')
+        ->and($memoryMessagesAfterInvoke[1]->content())->toBe('What is the weather in Manchester?')
+        ->and($memoryMessagesAfterInvoke[2]->role()->value)->toBe('assistant')
+        ->and($memoryMessagesAfterInvoke[2]->content())->toBe('Hello there!');
+
+    // 5. Verify Step Has Assistant Message Set
+    $runtimeConfig = $agent->getRuntimeConfig();
+    expect($runtimeConfig)->not->toBeNull();
+
+    $step = $runtimeConfig->context->getCurrentStep();
+    expect($step->message)->not->toBeNull('Step should have assistant message')
+        ->and($step->message)->toBeInstanceOf(AssistantMessage::class)
+        ->and($step->message->content())->toBe('Hello there!');
+
+    // 6. Verify Message History in Context is Updated
+    $messageHistory = $runtimeConfig->context->getMessageHistory();
+    expect($messageHistory)->toHaveCount(3, 'Message history should contain all messages')
+        ->and($messageHistory[2]->role()->value)->toBe('assistant')
+        ->and($messageHistory[2]->content())->toBe('Hello there!');
 });

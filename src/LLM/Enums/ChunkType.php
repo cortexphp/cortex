@@ -66,6 +66,8 @@ enum ChunkType: string
     /** Indicates that an error occurred during streaming. */
     case Error = 'error';
 
+    case Custom = 'custom';
+
     case OutputParserStart = 'output_parser_start';
 
     case OutputParserEnd = 'output_parser_end';
