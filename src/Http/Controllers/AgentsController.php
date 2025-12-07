@@ -14,6 +14,7 @@ use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
+use Cortex\LLM\Data\Messages\UserMessage;
 
 class AgentsController extends Controller
 {
@@ -100,7 +101,12 @@ class AgentsController extends Controller
         // }
         // });
 
-        $result = $agent->stream(input: $request->all());
+        $result = $agent->stream(
+            messages: $request->has('message') ? [
+                new UserMessage($request->input('message')),
+            ] : [],
+            input: $request->all(),
+        );
 
         try {
             foreach ($result as $chunk) {

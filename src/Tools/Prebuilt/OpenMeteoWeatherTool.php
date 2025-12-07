@@ -15,7 +15,7 @@ class OpenMeteoWeatherTool extends AbstractTool
 {
     public function name(): string
     {
-        return 'weather_tool';
+        return 'get_weather';
     }
 
     public function description(): string
@@ -38,8 +38,10 @@ class OpenMeteoWeatherTool extends AbstractTool
             $this->schema()->validate($arguments);
         }
 
+        $location = $arguments['location'];
+
         $geocodeResponse = Http::get('https://geocoding-api.open-meteo.com/v1/search', [
-            'name' => $arguments['location'],
+            'name' => $location,
             'count' => 1,
             'language' => $config?->context?->get('language') ?? 'en',
             'format' => 'json',
@@ -49,16 +51,64 @@ class OpenMeteoWeatherTool extends AbstractTool
         $longitude = $geocodeResponse->json('results.0.longitude');
 
         if (! $latitude || ! $longitude) {
-            return 'Could not find location for: ' . $arguments['location'];
+            return 'Could not find location for: ' . $location;
         }
+
+        $windSpeedUnit = $config?->context?->get('wind_speed_unit') ?? 'mph';
 
         $weatherResponse = Http::get('https://api.open-meteo.com/v1/forecast', [
             'latitude' => $latitude,
             'longitude' => $longitude,
-            'current' => 'temperature_2m,precipitation,rain,showers,snowfall,cloud_cover,wind_speed_10m,apparent_temperature',
+            'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,weather_code',
             'wind_speed_unit' => $config?->context?->get('wind_speed_unit') ?? 'mph',
         ]);
 
-        return $weatherResponse->json();
+        $data = $weatherResponse->collect('current');
+
+        return [
+            'temperature' => $data->get('temperature_2m'),
+            'feels_like' => $data->get('apparent_temperature'),
+            'humidity' => $data->get('relative_humidity_2m'),
+            'wind_speed' => $data->get('wind_speed_10m') . ' ' . $windSpeedUnit,
+            'wind_gusts' => $data->get('wind_gusts_10m') . ' ' . $windSpeedUnit,
+            'conditions' => $this->getWeatherConditions($data->get('weather_code')),
+            'location' => $location,
+        ];
+    }
+
+    protected function getWeatherConditions(int $code): string
+    {
+        $conditions = [
+            0 => 'Clear sky',
+            1 => 'Mainly clear',
+            2 => 'Partly cloudy',
+            3 => 'Overcast',
+            45 => 'Foggy',
+            48 => 'Depositing rime fog',
+            51 => 'Light drizzle',
+            53 => 'Moderate drizzle',
+            55 => 'Dense drizzle',
+            56 => 'Light freezing drizzle',
+            57 => 'Dense freezing drizzle',
+            61 => 'Slight rain',
+            63 => 'Moderate rain',
+            65 => 'Heavy rain',
+            66 => 'Light freezing rain',
+            67 => 'Heavy freezing rain',
+            71 => 'Slight snow fall',
+            73 => 'Moderate snow fall',
+            75 => 'Heavy snow fall',
+            77 => 'Snow grains',
+            80 => 'Slight rain showers',
+            81 => 'Moderate rain showers',
+            82 => 'Violent rain showers',
+            85 => 'Slight snow showers',
+            86 => 'Heavy snow showers',
+            95 => 'Thunderstorm',
+            96 => 'Thunderstorm with slight hail',
+            99 => 'Thunderstorm with heavy hail',
+        ];
+
+        return $conditions[$code] ?? 'Unknown';
     }
 }
