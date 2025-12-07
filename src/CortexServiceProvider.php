@@ -4,20 +4,16 @@ declare(strict_types=1);
 
 namespace Cortex;
 
-use Cortex\Agents\Agent;
 use Cortex\LLM\LLMManager;
 use Cortex\Agents\Registry;
 use Cortex\Console\AgentChat;
-use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Mcp\McpServerManager;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
 use Cortex\Embeddings\EmbeddingsManager;
 use Cortex\Prompts\PromptFactoryManager;
-use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\Embeddings\Contracts\Embeddings;
-use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Contracts\PromptFactory;
 use Illuminate\Contracts\Container\Container;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -47,65 +43,6 @@ class CortexServiceProvider extends PackageServiceProvider
         foreach (config('cortex.agents', []) as $key => $agent) {
             Cortex::registerAgent($agent, is_string($key) ? $key : null);
         }
-
-        // TODO: just testing
-        Cortex::registerAgent(new Agent(
-            name: 'holiday_generator',
-            prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
-            llm: Cortex::llm('openai', 'gpt-4o-mini')->withTemperature(1.5),
-            output: [
-                Schema::string('name')->required(),
-                Schema::string('description')->required(),
-            ],
-        ));
-
-        Cortex::registerAgent(new Agent(
-            name: 'quote_of_the_day',
-            prompt: 'Generate a quote of the day about {topic}.',
-            llm: 'ollama/gpt-oss:20b',
-            output: [
-                Schema::string('quote')
-                    ->description('Do not include the author in the quote. Just a single sentence.')
-                    ->required(),
-                Schema::string('author')->required(),
-            ],
-        ));
-
-        Cortex::registerAgent(new Agent(
-            name: 'comedian',
-            prompt: Cortex::prompt()
-                ->builder()
-                ->messages([
-                    new SystemMessage('You are a comedian.'),
-                    new UserMessage('Tell me a joke about {topic}.'),
-                ])
-                ->metadata(
-                    provider: 'ollama',
-                    model: 'phi4',
-                    structuredOutput: Schema::object()->properties(
-                        Schema::string('setup')->required(),
-                        Schema::string('punchline')->required(),
-                    ),
-                ),
-        ));
-
-        Cortex::registerAgent(new Agent(
-            name: 'openai_tool',
-            prompt: 'what was a positive news story from today?',
-            llm: Cortex::llm('openai_responses')->withParameters([
-                'tools' => [
-                    [
-                        'type' => 'web_search',
-                    ],
-                ],
-            ]),
-        ));
-
-        Cortex::registerAgent(new Agent(
-            name: 'generic',
-            prompt: 'You are a helpful assistant.',
-            llm: 'ollama/gpt-oss:20b',
-        ));
     }
 
     protected function registerLLMManager(): void
