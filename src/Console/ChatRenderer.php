@@ -16,14 +16,38 @@ class ChatRenderer extends Renderer
     {
         $this->output = '';
 
-        // Draw header
+        // Get terminal height to ensure exact output height
+        $terminalHeight = Prompt::terminal()->lines();
+        $headerHeight = 3; // ═ line, text line, ═ line
+        $inputAreaHeight = 3; // ═ line, input line, ═ line
+        $chatAreaHeight = $terminalHeight - $headerHeight - $inputAreaHeight;
+
+        // Always draw header first - it stays fixed at the top
         $this->drawHeader($prompt);
 
-        // Draw chat area
-        $this->drawChatArea($prompt);
+        // Draw scrollable chat area (only this area scrolls) - ensure it's exactly chatAreaHeight lines
+        $this->drawChatArea($prompt, $chatAreaHeight);
 
-        // Draw input area
+        // Always draw input area last - it stays fixed at the bottom
         $this->drawInputArea($prompt);
+
+        // Ensure total output is exactly terminalHeight lines
+        // Count lines in output (excluding final trailing newline)
+        $outputLines = explode(PHP_EOL, rtrim($this->output, PHP_EOL));
+        $currentHeight = count($outputLines);
+
+        if ($currentHeight < $terminalHeight) {
+            // Add blank lines to fill to exact terminal height
+            $linesToAdd = $terminalHeight - $currentHeight;
+            for ($i = 0; $i < $linesToAdd; $i++) {
+                $this->line('');
+            }
+        } elseif ($currentHeight > $terminalHeight) {
+            // Trim excess lines from the end (keep header and input, trim chat area)
+            // This shouldn't happen if calculations are correct, but safety check
+            $outputLines = array_slice($outputLines, 0, $terminalHeight);
+            $this->output = implode(PHP_EOL, $outputLines) . PHP_EOL;
+        }
 
         return $this->output;
     }
@@ -31,17 +55,16 @@ class ChatRenderer extends Renderer
     protected function drawHeader(ChatPrompt $prompt): void
     {
         $agentName = $prompt->agent?->getName() ?? 'Unknown';
-        $width = 80;
+        $width = Prompt::terminal()->cols();
 
         $this->line(str_repeat('═', $width));
         $this->line('  Chatting with: ' . $this->cyan($agentName));
         $this->line(str_repeat('═', $width));
-        $this->newLine();
+        // Don't add extra newline - it's accounted for in headerHeight
     }
 
-    protected function drawChatArea(ChatPrompt $prompt): void
+    protected function drawChatArea(ChatPrompt $prompt, int $chatHeight): void
     {
-        $chatHeight = $prompt->terminalHeight - 8; // Reserve space for header and input
 
         // Get terminal width and calculate content width
         $terminalWidth = Prompt::terminal()->cols();
@@ -71,13 +94,11 @@ class ChatRenderer extends Renderer
             };
 
             // Pad prefix to align content
-            $plainPrefix = $this->stripEscapeSequences($prefix);
-            $prefixPadding = str_repeat(' ', max(0, $prefixWidth - mb_strwidth($plainPrefix)));
-            $alignedPrefix = $prefix . $prefixPadding;
+            $alignedPrefix = $this->pad($prefix, $prefixWidth);
 
             // Word wrap content to fill available box width (accounting for aligned prefix)
             $contentWrapWidth = $wrapWidth - $indentWidth;
-            $wrapped = wordwrap($content, $contentWrapWidth, "\n", true);
+            $wrapped = $this->mbWordwrap($content, $contentWrapWidth, "\n", true);
             $contentLines = explode("\n", $wrapped);
 
             foreach ($contentLines as $index => $line) {
@@ -85,7 +106,7 @@ class ChatRenderer extends Renderer
                     $lines[] = $alignedPrefix . ' ' . $line;
                 } else {
                     // Indent continuation lines to align with content
-                    $lines[] = str_repeat(' ', $indentWidth) . $line;
+                    $lines[] = $this->pad('', $indentWidth) . $line;
                 }
             }
 
@@ -96,13 +117,11 @@ class ChatRenderer extends Renderer
         if ($prompt->waitingForResponse && $prompt->streamingContent !== '') {
             // Pad Agent prefix to align with other messages
             $agentPrefix = $this->cyan('Agent:');
-            $plainPrefix = $this->stripEscapeSequences($agentPrefix);
-            $prefixPadding = str_repeat(' ', max(0, $prefixWidth - mb_strwidth($plainPrefix)));
-            $alignedPrefix = $agentPrefix . $prefixPadding;
+            $alignedPrefix = $this->pad($agentPrefix, $prefixWidth);
 
             // Word wrap streaming content (accounting for aligned prefix)
             $contentWrapWidth = $wrapWidth - $indentWidth;
-            $wrapped = wordwrap($prompt->streamingContent, $contentWrapWidth, "\n", true);
+            $wrapped = $this->mbWordwrap($prompt->streamingContent, $contentWrapWidth, "\n", true);
             $streamingLines = explode("\n", $wrapped);
 
             foreach ($streamingLines as $index => $line) {
@@ -113,7 +132,7 @@ class ChatRenderer extends Renderer
                     $lines[] = $alignedPrefix . ' ' . $line . $cursor;
                 } else {
                     // Indent continuation lines to align with content
-                    $lines[] = str_repeat(' ', $indentWidth) . $line . $cursor;
+                    $lines[] = $this->pad('', $indentWidth) . $line . $cursor;
                 }
             }
 
@@ -121,9 +140,7 @@ class ChatRenderer extends Renderer
         } elseif ($prompt->waitingForResponse) {
             // Pad Agent prefix to align with other messages
             $agentPrefix = $this->cyan('Agent:');
-            $plainPrefix = $this->stripEscapeSequences($agentPrefix);
-            $prefixPadding = str_repeat(' ', max(0, $prefixWidth - mb_strwidth($plainPrefix)));
-            $alignedPrefix = $agentPrefix . $prefixPadding;
+            $alignedPrefix = $this->pad($agentPrefix, $prefixWidth);
 
             $lines[] = $alignedPrefix . ' ' . $this->dim('Thinking...');
             $lines[] = '';
@@ -167,7 +184,8 @@ class ChatRenderer extends Renderer
             // Use the raw scroll offset (don't clamp yet) to determine indicators
             $rawScrollOffset = max(0, $prompt->scrollOffset);
             $hasTopIndicator = $rawScrollOffset > 0;
-            $hasBottomIndicator = $rawScrollOffset < $maxScroll && $maxScroll > 0;
+            // In scrolling scenario, maxScroll is always > 0, so we can simplify the check
+            $hasBottomIndicator = $rawScrollOffset < $maxScroll;
 
             // Recalculate with actual indicators
             $availableHeight = $chatHeight - ($hasTopIndicator ? 1 : 0) - ($hasBottomIndicator ? 1 : 0);
@@ -179,7 +197,8 @@ class ChatRenderer extends Renderer
             // Determine indicators: we need to check if we're at the edges
             // Start with assumption that we might show indicators
             $hasTopIndicator = $rawScrollOffset > 0;
-            $hasBottomIndicator = $rawScrollOffset < $maxScroll && $maxScroll > 0;
+            // In scrolling scenario, maxScroll is always > 0, so we can simplify the check
+            $hasBottomIndicator = $rawScrollOffset < $maxScroll;
 
             // Recalculate with indicators
             $finalAvailableHeight = $chatHeight - ($hasTopIndicator ? 1 : 0) - ($hasBottomIndicator ? 1 : 0);
@@ -214,25 +233,62 @@ class ChatRenderer extends Renderer
         }
 
         // Prepare box content
-        $boxBody = '';
+        // The box must be exactly chatHeight lines total (including 2 border lines)
+        // So content inside box = chatHeight - 2
+        $maxContentLines = $chatHeight - 2; // Subtract 2 for top and bottom borders
+
+        // Build box content with scroll indicators
+        $boxContentLines = [];
 
         // Add scroll indicator at top if scrolled up
         if ($hasTopIndicator) {
-            $boxBody .= $this->dim('▲ More messages above (↑/↓ to scroll, Home/End for top/bottom)') . PHP_EOL;
+            $boxContentLines[] = $this->dim('▲ More messages above (↑/↓ to scroll, Home/End for top/bottom)');
         }
 
-        // Add display lines
-        foreach ($displayLines as $line) {
-            $boxBody .= $line . PHP_EOL;
+        // Calculate available space for messages (accounting for indicators)
+        $availableForMessages = $maxContentLines - ($hasTopIndicator ? 1 : 0) - ($hasBottomIndicator ? 1 : 0);
+
+        // When auto-scrolling (at bottom), ensure we show the latest lines including streaming content
+        // displayLines already contains the correct slice based on scrollOffset, so we just need to ensure
+        // we don't cut off the last line when there's a bottom indicator
+        if (count($displayLines) > $availableForMessages) {
+            // If we have more lines than available space, take the last availableForMessages lines
+            // This ensures the latest streaming content (with cursor) is always visible
+            $messageLines = array_slice($displayLines, -$availableForMessages);
+        } else {
+            $messageLines = $displayLines;
+        }
+
+        foreach ($messageLines as $line) {
+            $boxContentLines[] = $line;
         }
 
         // Add scroll indicator at bottom if more content below
+        // Note: When auto-scrolling (at bottom), hasBottomIndicator should be false, so this won't show
         if ($hasBottomIndicator) {
-            $boxBody .= $this->dim('▼ More messages below (↑/↓ to scroll, Home/End for top/bottom)') . PHP_EOL;
+            $boxContentLines[] = $this->dim('▼ More messages below (↑/↓ to scroll, Home/End for top/bottom)');
         }
 
-        // Remove trailing newline
-        $boxBody = rtrim($boxBody, PHP_EOL);
+        // Ensure we have exactly maxContentLines (pad with empty lines if needed)
+        while (count($boxContentLines) < $maxContentLines) {
+            $boxContentLines[] = '';
+        }
+
+        // Trim to exact size if somehow we exceeded
+        // This should only happen if displayLines calculation was wrong
+        if (count($boxContentLines) > $maxContentLines) {
+            // Always prioritize showing the last lines when streaming (to show cursor)
+            // or when at bottom (to show latest content)
+            if ($prompt->waitingForResponse || $prompt->autoScroll) {
+                // Keep the last maxContentLines lines to ensure streaming cursor/latest content is visible
+                $boxContentLines = array_slice($boxContentLines, -$maxContentLines);
+            } else {
+                // Normal case: trim from the beginning
+                $boxContentLines = array_slice($boxContentLines, 0, $maxContentLines);
+            }
+        }
+
+        $boxBody = implode(PHP_EOL, $boxContentLines);
 
         // Set minWidth to force box to use full terminal width
         // Box method uses min(minWidth, terminal->cols() - 6) and adds 4 chars for borders
@@ -240,33 +296,34 @@ class ChatRenderer extends Renderer
         $this->minWidth = $terminalWidth - 6;
 
         // Draw box around chat area (box method will pad lines internally to fill width)
+        // Box height will be exactly chatHeight (2 borders + maxContentLines content)
         $this->box(
             title: '',
-            body: $boxBody ?: ' ',
+            body: $boxBody,
             color: 'gray',
         );
-
-        // Fill remaining space if needed
-        $boxHeight = count(explode(PHP_EOL, $boxBody)) + 2; // +2 for top and bottom borders
-        $remainingLines = $chatHeight - $boxHeight;
-        for ($i = 0; $i < $remainingLines; $i++) {
-            $this->newLine();
-        }
     }
 
     protected function drawInputArea(ChatPrompt $prompt): void
     {
-        $width = 80;
-        $this->newLine();
+        $width = Prompt::terminal()->cols();
+        // Don't add newline here - it's accounted for in inputAreaHeight calculation
         $this->line(str_repeat('═', $width));
 
         if ($prompt->waitingForResponse) {
             $this->line('  ' . $this->dim('Waiting for agent response...'));
         } else {
-            $inputDisplay = $prompt->inputBuffer !== ''
-                ? $prompt->inputBuffer
-                : $this->dim('Type your message...');
-            $this->line('  ' . $this->green('You:') . ' ' . $inputDisplay . ($prompt->inputBuffer !== '' ? $this->dim('█') : ''));
+            // Use TypedValue's valueWithCursor for proper cursor display
+            $terminalWidth = Prompt::terminal()->cols();
+            $maxInputWidth = $terminalWidth - 10; // Account for "  You: " prefix
+            $inputDisplay = $prompt->valueWithCursor($maxInputWidth);
+
+            if ($prompt->value() === '') {
+                // Show placeholder when empty
+                $inputDisplay = $this->dim('Type your message...');
+            }
+
+            $this->line('  ' . $this->green('You:') . ' ' . $inputDisplay);
         }
 
         $this->line(str_repeat('═', $width));

@@ -10,10 +10,13 @@ use Laravel\Prompts\Key;
 use Laravel\Prompts\Prompt;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\ChatGenerationChunk;
+use Laravel\Prompts\Concerns\TypedValue;
 use Cortex\LLM\Data\Messages\UserMessage;
 
 class ChatPrompt extends Prompt
 {
+    use TypedValue;
+
     /**
      * Chat message history.
      *
@@ -25,11 +28,6 @@ class ChatPrompt extends Prompt
      * Current agent being chatted with.
      */
     public ?Agent $agent = null;
-
-    /**
-     * Current input buffer.
-     */
-    public string $inputBuffer = '';
 
     /**
      * Whether we're waiting for agent response.
@@ -69,9 +67,19 @@ class ChatPrompt extends Prompt
     private float $lastRenderTime = 0.0;
 
     /**
+     * Last typed value for detecting actual content changes.
+     */
+    private string $lastRenderedValue = '';
+
+    /**
      * Minimum time between renders (in seconds) to prevent flickering.
      */
-    private float $renderThrottle = 0.05; // 50ms = ~20 FPS max
+    private float $renderThrottle = 0.05; // 50ms = ~20 FPS max for typing
+
+    /**
+     * Minimum time between renders for cursor-only updates (more aggressive).
+     */
+    private float $cursorRenderThrottle = 0.15; // 150ms = ~6.7 FPS for cursor movement
 
     public function __construct(
         Agent $agent, /**
@@ -85,12 +93,41 @@ class ChatPrompt extends Prompt
         // Register the renderer
         static::$themes['default'][self::class] = ChatRenderer::class;
 
+        // Track typed value with custom handling for scrolling and submission
+        $this->trackTypedValue('', submit: false, ignore: function ($key): bool {
+            // Ignore scrolling keys - we'll handle them separately
+            if ($key[0] === "\e") {
+                // Check if it's a scrolling key (not left/right arrows which are for cursor)
+                if (in_array($key, [Key::UP, Key::UP_ARROW, Key::DOWN, Key::DOWN_ARROW, Key::PAGE_UP, Key::PAGE_DOWN], true) ||
+                    Key::oneOf([Key::HOME, Key::END], $key)) {
+                    return true; // Ignore scrolling keys - handle in listenForKeys
+                }
+
+                // Left/right arrows should be handled by TypedValue for cursor movement
+            }
+
+            // Ignore Enter - we'll handle submission ourselves
+            return $key === Key::ENTER; // Don't ignore regular keys
+        });
+
         $this->listenForKeys();
     }
 
     public function value(): mixed
     {
-        return true;
+        return $this->typedValue;
+    }
+
+    /**
+     * Get the entered value with a virtual cursor.
+     */
+    public function valueWithCursor(int $maxWidth): string
+    {
+        if ($this->value() === '') {
+            return '';
+        }
+
+        return $this->addCursor($this->value(), $this->cursorPosition, $maxWidth);
     }
 
     protected function listenForKeys(): void
@@ -104,38 +141,45 @@ class ChatPrompt extends Prompt
                 return;
             }
 
-            // Handle escape sequences (arrow keys, etc.)
+            // Handle scrolling keys (up/down/page up/page down/home/end)
             if ($key[0] === "\e") {
-                $this->handleScrollKeys($key);
+                if (in_array($key, [Key::UP, Key::UP_ARROW, Key::DOWN, Key::DOWN_ARROW, Key::PAGE_UP, Key::PAGE_DOWN], true) ||
+                    Key::oneOf([Key::HOME, Key::END], $key)) {
+                    $this->handleScrollKeys($key);
+
+                    return;
+                }
+
+                // Left/right arrows are handled by TypedValue for cursor movement
+                return;
+            }
+
+            // Handle Enter to submit
+            if ($key === Key::ENTER) {
+                $this->handleSubmit();
 
                 return;
             }
 
-            // Handle regular keys
-            foreach (mb_str_split($key) as $char) {
-                if ($char === Key::ENTER) {
-                    $this->handleSubmit();
+            // Handle 'q' to quit (only if input is empty)
+            if ($key === 'q' && $this->value() === '') {
+                $this->quit();
 
-                    return;
-                }
+                return;
+            }
 
-                if ($char === Key::BACKSPACE || $char === "\x7f") {
-                    $this->inputBuffer = mb_substr($this->inputBuffer, 0, -1);
+            // TypedValue trait handles all other input (typing, backspace, cursor movement, etc.)
+            // Track value changes to use different throttle for content vs cursor movement
+            $currentValue = $this->value();
+            $valueChanged = $currentValue !== $this->lastRenderedValue;
 
-                    return;
-                }
-
-                // Handle Ctrl+C or 'q' to quit (only if input is empty)
-                if ($char === 'q' && ($this->inputBuffer === '' || $this->inputBuffer === '0')) {
-                    $this->quit();
-
-                    return;
-                }
-
-                // Add character to input buffer (excluding control characters except tab)
-                if (ord($char) >= 32 || $char === "\t") {
-                    $this->inputBuffer .= $char;
-                }
+            if ($valueChanged) {
+                // Value changed (typing/backspace) - update tracked value and render with normal throttle
+                $this->lastRenderedValue = $currentValue;
+                $this->throttledRender();
+            } else {
+                // Value didn't change (cursor movement only) - use more aggressive throttling
+                $this->throttledRenderForCursor();
             }
         });
     }
@@ -177,7 +221,10 @@ class ChatPrompt extends Prompt
 
     protected function scrollPageUp(): void
     {
-        $pageSize = $this->terminalHeight - 8;
+        // Page size should match chat area height (terminal height minus header and input)
+        $headerHeight = 4;
+        $inputAreaHeight = 4;
+        $pageSize = $this->terminalHeight - $headerHeight - $inputAreaHeight;
         $this->scrollUp($pageSize);
     }
 
@@ -234,15 +281,7 @@ class ChatPrompt extends Prompt
 
     protected function getTerminalWidth(): int
     {
-        if (function_exists('shell_exec') && ! in_array('shell_exec', explode(',', ini_get('disable_functions')), true)) {
-            $width = (int) shell_exec('tput cols 2>/dev/null');
-
-            if ($width > 0) {
-                return $width;
-            }
-        }
-
-        return 80; // Default fallback
+        return static::terminal()->cols();
     }
 
     protected function handleToolInputStart(ChatGenerationChunk $chunk): void
@@ -307,10 +346,24 @@ class ChatPrompt extends Prompt
         }
     }
 
+    /**
+     * Render with more aggressive throttling for cursor-only updates.
+     */
+    protected function throttledRenderForCursor(): void
+    {
+        $now = microtime(true);
+        $timeSinceLastRender = $now - $this->lastRenderTime;
+
+        // Use longer throttle for cursor movement to reduce flicker
+        if ($timeSinceLastRender >= $this->cursorRenderThrottle) {
+            $this->render();
+            $this->lastRenderTime = $now;
+        }
+    }
+
     protected function handleSubmit(): void
     {
-        $userInput = trim($this->inputBuffer);
-        $this->inputBuffer = '';
+        $userInput = trim((string) $this->value());
 
         if (in_array(strtolower($userInput), ['exit', 'quit', 'q'], true)) {
             $this->quit();
@@ -321,6 +374,10 @@ class ChatPrompt extends Prompt
         if ($userInput === '') {
             return;
         }
+
+        // Clear the input (TypedValue handles this)
+        $this->typedValue = '';
+        $this->cursorPosition = 0;
 
         // Add user message to history
         $this->messages[] = [
@@ -371,6 +428,7 @@ class ChatPrompt extends Prompt
                     if ($this->autoScroll) {
                         $this->scrollOffset = 0;
                     }
+
                     // Throttle rendering to prevent flickering
                     $this->throttledRender();
                 }
@@ -427,14 +485,6 @@ class ChatPrompt extends Prompt
 
     protected function getTerminalHeight(): int
     {
-        if (function_exists('shell_exec') && ! in_array('shell_exec', explode(',', ini_get('disable_functions')), true)) {
-            $height = (int) shell_exec('tput lines 2>/dev/null');
-
-            if ($height > 0) {
-                return $height;
-            }
-        }
-
-        return 24;
+        return static::terminal()->lines();
     }
 }
