@@ -94,7 +94,7 @@ class ChatPrompt extends Prompt
         static::$themes['default'][self::class] = ChatRenderer::class;
 
         // Track typed value with custom handling for scrolling and submission
-        $this->trackTypedValue('', submit: false, ignore: function ($key): bool {
+        $this->trackTypedValue('', submit: false, ignore: function (string $key): bool {
             // Ignore scrolling keys - we'll handle them separately
             if ($key[0] === "\e") {
                 // Check if it's a scrolling key (not left/right arrows which are for cursor)
@@ -132,7 +132,7 @@ class ChatPrompt extends Prompt
 
     protected function listenForKeys(): void
     {
-        $this->on('key', function ($key): void {
+        $this->on('key', function (string $key): void {
             // Don't process keys while waiting for response (except scrolling)
             if ($this->waitingForResponse) {
                 // Allow scrolling even while waiting

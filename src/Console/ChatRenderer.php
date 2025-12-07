@@ -81,6 +81,14 @@ class ChatRenderer extends Renderer
 
         $lines = [];
 
+        // Initialize markdown converter for formatting agent messages
+        $markdownConverter = new MarkdownConverter($this);
+
+        // Set maximum table width to fit within chat area
+        // Account for box borders (4 chars) and prefix indentation
+        $maxTableWidth = $contentWidth - $indentWidth;
+        $markdownConverter->setMaxTableWidth($maxTableWidth);
+
         // Add messages, wrapping long lines
         foreach ($prompt->messages as $message) {
             $role = $message['role'];
@@ -96,10 +104,70 @@ class ChatRenderer extends Renderer
             // Pad prefix to align content
             $alignedPrefix = $this->pad($prefix, $prefixWidth);
 
-            // Word wrap content to fill available box width (accounting for aligned prefix)
-            $contentWrapWidth = $wrapWidth - $indentWidth;
-            $wrapped = $this->mbWordwrap($content, $contentWrapWidth, "\n", true);
-            $contentLines = explode("\n", $wrapped);
+            // Convert markdown to ANSI for agent messages (this converts tables too)
+            if ($role === 'agent') {
+                $content = $markdownConverter->convert($content);
+            }
+
+            // Process content line by line, detecting and preserving rendered tables
+            $allLines = explode("\n", $content);
+            $contentLines = [];
+            $inTable = false;
+            $tableLines = [];
+
+            foreach ($allLines as $line) {
+                $trimmedLine = trim($line);
+
+                // Check if this line is part of a table (starts with box drawing char)
+                $isTableLine = $trimmedLine !== '' && $trimmedLine !== '0' && preg_match('/^[┌├└│┼┬┴┤┘┐─]/', $trimmedLine);
+
+                if ($isTableLine) {
+                    // Start or continue table
+                    if (! $inTable) {
+                        $inTable = true;
+                        $tableLines = [];
+                    }
+
+                    $tableLines[] = $trimmedLine;
+                } else {
+                    // Not a table line
+                    if ($inTable) {
+                        // End of table - add all table lines with indentation
+                        foreach ($tableLines as $tableLine) {
+                            $contentLines[] = $this->pad('', $indentWidth) . $tableLine;
+                        }
+
+                        $inTable = false;
+                        $tableLines = [];
+                    }
+
+                    // Process regular content line
+                    if ($trimmedLine !== '' && $trimmedLine !== '0') {
+                        // Word wrap this line
+                        $plainContent = $this->stripEscapeSequences($trimmedLine);
+                        $contentWrapWidth = $wrapWidth - $indentWidth;
+                        $wrapped = $this->mbWordwrap($plainContent, $contentWrapWidth, "\n", true);
+                        $wrappedLines = explode("\n", $wrapped);
+
+                        // Reapply markdown formatting if needed
+                        if ($role === 'agent') {
+                            $wrappedLines = array_map($markdownConverter->convert(...), $wrappedLines);
+                        }
+
+                        $contentLines = array_merge($contentLines, $wrappedLines);
+                    } else {
+                        // Empty line
+                        $contentLines[] = '';
+                    }
+                }
+            }
+
+            // Handle table at end of content
+            if ($inTable && $tableLines !== []) {
+                foreach ($tableLines as $tableLine) {
+                    $contentLines[] = $this->pad('', $indentWidth) . $tableLine;
+                }
+            }
 
             foreach ($contentLines as $index => $line) {
                 if ($index === 0) {
@@ -119,10 +187,18 @@ class ChatRenderer extends Renderer
             $agentPrefix = $this->cyan('Agent:');
             $alignedPrefix = $this->pad($agentPrefix, $prefixWidth);
 
+            // Convert markdown to ANSI for streaming content
+            $formattedContent = $markdownConverter->convert($prompt->streamingContent);
+
             // Word wrap streaming content (accounting for aligned prefix)
+            // Strip ANSI for accurate width calculation
+            $plainContent = $this->stripEscapeSequences($formattedContent);
             $contentWrapWidth = $wrapWidth - $indentWidth;
-            $wrapped = $this->mbWordwrap($prompt->streamingContent, $contentWrapWidth, "\n", true);
+            $wrapped = $this->mbWordwrap($plainContent, $contentWrapWidth, "\n", true);
             $streamingLines = explode("\n", $wrapped);
+
+            // Reapply markdown formatting to each wrapped line
+            $streamingLines = array_map($markdownConverter->convert(...), $streamingLines);
 
             foreach ($streamingLines as $index => $line) {
                 // Only add cursor to the last line
