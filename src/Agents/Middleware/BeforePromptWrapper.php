@@ -7,7 +7,6 @@ namespace Cortex\Agents\Middleware;
 use Closure;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Agents\Contracts\Middleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
 
 /**
@@ -19,15 +18,12 @@ class BeforePromptWrapper implements BeforePromptMiddleware
     use CanPipe;
 
     public function __construct(
-        protected Middleware $middleware,
+        protected BeforePromptMiddleware $middleware,
     ) {}
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        /** @var BeforePromptMiddleware $middleware */
-        $middleware = $this->middleware;
-
-        return $middleware->beforePrompt($payload, $config, $next);
+        return $this->middleware->beforePrompt($payload, $config, $next);
     }
 
     public function beforePrompt(mixed $payload, RuntimeConfig $config, Closure $next): mixed

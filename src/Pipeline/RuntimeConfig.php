@@ -7,6 +7,7 @@ namespace Cortex\Pipeline;
 use Closure;
 use Throwable;
 use Illuminate\Support\Str;
+use Cortex\Memory\Contracts\Store;
 use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Contracts\Support\Arrayable;
@@ -19,17 +20,25 @@ class RuntimeConfig implements Arrayable
 {
     use DispatchesEvents;
 
+    public string $threadId;
+
     public string $runId;
 
     public bool $streaming = false;
 
+    /**
+     * @param Closure(string $threadId): Store|null $storeFactory Factory to create stores for the given threadId
+     */
     public function __construct(
         public Context $context = new Context(),
         public Metadata $metadata = new Metadata(),
         public StreamBuffer $stream = new StreamBuffer(),
         public ?Throwable $exception = null,
+        ?string $threadId = null,
+        public ?Closure $storeFactory = null,
     ) {
         $this->runId = Str::uuid7()->toString();
+        $this->threadId = $threadId ?? Str::uuid7()->toString();
     }
 
     public function onStreamChunk(Closure $listener, bool $once = true): self
@@ -44,6 +53,7 @@ class RuntimeConfig implements Arrayable
     {
         return [
             'run_id' => $this->runId,
+            'thread_id' => $this->threadId,
             'context' => $this->context->toArray(),
             'metadata' => $this->metadata->toArray(),
         ];

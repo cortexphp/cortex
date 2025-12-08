@@ -14,9 +14,12 @@ use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
 
 test('messages can be added to memory', function (): void {
-    $store = new InMemoryStore(new MessageCollection([
-        new SystemMessage('You are a helpful assistant.'),
-    ]));
+    $store = new InMemoryStore(
+        threadId: 'test-thread-1',
+        messages: new MessageCollection([
+            new SystemMessage('You are a helpful assistant.'),
+        ]),
+    );
 
     $memory = new ChatMemory(store: $store);
 
@@ -57,6 +60,9 @@ test('it can use a custom store', function (): void {
         ->once()
         ->andReturn($messages);
 
+    $store->shouldReceive('getThreadId')
+        ->andReturn('custom-thread-id');
+
     $message = new UserMessage('Hello!');
     $store->shouldReceive('addMessage')
         ->once()
@@ -66,6 +72,7 @@ test('it can use a custom store', function (): void {
     $memory->addMessage($message);
 
     expect($memory->getMessages())->toEqual($messages);
+    expect($memory->getThreadId())->toBe('custom-thread-id');
 });
 
 test('it defaults to in memory store', function (): void {
@@ -76,4 +83,29 @@ test('it defaults to in memory store', function (): void {
     expect($memory->getMessages())->toHaveCount(1);
     expect($memory->getMessages()[0])->toBeInstanceOf(UserMessage::class);
     expect($memory->getMessages()[0]->content())->toBe('Hello!');
+});
+
+test('threadId is auto-generated if not provided', function (): void {
+    $memory = new ChatMemory();
+
+    expect($memory->getThreadId())->not->toBeNull()
+        ->and($memory->getThreadId())->toBeString()
+        ->and(strlen($memory->getThreadId()))->toBeGreaterThan(0);
+});
+
+test('threadId is auto-generated when store is not provided', function (): void {
+    $memory = new ChatMemory();
+
+    // threadId should be auto-generated
+    expect($memory->getThreadId())->not->toBeNull()
+        ->and($memory->getThreadId())->toBeString()
+        ->and(strlen($memory->getThreadId()))->toBeGreaterThan(0);
+});
+
+test('it can use threadId from store when not explicitly set', function (): void {
+    $store = new InMemoryStore(threadId: 'store-thread-id');
+    $memory = new ChatMemory(store: $store);
+
+    // When store has threadId, it should be used (not auto-generated)
+    expect($memory->getThreadId())->toBe('store-thread-id');
 });

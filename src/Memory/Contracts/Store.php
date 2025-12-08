@@ -35,4 +35,9 @@ interface Store
      * Reset the store.
      */
     public function reset(): void;
+
+    /**
+     * Get the thread ID for this store.
+     */
+    public function getThreadId(): string;
 }

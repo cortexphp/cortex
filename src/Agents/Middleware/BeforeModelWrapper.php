@@ -7,7 +7,6 @@ namespace Cortex\Agents\Middleware;
 use Closure;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\Agents\Contracts\Middleware;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 
 /**
@@ -19,15 +18,12 @@ class BeforeModelWrapper implements BeforeModelMiddleware
     use CanPipe;
 
     public function __construct(
-        protected Middleware $middleware,
+        protected BeforeModelMiddleware $middleware,
     ) {}
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        /** @var BeforeModelMiddleware $middleware */
-        $middleware = $this->middleware;
-
-        return $middleware->beforeModel($payload, $config, $next);
+        return $this->middleware->beforeModel($payload, $config, $next);
     }
 
     public function beforeModel(mixed $payload, RuntimeConfig $config, Closure $next): mixed

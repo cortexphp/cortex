@@ -8,7 +8,6 @@ use Cortex\Agents\Agent;
 use Cortex\Contracts\ToolKit;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Enums\ToolChoice;
-use Cortex\Memory\Contracts\Store;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
@@ -71,11 +70,6 @@ interface AgentBuilder
      * @return array<string, mixed>
      */
     public function initialPromptVariables(): array;
-
-    /**
-     * Specify the memory store for the agent.
-     */
-    public function memoryStore(): ?Store;
 
     /**
      * Specify the middleware for the agent.

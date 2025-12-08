@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Memory;
 
+use Illuminate\Support\Str;
 use Cortex\LLM\Contracts\Message;
 use Cortex\Memory\Contracts\Store;
 use Cortex\Memory\Stores\InMemoryStore;
@@ -17,14 +18,23 @@ class ChatMemory implements ChatMemoryContract
      */
     protected array $variables = [];
 
+    protected Store $store;
+
     /**
-     * @param Store $store The store to use for message persistence
+     * @param Store|null $store The store to use for message persistence (must have threadId)
      * @param int|null $limit The maximum number of messages to return
      */
     public function __construct(
-        protected Store $store = new InMemoryStore(),
+        ?Store $store = null,
         protected ?int $limit = null,
-    ) {}
+    ) {
+        // Create store if not provided (with auto-generated threadId)
+        if ($store === null) {
+            $store = new InMemoryStore(threadId: Str::uuid7()->toString());
+        }
+
+        $this->store = $store;
+    }
 
     public function addMessage(Message $message): void
     {
@@ -83,5 +93,10 @@ class ChatMemory implements ChatMemoryContract
     {
         $this->store->reset();
         $this->setVariables([]);
+    }
+
+    public function getThreadId(): string
+    {
+        return $this->store->getThreadId();
     }
 }

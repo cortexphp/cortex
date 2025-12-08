@@ -44,4 +44,10 @@ interface ChatMemory
      * @return array<string, mixed>
      */
     public function getVariables(): array;
+
+    /**
+     * Get the thread ID for this memory instance.
+     * Delegates to the underlying store - the store is the source of truth for threadId.
+     */
+    public function getThreadId(): string;
 }

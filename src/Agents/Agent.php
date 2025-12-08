@@ -10,6 +10,7 @@ use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
 use Cortex\Events\AgentEnd;
+use Illuminate\Support\Str;
 use Cortex\Contracts\ToolKit;
 use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
@@ -32,7 +33,6 @@ use Cortex\Support\Traits\CanPipe;
 use Illuminate\Support\Collection;
 use Cortex\Events\AgentStreamChunk;
 use Cortex\LLM\Data\ChatStreamResult;
-use Cortex\Agents\Contracts\Middleware;
 use Cortex\Events\Contracts\AgentEvent;
 use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
@@ -48,15 +48,13 @@ use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Contracts\Support\Arrayable;
 use Cortex\LLM\Contracts\LLM as LLMContract;
+use Cortex\Agents\Concerns\HandlesMiddleware;
 use Cortex\Agents\Stages\TrackAgentStepStart;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
-use Cortex\Agents\Middleware\AfterModelWrapper;
 use Cortex\LLM\Data\Messages\MessageCollection;
-use Cortex\Agents\Middleware\BeforeModelWrapper;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 use Cortex\Agents\Contracts\AfterModelMiddleware;
-use Cortex\Agents\Middleware\BeforePromptWrapper;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
 use Cortex\Contracts\ChatMemory as ChatMemoryContract;
@@ -67,6 +65,7 @@ class Agent implements Pipeable
 {
     use CanPipe;
     use DispatchesEvents;
+    use HandlesMiddleware;
 
     protected LLMContract $llm;
 
@@ -384,57 +383,6 @@ class Agent implements Pipeable
     }
 
     /**
-     * Get the middleware of a specific type.
-     * If middleware implements multiple middleware interfaces, wrap it appropriately
-     * to delegate to the correct hook method (beforePrompt, beforeModel, or afterModel).
-     *
-     * @param class-string<\Cortex\Agents\Contracts\Middleware> $type
-     *
-     * @return array<int, \Cortex\Agents\Contracts\Middleware>
-     */
-    protected function getMiddleware(string $type): array
-    {
-        return array_map(
-            function (Middleware $middleware) use ($type): Middleware {
-                // Wrap all hook-based middleware to ensure hook methods are called
-                if (! $this->isHookMiddlewareType($type)) {
-                    return $middleware;
-                }
-
-                // If middleware implements multiple interfaces, wrap to delegate to correct hook
-                // If it only implements one interface, still wrap to ensure hook method is called
-                return $this->wrapMiddleware($middleware, $type);
-            },
-            array_filter($this->middleware, fn(Middleware $middleware): bool => $middleware instanceof $type),
-        );
-    }
-
-    /**
-     * Check if the given type is a hook-based middleware interface.
-     */
-    protected function isHookMiddlewareType(string $type): bool
-    {
-        return in_array($type, [
-            BeforePromptMiddleware::class,
-            BeforeModelMiddleware::class,
-            AfterModelMiddleware::class,
-        ], true);
-    }
-
-    /**
-     * Wrap middleware to delegate to the appropriate hook method.
-     */
-    protected function wrapMiddleware(Middleware $middleware, string $type): Middleware
-    {
-        return match ($type) {
-            BeforePromptMiddleware::class => new BeforePromptWrapper($middleware),
-            BeforeModelMiddleware::class => new BeforeModelWrapper($middleware),
-            AfterModelMiddleware::class => new AfterModelWrapper($middleware),
-            default => $middleware,
-        };
-    }
-
-    /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      *
@@ -546,8 +494,10 @@ class Agent implements Pipeable
      */
     protected static function buildMemory(ChatPromptTemplate $prompt, ?Store $memoryStore = null): ChatMemoryContract
     {
-        $memoryStore ??= new InMemoryStore();
-        $memoryStore->setMessages($prompt->messages->withoutPlaceholders());
+        $memoryStore ??= new InMemoryStore(
+            threadId: Str::uuid7()->toString(),
+            messages: $prompt->messages->withoutPlaceholders(),
+        );
 
         return new ChatMemory($memoryStore);
     }

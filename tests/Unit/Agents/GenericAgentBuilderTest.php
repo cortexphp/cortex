@@ -10,11 +10,9 @@ use Cortex\Agents\Agent;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Data\ChatResult;
-use Cortex\Contracts\ChatMemory;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\LLM\Data\ChatStreamResult;
-use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
@@ -230,16 +228,6 @@ test('it can build an agent with output mode', function (): void {
     $agent = $builder->build();
 
     expect($agent)->toBeInstanceOf(Agent::class);
-});
-
-test('it can build an agent with memory store', function (): void {
-    $builder = new GenericAgentBuilder();
-    $agent = $builder
-        ->withPrompt('Say hello')
-        ->withMemoryStore(new InMemoryStore())
-        ->build();
-
-    expect($agent->getMemory())->toBeInstanceOf(ChatMemory::class);
 });
 
 test('it can build an agent with max steps', function (): void {
@@ -575,7 +563,6 @@ test('it returns default values when methods are not called', function (): void 
         ->and($builder->toolChoice())->toBe(ToolChoice::Auto)
         ->and($builder->output())->toBeNull()
         ->and($builder->outputMode())->toBe(StructuredOutputMode::Auto)
-        ->and($builder->memoryStore())->toBeNull()
         ->and($builder->maxSteps())->toBe(5)
         ->and($builder->strict())->toBeTrue()
         ->and($builder->initialPromptVariables())->toBe([])
