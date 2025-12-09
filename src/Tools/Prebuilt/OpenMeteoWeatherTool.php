@@ -69,8 +69,8 @@ class OpenMeteoWeatherTool extends AbstractTool
             'temperature' => $data->get('temperature_2m'),
             'feels_like' => $data->get('apparent_temperature'),
             'humidity' => $data->get('relative_humidity_2m'),
-            'wind_speed' => $data->get('wind_speed_10m') . ' ' . $windSpeedUnit,
-            'wind_gusts' => $data->get('wind_gusts_10m') . ' ' . $windSpeedUnit,
+            'wind_speed' => $data->get('wind_speed_10m') . $windSpeedUnit,
+            'wind_gusts' => $data->get('wind_gusts_10m') . $windSpeedUnit,
             'conditions' => $this->getWeatherConditions($data->get('weather_code')),
             'location' => $location,
         ];
