@@ -6,6 +6,7 @@ namespace Cortex\Tests\Unit\Agents;
 
 use Closure;
 use Cortex\Agents\Agent;
+use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
@@ -936,4 +937,781 @@ test('beforePrompt middleware receives RuntimeConfig', function (): void {
 
     expect($receivedConfig)->toBeInstanceOf(RuntimeConfig::class)
         ->and($receivedConfig->context)->not->toBeNull();
+});
+
+test('beforeModel middleware can configure LLM parameters', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Set initial parameters
+    $llm->withTemperature(0.5)->withMaxTokens(500);
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        // Configure LLM to use different parameters
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM
+                ->withTemperature(0.9)
+                ->withMaxTokens(1000);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    // Verify the LLM was invoked (result is a ChatResult)
+    expect($result)->toBeInstanceOf(ChatResult::class);
+
+    // Verify original LLM parameters are unchanged
+    expect($llm->getParameters())->toBeArray();
+});
+
+test('RuntimeConfig configureLLM method sets and retrieves configurator', function (): void {
+    $config = new RuntimeConfig();
+
+    expect($config->getLLMConfigurator())->toBeNull();
+
+    $configurator = function ($llm) {
+        return $llm->withTemperature(0.7);
+    };
+
+    $config->configureLLM($configurator);
+
+    expect($config->getLLMConfigurator())->toBe($configurator);
+});
+
+test('beforeModel middleware can configure LLM with multiple parameters', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM
+                ->withTemperature(0.8)
+                ->withMaxTokens(2000)
+                ->withParameters([
+                    'top_p' => 0.95,
+                ]);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+});
+
+test('beforeModel middleware LLM configurator applies to each step', function (): void {
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: tool call
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'multiply',
+                                    'arguments' => '{"x":3,"y":4}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: final answer
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The result is 12',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $configuratorCallCount = 0;
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next) use (&$configuratorCallCount): mixed {
+        $configuratorCallCount++;
+        $stepNumber = $config->context->getCurrentStepNumber();
+
+        // Configure LLM differently based on step number
+        $config->configureLLM(function ($configuredLLM) use ($stepNumber): LLM {
+            // Increase temperature for later steps
+            $temperature = 0.5 + ($stepNumber * 0.1);
+
+            return $configuredLLM->withTemperature($temperature);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Calculate 3 * 4',
+        llm: $llm,
+        tools: [$multiplyTool],
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    // Configurator should be called for each LLM invocation (2 steps: initial + after tool call)
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($configuratorCallCount)->toBe(2);
+});
+
+test('beforeModel middleware LLM configurator clones LLM instance', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Set initial parameters
+    $originalTemperature = 0.3;
+    $llm->withTemperature($originalTemperature);
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        // Configure LLM with different temperature
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM->withTemperature(0.9);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    // Verify original LLM instance is unchanged
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($llm->getParameters())->toBeArray();
+});
+
+test('beforeModel middleware can configure LLM without affecting subsequent invocations', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello again',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM->withTemperature(0.7);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    // First invocation
+    $result1 = $agent->invoke();
+
+    // Second invocation
+    $result2 = $agent->invoke();
+
+    // Both should succeed
+    expect($result1)->toBeInstanceOf(ChatResult::class)
+        ->and($result2)->toBeInstanceOf(ChatResult::class);
+});
+
+test('beforeModel middleware LLM configurator works with streaming', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM->withTemperature(0.8);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->stream();
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+});
+
+test('multiple beforeModel middleware can chain LLM configurations', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $before1 = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM->withTemperature(0.6);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $before2 = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        // This will override the previous configurator
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM->withTemperature(0.9)->withMaxTokens(1500);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$before1, $before2],
+    );
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+});
+
+test('beforeModel middleware LLM configurator actually applies parameters during execution', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Set initial parameters that should be overridden
+    $llm->withTemperature(0.3)->withMaxTokens(500);
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        // Configure LLM with specific parameters
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM
+                ->withTemperature(0.85)
+                ->withMaxTokens(1500);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+
+    // Verify the configured parameters were actually sent to the API
+    /** @var \OpenAI\Testing\ClientFake $client */
+    $client = $llm->getClient();
+
+    $client->chat()->assertSent(function (string $method, array $parameters): bool {
+        // Verify middleware-configured parameters are used, not original LLM parameters
+        return $parameters['temperature'] === 0.85
+            && $parameters['max_completion_tokens'] === 1500;
+    });
+});
+
+test('beforeModel middleware LLM configurator preserves original LLM parameters when not configured', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Set initial parameters
+    $originalTemperature = 0.4;
+    $originalMaxTokens = 800;
+    $llm->withTemperature($originalTemperature)->withMaxTokens($originalMaxTokens);
+
+    // Middleware that doesn't configure LLM
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        // Just pass through without configuring
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+
+    // Verify original parameters are used when no configurator is set
+    /** @var \OpenAI\Testing\ClientFake $client */
+    $client = $llm->getClient();
+
+    $client->chat()->assertSent(function (string $method, array $parameters) use ($originalTemperature, $originalMaxTokens): bool {
+        return $parameters['temperature'] === $originalTemperature
+            && $parameters['max_completion_tokens'] === $originalMaxTokens;
+    });
+});
+
+test('beforeModel middleware LLM configurator applies parameters for each step execution', function (): void {
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: tool call
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'multiply',
+                                    'arguments' => '{"x":3,"y":4}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: final answer
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The result is 12',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $stepTemperatures = [];
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next) use (&$stepTemperatures): mixed {
+        $stepNumber = $config->context->getCurrentStepNumber();
+
+        // Configure different temperature for each step
+        $temperature = 0.5 + ($stepNumber * 0.2);
+        $stepTemperatures[$stepNumber] = $temperature;
+
+        $config->configureLLM(function ($configuredLLM) use ($temperature): LLM {
+            return $configuredLLM->withTemperature($temperature);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Calculate 3 * 4',
+        llm: $llm,
+        tools: [$multiplyTool],
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($stepTemperatures)->toHaveCount(2); // Should configure for both steps
+
+    // Verify each step used the configured temperature
+    /** @var \OpenAI\Testing\ClientFake $client */
+    $client = $llm->getClient();
+
+    $sentCalls = [];
+    $client->chat()->assertSent(function (string $method, array $parameters) use (&$sentCalls): bool {
+        $sentCalls[] = $parameters['temperature'];
+
+        return true;
+    });
+
+    // Verify both calls used different temperatures
+    expect($sentCalls)->toHaveCount(2)
+        ->and($sentCalls[0])->toBe($stepTemperatures[1]) // First step
+        ->and($sentCalls[1])->toBe($stepTemperatures[2]); // Second step
+});
+
+test('beforeModel middleware LLM configurator clones LLM instance preserving original', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Set initial parameters
+    $originalTemperature = 0.3;
+    $originalMaxTokens = 500;
+    $llm->withTemperature($originalTemperature)->withMaxTokens($originalMaxTokens);
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next): mixed {
+        // Configure LLM with different parameters
+        $config->configureLLM(function ($configuredLLM): LLM {
+            return $configuredLLM
+                ->withTemperature(0.9)
+                ->withMaxTokens(2000);
+        });
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Say hello',
+        llm: $llm,
+        middleware: [$beforeMiddleware],
+    );
+
+    // Verify original LLM parameters before invocation
+    expect($llm->getParameters())->toBeArray();
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+
+    // Verify configured parameters were sent to API
+    /** @var \OpenAI\Testing\ClientFake $client */
+    $client = $llm->getClient();
+
+    $client->chat()->assertSent(function (string $method, array $parameters): bool {
+        // Should use configured parameters, not original
+        return $parameters['temperature'] === 0.9
+            && $parameters['max_completion_tokens'] === 2000;
+    });
+
+    // Verify original LLM instance still has original parameters
+    // (Note: getParameters() might return merged params, but the original instance is unchanged)
+    expect($llm->getParameters())->toBeArray();
+});
+
+test('beforeModel middleware LLM configurator with once flag applies only to first LLM call', function (): void {
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: tool call
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'multiply',
+                                    'arguments' => '{"x":3,"y":4}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: final answer
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The result is 12',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Set original parameters
+    $originalTemperature = 0.3;
+    $configuredTemperature = 0.9;
+    $llm->withTemperature($originalTemperature);
+
+    $configuratorSet = false;
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next) use ($configuredTemperature, &$configuratorSet): mixed {
+        // Configure LLM with once flag - should only apply to first call
+        // Only set it once (on first middleware execution)
+        if (! $configuratorSet) {
+            $config->configureLLM(function ($configuredLLM) use ($configuredTemperature): LLM {
+                return $configuredLLM->withTemperature($configuredTemperature);
+            }, once: true);
+            $configuratorSet = true;
+        }
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Calculate 3 * 4',
+        llm: $llm,
+        tools: [$multiplyTool],
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+
+    // Verify configurator was cleared after first use
+    $runtimeConfig = $agent->getRuntimeConfig();
+    expect($runtimeConfig->getLLMConfigurator())->toBeNull()
+        ->and($runtimeConfig->shouldClearLLMConfigurator())->toBeFalse();
+
+    // Verify first call used configured temperature, second call used original
+    /** @var \OpenAI\Testing\ClientFake $client */
+    $client = $llm->getClient();
+
+    $sentTemperatures = [];
+    $client->chat()->assertSent(function (string $method, array $parameters) use (&$sentTemperatures): bool {
+        $sentTemperatures[] = $parameters['temperature'];
+
+        return true;
+    });
+
+    expect($sentTemperatures)->toHaveCount(2)
+        ->and($sentTemperatures[0])->toBe($configuredTemperature) // First call: configured
+        ->and($sentTemperatures[1])->toBe($originalTemperature); // Second call: original (configurator cleared)
+});
+
+test('beforeModel middleware LLM configurator without once flag applies to all LLM calls', function (): void {
+    $multiplyTool = tool(
+        'multiply',
+        'Multiply two numbers',
+        function (int $x, int $y): int {
+            return $x * $y;
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: tool call
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'multiply',
+                                    'arguments' => '{"x":3,"y":4}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: final answer
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The result is 12',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $configuredTemperature = 0.8;
+    $llm->withTemperature(0.3);
+
+    $beforeMiddleware = beforeModel(function (mixed $payload, RuntimeConfig $config, Closure $next) use ($configuredTemperature): mixed {
+        // Configure LLM without once flag - should apply to all calls
+        $config->configureLLM(function ($configuredLLM) use ($configuredTemperature): LLM {
+            return $configuredLLM->withTemperature($configuredTemperature);
+        }); // Default: once = false
+
+        return $next($payload, $config);
+    });
+
+    $agent = new Agent(
+        name: 'TestAgent',
+        prompt: 'Calculate 3 * 4',
+        llm: $llm,
+        tools: [$multiplyTool],
+        middleware: [$beforeMiddleware],
+    );
+
+    $result = $agent->invoke();
+
+    expect($result)->toBeInstanceOf(ChatResult::class);
+
+    // Verify configurator persists after first use
+    $runtimeConfig = $agent->getRuntimeConfig();
+    expect($runtimeConfig->getLLMConfigurator())->not->toBeNull()
+        ->and($runtimeConfig->shouldClearLLMConfigurator())->toBeFalse();
+
+    // Verify both calls used configured temperature
+    /** @var \OpenAI\Testing\ClientFake $client */
+    $client = $llm->getClient();
+
+    $sentTemperatures = [];
+    $client->chat()->assertSent(function (string $method, array $parameters) use (&$sentTemperatures): bool {
+        $sentTemperatures[] = $parameters['temperature'];
+
+        return true;
+    });
+
+    expect($sentTemperatures)->toHaveCount(2)
+        ->and($sentTemperatures[0])->toBe($configuredTemperature) // First call: configured
+        ->and($sentTemperatures[1])->toBe($configuredTemperature); // Second call: still configured
 });

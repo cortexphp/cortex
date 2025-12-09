@@ -111,10 +111,23 @@ abstract class AbstractLLM implements LLM
         // streaming output during a pipeline operation.
         $this->setStreamBuffer($config->stream);
 
+        // Apply LLM configurator if present (allows middleware to modify LLM parameters)
+        $llm = $this;
+
+        if (($configurator = $config->getLLMConfigurator()) !== null) {
+            $llm = clone $this;
+            $llm = $configurator($llm);
+
+            // Clear configurator if it's marked as "once"
+            if ($config->shouldClearLLMConfigurator()) {
+                $config->clearLLMConfigurator();
+            }
+        }
+
         // Invoke the LLM with the given input
         $result = match (true) {
-            $payload instanceof MessageCollection, $payload instanceof Message, is_array($payload) => $this->invoke($payload),
-            is_string($payload) => $this->invoke(new UserMessage($payload)),
+            $payload instanceof MessageCollection, $payload instanceof Message, is_array($payload) => $llm->invoke($payload),
+            is_string($payload) => $llm->invoke(new UserMessage($payload)),
             default => throw new PipelineException('Invalid input'),
         };
 

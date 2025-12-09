@@ -30,6 +30,16 @@ class RuntimeConfig implements Arrayable
     public bool $streaming = false;
 
     /**
+     * @var Closure(\Cortex\LLM\Contracts\LLM): \Cortex\LLM\Contracts\LLM|null
+     */
+    protected ?Closure $llmConfigurator = null;
+
+    /**
+     * Whether the LLM configurator should be cleared after first use.
+     */
+    protected bool $llmConfiguratorOnce = false;
+
+    /**
      * @param Closure(string $threadId): Store|null $storeFactory Factory to create stores for the given threadId
      */
     public function __construct(
@@ -93,5 +103,62 @@ class RuntimeConfig implements Arrayable
             fn() => $this->stream->push($chunk),
             $whenNotStreaming,
         );
+    }
+
+    /**
+     * Configure the LLM instance with a closure that receives the LLM and returns a modified version.
+     * This allows middleware to dynamically adjust LLM parameters before invocation.
+     *
+     * Example:
+     * ```php
+     * // Configure for all subsequent LLM calls
+     * $config->configureLLM(function (LLM $llm) {
+     *     return $llm->withTemperature(0.7)->withMaxTokens(1000);
+     * });
+     *
+     * // Configure only for the next LLM call
+     * $config->configureLLM(function (LLM $llm) {
+     *     return $llm->withTemperature(0.9);
+     * }, once: true);
+     * ```
+     *
+     * @param Closure(\Cortex\LLM\Contracts\LLM): \Cortex\LLM\Contracts\LLM $configurator
+     * @param bool $once If true, the configurator will be cleared after first use
+     */
+    public function configureLLM(Closure $configurator, bool $once = false): self
+    {
+        $this->llmConfigurator = $configurator;
+        $this->llmConfiguratorOnce = $once;
+
+        return $this;
+    }
+
+    /**
+     * Get the LLM configurator closure if one has been set.
+     *
+     * @return Closure(\Cortex\LLM\Contracts\LLM): \Cortex\LLM\Contracts\LLM|null
+     */
+    public function getLLMConfigurator(): ?Closure
+    {
+        return $this->llmConfigurator;
+    }
+
+    /**
+     * Check if the LLM configurator should be cleared after first use.
+     */
+    public function shouldClearLLMConfigurator(): bool
+    {
+        return $this->llmConfiguratorOnce;
+    }
+
+    /**
+     * Clear the LLM configurator.
+     */
+    public function clearLLMConfigurator(): self
+    {
+        $this->llmConfigurator = null;
+        $this->llmConfiguratorOnce = false;
+
+        return $this;
     }
 }

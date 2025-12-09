@@ -261,7 +261,7 @@ class MarkdownConverter
                 // Format header border matching DrawsBoxes::box() pattern exactly
                 // The box() method: width = longest(content lines), then
                 // titleLabel = " {$title} " and dashes = width - titleLength + (titleLength > 0 ? 0 : 2)
-                $titleLabel = $headerTextWidth > 0 ? " {$headerText} " : '';
+                $titleLabel = $headerTextWidth > 0 ? sprintf(' %s ', $headerText) : '';
                 // Calculate dashes to match box() method: width - titleLength + (titleLength > 0 ? 0 : 2)
                 $topBorderDashes = $contentWidth - $headerTextWidth + ($headerTextWidth > 0 ? 0 : 2);
                 $topBorder = str_repeat('─', $topBorderDashes);
@@ -328,10 +328,10 @@ class MarkdownConverter
         $text = preg_replace("/\e[^m]*m/", '', $text);
 
         // Strip Symfony named style tags
-        $text = preg_replace("/<(info|comment|question|error)>(.*?)<\/\\1>/", '$2', $text);
+        $text = preg_replace("/<(info|comment|question|error)>(.*?)<\/\\1>/", '$2', (string) $text);
 
         // Strip Symfony inline style tags
-        return preg_replace("/<(?:(?:[fb]g|options)=[a-z,;]+)+>(.*?)<\/>/i", '$1', $text);
+        return preg_replace("/<(?:(?:[fb]g|options)=[a-z,;]+)+>(.*?)<\/>/i", '$1', (string) $text);
     }
 
     /**
@@ -368,6 +368,7 @@ class MarkdownConverter
                 } else {
                     // Try to break at word boundary
                     $lastSpace = mb_strrpos($currentLine, ' ');
+
                     if ($lastSpace !== false) {
                         $result .= mb_substr($currentLine, 0, $lastSpace) . $break;
                         $currentLine = mb_substr($currentLine, $lastSpace + 1) . $char;
