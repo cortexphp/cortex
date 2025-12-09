@@ -16,6 +16,11 @@ class MarkdownConverter
      */
     protected ?int $maxTableWidth = null;
 
+    /**
+     * Maximum width for code blocks (will be set by renderer).
+     */
+    protected ?int $maxCodeBlockWidth = null;
+
     public function __construct(
         protected Renderer $renderer,
     ) {}
@@ -26,6 +31,14 @@ class MarkdownConverter
     public function setMaxTableWidth(int $width): void
     {
         $this->maxTableWidth = $width;
+    }
+
+    /**
+     * Set the maximum width for code blocks.
+     */
+    public function setMaxCodeBlockWidth(int $width): void
+    {
+        $this->maxCodeBlockWidth = $width;
     }
 
     /**
@@ -188,10 +201,79 @@ class MarkdownConverter
                 $language = $matches[1];
                 $code = trim($matches[2]);
 
-                // Format code block with background color
-                return $this->renderer->dim('┌─ Code' . ($language !== '' && $language !== '0' ? ' (' . $language . ')' : '') . ' ─┐') . "\n" .
-                       $this->formatCodeLines($code) .
-                       $this->renderer->dim('└' . str_repeat('─', 20) . '┘');
+                // Calculate available width for code content
+                // Box borders: ┌─ (2) + header text + ─┐ (2) = variable
+                // Code lines: │ (1) + space (1) + code + space (1) + │ (1) = code + 4
+                // Bottom border: └─ (2) + dashes + ┘ (1) = variable
+
+                // Calculate header text
+                $headerText = 'Code' . ($language !== '' && $language !== '0' ? ' (' . $language . ')' : '');
+                $headerTextWidth = mb_strwidth($headerText);
+
+                // Get code lines
+                $codeLines = explode("\n", $code);
+
+                // Determine available widths
+                // maxCodeBlockWidth is the total available width (including code block borders)
+                // Code block format: │ (2) + space (1) + content + space (1) + │ (1) = content + 5
+                // So content width = total width - 5
+                $maxTotalWidth = $this->maxCodeBlockWidth;
+                $maxContentWidth = $maxTotalWidth !== null
+                    ? max(10, $maxTotalWidth - 5)
+                    : null;
+
+                // Wrap code lines if needed and find longest line
+                $wrappedCodeLines = [];
+                $maxCodeLineWidth = 0;
+
+                foreach ($codeLines as $line) {
+                    $lineWidth = mb_strwidth($line);
+
+                    // Wrap if exceeds available content width
+                    if ($maxContentWidth !== null && $lineWidth > $maxContentWidth) {
+                        $wrapped = $this->mbWordwrap($line, $maxContentWidth, "\n", true);
+                        $wrappedParts = explode("\n", $wrapped);
+                        foreach ($wrappedParts as $part) {
+                            $wrappedCodeLines[] = $part;
+                            $maxCodeLineWidth = max($maxCodeLineWidth, mb_strwidth($part));
+                        }
+                    } else {
+                        $wrappedCodeLines[] = $line;
+                        $maxCodeLineWidth = max($maxCodeLineWidth, $lineWidth);
+                    }
+                }
+
+                $codeLines = $wrappedCodeLines;
+
+                // Calculate content width: use longest line (matching DrawsBoxes::box() longest() method)
+                // The box width is determined by the longest content line
+                $contentWidth = max($maxCodeLineWidth, $headerTextWidth);
+
+                // If we have a max width constraint, ensure content doesn't exceed it
+                // This ensures the total box width (content + 4) doesn't exceed maxTotalWidth
+                if ($maxContentWidth !== null) {
+                    $contentWidth = min($contentWidth, $maxContentWidth);
+                }
+
+                // Ensure minimum width
+                $contentWidth = max($contentWidth, 10);
+
+                // Format header border matching DrawsBoxes::box() pattern exactly
+                // The box() method: width = longest(content lines), then
+                // titleLabel = " {$title} " and dashes = width - titleLength + (titleLength > 0 ? 0 : 2)
+                $titleLabel = $headerTextWidth > 0 ? " {$headerText} " : '';
+                // Calculate dashes to match box() method: width - titleLength + (titleLength > 0 ? 0 : 2)
+                $topBorderDashes = $contentWidth - $headerTextWidth + ($headerTextWidth > 0 ? 0 : 2);
+                $topBorder = str_repeat('─', $topBorderDashes);
+                $headerBorder = $this->renderer->dim(' ┌') . $titleLabel . $this->renderer->dim($topBorder . '┐');
+
+                // Format bottom border matching DrawsBoxes::box() pattern
+                // Format: └ + dashes + ┘ where dashes = width + 2
+                $bottomBorder = $this->renderer->dim(' └' . str_repeat('─', $contentWidth + 2) . '┘');
+
+                return $headerBorder . "\n" .
+                       $this->formatCodeLines($codeLines, $contentWidth) .
+                       $bottomBorder;
             },
             $text,
         );
@@ -199,18 +281,115 @@ class MarkdownConverter
 
     /**
      * Format code lines with indentation and color.
+     * Matches DrawsBoxes::box() format: │ + space + padded_content + space + │
+     *
+     * @param array<int, string>|string $codeLines
+     * @param int $contentWidth The content width (inside borders, matching box() method)
      */
-    protected function formatCodeLines(string $code): string
+    protected function formatCodeLines(array|string $codeLines, int $contentWidth): string
     {
-        $lines = explode("\n", $code);
+        if (is_string($codeLines)) {
+            $codeLines = explode("\n", $codeLines);
+        }
+
         $formatted = [];
 
-        foreach ($lines as $line) {
-            // Use dim/gray color for code, with indentation
-            $formatted[] = $this->renderer->dim('│ ') . $this->renderer->gray($line);
+        foreach ($codeLines as $line) {
+            // Pad line to content width (matching DrawsBoxes::box() pad() call)
+            $paddedLine = $this->padCodeLine($line, $contentWidth);
+
+            // Use dim/gray color for code, matching DrawsBoxes box format exactly
+            // Format: │ + space + padded_content + space + │
+            $formatted[] = $this->renderer->dim(' │') . ' ' . $this->renderer->gray($paddedLine) . ' ' . $this->renderer->dim('│');
         }
 
         return implode("\n", $formatted) . "\n";
+    }
+
+    /**
+     * Pad a code line to the specified width (ignoring ANSI codes).
+     * Similar to InteractsWithStrings::pad() but for code lines.
+     */
+    protected function padCodeLine(string $text, int $length): string
+    {
+        $plainText = $this->stripEscapeSequences($text);
+        $textWidth = mb_strwidth($plainText);
+        $rightPadding = str_repeat(' ', max(0, $length - $textWidth));
+
+        return $text . $rightPadding;
+    }
+
+    /**
+     * Strip ANSI escape sequences from text (matching InteractsWithStrings).
+     */
+    protected function stripEscapeSequences(string $text): string
+    {
+        // Strip ANSI escape sequences
+        $text = preg_replace("/\e[^m]*m/", '', $text);
+
+        // Strip Symfony named style tags
+        $text = preg_replace("/<(info|comment|question|error)>(.*?)<\/\\1>/", '$2', $text);
+
+        // Strip Symfony inline style tags
+        return preg_replace("/<(?:(?:[fb]g|options)=[a-z,;]+)+>(.*?)<\/>/i", '$1', $text);
+    }
+
+    /**
+     * Word wrap helper that handles multibyte characters.
+     */
+    protected function mbWordwrap(string $string, int $width = 75, string $break = "\n", bool $cut = false): string
+    {
+        if ($width <= 0) {
+            return $string;
+        }
+
+        $result = '';
+        $currentLine = '';
+        $currentWidth = 0;
+
+        $chars = mb_str_split($string);
+
+        foreach ($chars as $char) {
+            $charWidth = mb_strwidth($char);
+
+            if ($char === "\n") {
+                $result .= $currentLine . $break;
+                $currentLine = '';
+                $currentWidth = 0;
+                continue;
+            }
+
+            if ($currentWidth + $charWidth > $width) {
+                if ($cut) {
+                    // Force cut at width
+                    $result .= $currentLine . $break;
+                    $currentLine = $char;
+                    $currentWidth = $charWidth;
+                } else {
+                    // Try to break at word boundary
+                    $lastSpace = mb_strrpos($currentLine, ' ');
+                    if ($lastSpace !== false) {
+                        $result .= mb_substr($currentLine, 0, $lastSpace) . $break;
+                        $currentLine = mb_substr($currentLine, $lastSpace + 1) . $char;
+                        $currentWidth = mb_strwidth($currentLine);
+                    } else {
+                        // No space found, force break
+                        $result .= $currentLine . $break;
+                        $currentLine = $char;
+                        $currentWidth = $charWidth;
+                    }
+                }
+            } else {
+                $currentLine .= $char;
+                $currentWidth += $charWidth;
+            }
+        }
+
+        if ($currentLine !== '') {
+            $result .= $currentLine;
+        }
+
+        return $result;
     }
 
     /**

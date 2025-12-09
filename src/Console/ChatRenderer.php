@@ -89,6 +89,12 @@ class ChatRenderer extends Renderer
         $maxTableWidth = $contentWidth - $indentWidth;
         $markdownConverter->setMaxTableWidth($maxTableWidth);
 
+        // Set maximum code block width to fit within chat area
+        // Account for chat box borders (4 chars), prefix indentation, and code block's own borders (4 chars)
+        // The code block content width will be maxCodeBlockWidth - 4 (for code block borders)
+        $maxCodeBlockWidth = $contentWidth - $indentWidth;
+        $markdownConverter->setMaxCodeBlockWidth($maxCodeBlockWidth);
+
         // Add messages, wrapping long lines
         foreach ($prompt->messages as $message) {
             $role = $message['role'];
