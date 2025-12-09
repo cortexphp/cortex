@@ -11,7 +11,6 @@ use Laravel\Prompts\Prompt;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Laravel\Prompts\Concerns\TypedValue;
-use Cortex\LLM\Data\Messages\UserMessage;
 
 class ChatPrompt extends Prompt
 {
@@ -82,9 +81,7 @@ class ChatPrompt extends Prompt
     private float $cursorRenderThrottle = 0.15; // 150ms = ~6.7 FPS for cursor movement
 
     public function __construct(
-        Agent $agent, /**
-     * Whether debug mode is enabled.
-     */
+        Agent $agent,
         public bool $debug = false,
     ) {
         $this->agent = $agent;
@@ -405,7 +402,7 @@ class ChatPrompt extends Prompt
     protected function processAgentResponse(string $userInput): void
     {
         try {
-            $result = $this->agent->stream(messages: [new UserMessage($userInput)]);
+            $result = $this->agent->stream($userInput);
             $fullResponse = '';
 
             // Stream response in real-time

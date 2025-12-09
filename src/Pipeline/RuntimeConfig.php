@@ -8,9 +8,11 @@ use Closure;
 use Throwable;
 use Illuminate\Support\Str;
 use Cortex\Memory\Contracts\Store;
+use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\Support\Traits\DispatchesEvents;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Support\Traits\Conditionable;
 use Cortex\Events\Contracts\RuntimeConfigEvent;
 
 /**
@@ -18,6 +20,7 @@ use Cortex\Events\Contracts\RuntimeConfigEvent;
  */
 class RuntimeConfig implements Arrayable
 {
+    use Conditionable;
     use DispatchesEvents;
 
     public string $threadId;
@@ -76,5 +79,19 @@ class RuntimeConfig implements Arrayable
         $this->exception = $exception;
 
         return $this;
+    }
+
+    /**
+     * Push a chunk to the stream when streaming, otherwise call the provided callback.
+     */
+    public function pushChunkWhenStreaming(
+        ChatGenerationChunk $chunk,
+        callable $whenNotStreaming,
+    ): self {
+        return $this->when(
+            $this->streaming,
+            fn() => $this->stream->push($chunk),
+            $whenNotStreaming,
+        );
     }
 }

@@ -68,6 +68,63 @@ test('it can invoke an agent with input', function (): void {
         ]);
 });
 
+test('it can invoke and stream with string or UserMessage', function (): void {
+    $llm = OpenAIChat::fake([
+        // Response for invoke with string
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello!',
+                    ],
+                ],
+            ],
+        ]),
+        // Response for invoke with UserMessage
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hi there!',
+                    ],
+                ],
+            ],
+        ]),
+        // Response for stream with string
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+        // Response for stream with UserMessage
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream.txt', 'r')),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    // Test invoke with string
+    $result1 = $agent->invoke('Hello');
+    expect($result1)->toBeInstanceOf(ChatResult::class)
+        ->and($result1->content())->toBe('Hello!');
+
+    // Test invoke with UserMessage
+    $result2 = $agent->invoke(new UserMessage('Hi there'));
+    expect($result2)->toBeInstanceOf(ChatResult::class)
+        ->and($result2->content())->toBe('Hi there!');
+
+    // Test stream with string
+    $result3 = $agent->stream('How are you?');
+    expect($result3)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Test stream with UserMessage
+    $result4 = $agent->stream(new UserMessage('Tell me something'));
+    expect($result4)->toBeInstanceOf(ChatStreamResult::class);
+});
+
 test('it can invoke an agent with tool calls', function (): void {
     $toolCalled = false;
     $toolArguments = null;

@@ -40,6 +40,7 @@ use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Agents\Stages\HandleToolCalls;
 use Cortex\Agents\Stages\TrackAgentStart;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\Agents\Stages\TrackAgentStepEnd;
 use Cortex\Events\RuntimeConfigStreamChunk;
@@ -125,8 +126,11 @@ class Agent implements Pipeable
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
      */
-    public function invoke(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatResult
-    {
+    public function invoke(
+        MessageCollection|UserMessage|array|string $messages = [],
+        array $input = [],
+        ?RuntimeConfig $config = null,
+    ): ChatResult {
         return $this->invokePipeline(
             messages: $messages,
             input: $input,
@@ -136,13 +140,16 @@ class Agent implements Pipeable
     }
 
     /**
-     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Data\Messages\UserMessage|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      * @param array<string, mixed> $input
      *
      * @return \Cortex\LLM\Data\ChatStreamResult<\Cortex\LLM\Data\ChatGenerationChunk>
      */
-    public function stream(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatStreamResult
-    {
+    public function stream(
+        MessageCollection|UserMessage|array|string $messages = [],
+        array $input = [],
+        ?RuntimeConfig $config = null,
+    ): ChatStreamResult {
         return $this->invokePipeline(
             messages: $messages,
             input: $input,
@@ -152,13 +159,13 @@ class Agent implements Pipeable
     }
 
     /**
-     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Data\Messages\UserMessage|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      * @param array<string, mixed> $input
      *
      * @return ($streaming is true ? \Cortex\LLM\Data\ChatStreamResult : \Cortex\LLM\Data\ChatResult)
      */
     public function __invoke(
-        array $messages = [],
+        MessageCollection|UserMessage|array|string $messages = [],
         array $input = [],
         ?RuntimeConfig $config = null,
         bool $streaming = false,
@@ -383,13 +390,13 @@ class Agent implements Pipeable
     }
 
     /**
-     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Data\Messages\UserMessage|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      * @param array<string, mixed> $input
      *
      * @return ($streaming is true ? \Cortex\LLM\Data\ChatStreamResult : \Cortex\LLM\Data\ChatResult)
      */
     protected function invokePipeline(
-        array $messages = [],
+        MessageCollection|UserMessage|array|string $messages = [],
         array $input = [],
         ?RuntimeConfig $config = null,
         bool $streaming = false,
@@ -417,6 +424,8 @@ class Agent implements Pipeable
             });
         }
 
+        $messages = Utils::toMessageCollection($messages);
+
         $this->memory
             ->setMessages($this->memory->getMessages()->merge($messages))
             ->setVariables([
@@ -434,23 +443,19 @@ class Agent implements Pipeable
             ->onStart(function (PipelineStart $event): void {
                 $this->withRuntimeConfig($event->config);
             })
-            ->onEnd(function (PipelineEnd $event) use ($streaming): void {
+            ->onEnd(function (PipelineEnd $event): void {
                 $this->withRuntimeConfig($event->config);
-
-                if ($streaming) {
-                    $event->config->stream->push(new ChatGenerationChunk(ChunkType::RunEnd));
-                } else {
-                    $this->dispatchEvent(new AgentEnd($this, $event->config));
-                }
+                $event->config->pushChunkWhenStreaming(
+                    new ChatGenerationChunk(ChunkType::RunEnd),
+                    fn() => $this->dispatchEvent(new AgentEnd($this, $event->config)),
+                );
             })
-            ->onError(function (PipelineError $event) use ($streaming): void {
+            ->onError(function (PipelineError $event): void {
                 $this->withRuntimeConfig($event->config);
-
-                if ($streaming) {
-                    $event->config->stream->push(new ChatGenerationChunk(ChunkType::Error));
-                } else {
-                    $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config));
-                }
+                $event->config->pushChunkWhenStreaming(
+                    new ChatGenerationChunk(ChunkType::Error),
+                    fn() => $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config)),
+                );
             })
             ->invoke($payload, $config);
 
@@ -494,10 +499,8 @@ class Agent implements Pipeable
      */
     protected static function buildMemory(ChatPromptTemplate $prompt, ?Store $memoryStore = null): ChatMemoryContract
     {
-        $memoryStore ??= new InMemoryStore(
-            threadId: Str::uuid7()->toString(),
-            messages: $prompt->messages->withoutPlaceholders(),
-        );
+        $memoryStore ??= new InMemoryStore(Str::uuid7()->toString());
+        $memoryStore->setMessages($prompt->messages->withoutPlaceholders());
 
         return new ChatMemory($memoryStore);
     }

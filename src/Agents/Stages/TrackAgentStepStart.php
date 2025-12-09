@@ -29,11 +29,10 @@ class TrackAgentStepStart implements Pipeable
             $config->context->addInitialStep();
         }
 
-        if ($config->streaming) {
-            $config->stream->push(new ChatGenerationChunk(ChunkType::StepStart));
-        } else {
-            $this->agent->dispatchEvent(new AgentStepStart($this->agent, $config));
-        }
+        $config->pushChunkWhenStreaming(
+            new ChatGenerationChunk(ChunkType::StepStart),
+            fn() => $this->agent->dispatchEvent(new AgentStepStart($this->agent, $config)),
+        );
 
         return $next($payload, $config);
     }

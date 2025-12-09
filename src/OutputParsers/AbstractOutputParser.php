@@ -52,11 +52,10 @@ abstract class AbstractOutputParser implements OutputParser
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        if ($config->streaming) {
-            $config->stream->push(new ChatGenerationChunk(ChunkType::OutputParserStart));
-        } else {
-            $this->dispatchEvent(new OutputParserStart($this, $payload));
-        }
+        $config->pushChunkWhenStreaming(
+            new ChatGenerationChunk(ChunkType::OutputParserStart),
+            fn() => $this->dispatchEvent(new OutputParserStart($this, $payload)),
+        );
 
         try {
             $parsed = match (true) {
@@ -72,15 +71,12 @@ abstract class AbstractOutputParser implements OutputParser
             throw $e;
         }
 
-        if ($config->streaming) {
-            $config->stream->push(
-                new ChatGenerationChunk(ChunkType::OutputParserEnd, metadata: [
-                    'parsed' => $parsed,
-                ]),
-            );
-        } else {
-            $this->dispatchEvent(new OutputParserEnd($this, $parsed));
-        }
+        $config->pushChunkWhenStreaming(
+            new ChatGenerationChunk(ChunkType::OutputParserEnd, metadata: [
+                'parsed' => $parsed,
+            ]),
+            fn() => $this->dispatchEvent(new OutputParserEnd($this, $parsed)),
+        );
 
         return $next($parsed, $config);
     }
