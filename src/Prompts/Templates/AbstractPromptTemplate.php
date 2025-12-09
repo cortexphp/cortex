@@ -72,15 +72,19 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         Closure|string|null $model = null,
     ): Pipeline {
         if ($provider === null && $this->metadata === null) {
-            throw new PromptException('No LLM driver provided.');
+            throw new PromptException('No LLM provider or metadata provided.');
         }
 
         if ($provider instanceof LLMContract) {
             $llm = $provider;
         } elseif ($provider === null) {
-            $llm = $this->metadata->provider !== null
-                ? LLM::provider($this->metadata->provider)
-                : LLM::provider($provider);
+            if (is_string($this->metadata?->provider)) {
+                $llm = $this->metadata->provider !== null
+                    ? LLM::provider($this->metadata->provider)
+                    : LLM::provider($provider);
+            } else {
+                $llm = $this->metadata->provider;
+            }
         } else {
             $llm = LLM::provider($provider);
         }

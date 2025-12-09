@@ -13,7 +13,9 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Agents\Contracts\AgentBuilder;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Agents\Contracts\AfterModelMiddleware;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
 use Cortex\Agents\Contracts\BeforePromptMiddleware;
@@ -112,22 +114,28 @@ abstract class AbstractAgentBuilder implements AgentBuilder
     /**
      * Convenience method to invoke the built agent instance..
      *
-     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Data\Messages\UserMessage|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      * @param array<string, mixed> $input
      */
-    public function invoke(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatResult
-    {
+    public function invoke(
+        MessageCollection|UserMessage|array|string $messages = [],
+        array $input = [],
+        ?RuntimeConfig $config = null,
+    ): ChatResult {
         return $this->build()->invoke($messages, $input, $config);
     }
 
     /**
      * Convenience method to stream from the built agent instance.
      *
-     * @param array<int, \Cortex\LLM\Contracts\Message> $messages
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Data\Messages\UserMessage|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string $messages
      * @param array<string, mixed> $input
      */
-    public function stream(array $messages = [], array $input = [], ?RuntimeConfig $config = null): ChatStreamResult
-    {
+    public function stream(
+        MessageCollection|UserMessage|array|string $messages = [],
+        array $input = [],
+        ?RuntimeConfig $config = null,
+    ): ChatStreamResult {
         return $this->build()->stream($messages, $input, $config);
     }
 }

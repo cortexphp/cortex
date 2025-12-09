@@ -112,7 +112,7 @@ class HandleToolCalls implements Pipeable
      */
     protected function processToolCalls(ChatGeneration|ChatGenerationChunk $generation, RuntimeConfig $config): ChatResult|ChatStreamResult|null
     {
-        $toolMessages = $generation->message->toolCalls->invokeAsToolMessages($this->tools);
+        $toolMessages = $generation->message->toolCalls->invokeAsToolMessages($this->tools, $config);
 
         if ($toolMessages->isEmpty()) {
             return null;

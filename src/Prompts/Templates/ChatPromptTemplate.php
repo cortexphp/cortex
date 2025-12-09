@@ -14,6 +14,7 @@ use Cortex\JsonSchema\Enums\SchemaType;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\UnionSchema;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 
@@ -97,5 +98,13 @@ class ChatPromptTemplate extends AbstractPromptTemplate
 
         return Schema::object()
             ->properties(...$properties);
+    }
+
+    /**
+     * Convenience method to build a generic agent builder from the prompt template.
+     */
+    public function agentBuilder(): GenericAgentBuilder
+    {
+        return new GenericAgentBuilder()->withPrompt($this);
     }
 }

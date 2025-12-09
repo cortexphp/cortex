@@ -16,6 +16,9 @@ use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Prompts\Contracts\PromptTemplate;
 
+/**
+ * @mixin \Cortex\Prompts\Contracts\PromptBuilder
+ */
 trait BuildsPrompts
 {
     /**
@@ -47,7 +50,7 @@ trait BuildsPrompts
      * @param array<string, mixed> $additional
      */
     public function metadata(
-        ?string $provider = null,
+        LLM|string|null $provider = null,
         ?string $model = null,
         array $parameters = [],
         array $tools = [],

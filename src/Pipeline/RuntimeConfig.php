@@ -7,6 +7,7 @@ namespace Cortex\Pipeline;
 use Closure;
 use Throwable;
 use Illuminate\Support\Str;
+use Illuminate\Http\Request;
 use Cortex\Memory\Contracts\Store;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Events\RuntimeConfigStreamChunk;
@@ -29,6 +30,8 @@ class RuntimeConfig implements Arrayable
 
     public bool $streaming = false;
 
+    public Request $request;
+
     /**
      * @var Closure(\Cortex\LLM\Contracts\LLM): \Cortex\LLM\Contracts\LLM|null
      */
@@ -48,10 +51,12 @@ class RuntimeConfig implements Arrayable
         public StreamBuffer $stream = new StreamBuffer(),
         public ?Throwable $exception = null,
         ?string $threadId = null,
+        ?string $runId = null,
         public ?Closure $storeFactory = null,
     ) {
-        $this->runId = Str::uuid7()->toString();
+        $this->runId = $runId ?? Str::uuid7()->toString();
         $this->threadId = $threadId ?? Str::uuid7()->toString();
+        $this->request = Request::capture();
     }
 
     public function onStreamChunk(Closure $listener, bool $once = true): self
@@ -136,7 +141,7 @@ class RuntimeConfig implements Arrayable
     /**
      * Get the LLM configurator closure if one has been set.
      *
-     * @return Closure(\Cortex\LLM\Contracts\LLM): \Cortex\LLM\Contracts\LLM|null
+     * @return null|Closure(\Cortex\LLM\Contracts\LLM): \Cortex\LLM\Contracts\LLM
      */
     public function getLLMConfigurator(): ?Closure
     {

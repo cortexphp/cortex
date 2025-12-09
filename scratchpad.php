@@ -6,6 +6,7 @@ use Cortex\Cortex;
 use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Cortex\JsonSchema\Schema;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
@@ -41,6 +42,13 @@ $prompt = Cortex::prompt('What is the capital of {country}?');
 $prompt = Cortex::prompt([
     new SystemMessage('You are an expert at geography.'),
     new UserMessage('What is the capital of {country}?'),
+]);
+
+// Get a generic agent builder from the prompt
+$agentBuilder = $prompt->agentBuilder();
+
+$result = $agentBuilder->invoke(input: [
+    'country' => 'France',
 ]);
 
 // Get a prompt from the given factory
@@ -103,6 +111,10 @@ Cortex::registerAgent('weather_agent', WeatherAgent::class);
 Cortex::agent('weather_agent')->invoke(input: [
     'location' => 'Paris',
 ]);
+
+// Cortex::agent('weather_agent')->invoke(config: new RuntimeConfig(input: [
+//     'location' => 'Paris',
+// ]));
 
 $agent = Cortex::agent()
     ->withName('weather_agent')

@@ -18,7 +18,7 @@ readonly class PromptMetadata
      * @param array<string, mixed> $additional
      */
     public function __construct(
-        public ?string $provider = null,
+        public LLMContract|string|null $provider = null,
         public ?string $model = null,
         public array $parameters = [],
         public array $tools = [],
@@ -29,7 +29,9 @@ readonly class PromptMetadata
 
     public function llm(): LLMContract
     {
-        $llm = LLM::provider($this->provider);
+        $llm = $this->provider instanceof LLMContract
+            ? $this->provider
+            : LLM::provider($this->provider);
 
         if ($this->model !== null) {
             $llm->withModel($this->model);
