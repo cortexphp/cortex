@@ -89,7 +89,7 @@ class LLMManager extends Manager
      *
      * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
-    public function createOpenAIDriver(array $config, string $name): OpenAIChat
+    public function createOpenAIChatDriver(array $config, string $name): OpenAIChat
     {
         $driver = new OpenAIChat(
             $this->buildOpenAIClient($config),
@@ -175,6 +175,10 @@ class LLMManager extends Manager
 
         if ($organization = Arr::get($config, 'options.organization')) {
             $client->withOrganization($organization);
+        }
+
+        if ($project = Arr::get($config, 'options.project')) {
+            $client->withProject($project);
         }
 
         if ($baseUri = Arr::get($config, 'options.base_uri')) {

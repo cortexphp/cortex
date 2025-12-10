@@ -79,7 +79,8 @@ class CortexServiceProvider extends ServiceProvider
         Cortex::registerAgent(new Agent(
             name: 'generic',
             prompt: 'You are a helpful assistant.',
-            llm: 'ollama/gpt-oss:20b',
+            // llm: 'ollama/gpt-oss:20b',
+            llm: 'lmstudio/openai/gpt-oss-20b'
         ));
     }
 }

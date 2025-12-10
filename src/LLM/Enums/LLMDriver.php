@@ -7,12 +7,12 @@ namespace Cortex\LLM\Enums;
 enum LLMDriver: string
 {
     /**
-     * For OpenAI directly or any OpenAI compatible (Chat Completions) API.
+     * For OpenAI directly or any OpenAI compatible Chat Completions API.
      */
-    case OpenAI = 'openai';
+    case OpenAIChat = 'openai_chat';
 
     /**
-     * For OpenAI Responses API.
+     * For OpenAI directly or any OpenAI compatible Responses API.
      */
     case OpenAIResponses = 'openai_responses';
 

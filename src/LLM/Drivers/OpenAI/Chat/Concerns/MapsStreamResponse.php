@@ -237,6 +237,10 @@ trait MapsStreamResponse
             }
         }
 
+        // if ($choice->delta->reasoning !== null) {
+        //     return ChunkType::ReasoningDelta;
+        // }
+
         // Check if we have text content
         if ($choice->delta->content !== null) {
             // If text streaming hasn't started yet, this is text start
