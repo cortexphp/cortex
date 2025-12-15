@@ -6,6 +6,7 @@ namespace Cortex\Prompts;
 
 use Illuminate\Support\Manager;
 use Cortex\Prompts\Factories\McpPromptFactory;
+use Cortex\Prompts\Factories\BladePromptFactory;
 use Cortex\Prompts\Factories\LangfusePromptFactory;
 
 class PromptFactoryManager extends Manager
@@ -36,6 +37,16 @@ class PromptFactoryManager extends Manager
 
         return new McpPromptFactory(
             $this->container->make('cortex.mcp_server')->driver($config['server'] ?? null),
+        );
+    }
+
+    public function createBladeDriver(): BladePromptFactory
+    {
+        /** @var array{path?: string} $config */
+        $config = $this->config->get('cortex.prompt_factory.blade');
+
+        return new BladePromptFactory(
+            base_path($config['path'] ?? 'resources/views/prompts'),
         );
     }
 }

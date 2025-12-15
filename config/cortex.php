@@ -255,11 +255,21 @@ return [
     |
     | Here you may define the prompt factories.
     |
-    | Supported drivers: "langfuse", "mcp"
+    | Supported drivers: "langfuse", "mcp", "blade"
     |
     */
     'prompt_factory' => [
         'default' => env('CORTEX_DEFAULT_PROMPT_FACTORY', 'langfuse'),
+
+        'mcp' => [
+            /** References an MCP server defined above. */
+            'server' => env('CORTEX_MCP_PROMPT_SERVER', 'local_http'),
+        ],
+
+        'blade' => [
+            /** The path to the Blade views for prompts, relative to the base_path(). */
+            'path' => 'resources/views/prompts',
+        ],
 
         'langfuse' => [
             'username' => env('LANGFUSE_USERNAME', ''),
@@ -271,11 +281,6 @@ return [
                 'store' => env('CORTEX_PROMPT_CACHE_STORE'),
                 'ttl' => env('CORTEX_PROMPT_CACHE_TTL', 3600),
             ],
-        ],
-
-        'mcp' => [
-            /** References an MCP server defined above. */
-            'server' => env('CORTEX_MCP_PROMPT_SERVER', 'local_http'),
         ],
     ],
 

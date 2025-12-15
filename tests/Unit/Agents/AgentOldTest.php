@@ -13,9 +13,10 @@ use Cortex\Events\ChatModelEnd;
 use Cortex\Events\ChatModelStart;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Event;
-use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\OutputParsers\JsonOutputParser;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
 
 use function Cortex\Support\llm;
 use function Cortex\Support\tool;
@@ -162,28 +163,52 @@ test('it can create an agent with a prompt instance', function (): void {
     dd($weatherAgent->getTotalUsage()->toArray());
 })->todo();
 
-test('it can create an agent from a contract', function (): void {
+test('it can pipe agents', function (): void {
     // $result = WeatherAgent::make()->invoke(input: [
     //     'location' => 'Manchester',
     // ]);
 
-    $weatherAgent = WeatherAgent::make();
+    $weatherAgent = new Agent(
+        name: 'weather',
+        prompt: Cortex::prompt([
+            new SystemMessage('You are a weather assistant. Call the tool to get the weather for a given location.'),
+            new UserMessage('What is the weather in {location}?'),
+        ]),
+        // llm: 'lmstudio/gpt-oss:20b',
+        llm: 'openai/gpt-4.1-mini',
+        tools: [
+            OpenMeteoWeatherTool::class,
+        ],
+        output: [
+            Schema::string('summary')->required(),
+        ],
+    );
     $umbrellaAgent = new Agent(
         name: 'umbrella-agent',
         prompt: Cortex::prompt([
-            new UserMessage('You are a helpful assistant that determines if an umbrella is needed based on the following information: {summary}'),
-        ])->strict(false),
-        llm: 'ollama/gpt-oss:20b',
+            new SystemMessage("You are a helpful assistant that determines if an umbrella is needed based on the following information:\n{summary}"),
+        ]),
+        // llm: 'lmstudio/gpt-oss:20b',
+        llm: 'openai/gpt-4.1-mini',
         output: [
             Schema::boolean('umbrella_needed')->required(),
+            Schema::string('reasoning')->required(),
         ],
     );
 
     // dd(array_map(fn(object $stage): string => get_class($stage), $weatherAgent->pipe($umbrellaAgent)->getStages()));
 
-    $umbrellaNeededResult = $weatherAgent->pipe($umbrellaAgent)->invoke([
-        'location' => 'Manchester',
-    ]);
+    $umbrellaNeededResult = $weatherAgent
+        ->pipe($umbrellaAgent)
+        ->pipe(new JsonOutputParser())
+        ->stream([
+            'location' => 'Manchester',
+        ]);
 
-    dd($umbrellaNeededResult);
+    foreach ($umbrellaNeededResult as $chunk) {
+        dump($chunk->message->content());
+    }
+
+    // dump($umbrellaAgent->getMemory()->getMessages()->toArray());
+    // dd($umbrellaNeededResult);
 })->todo();

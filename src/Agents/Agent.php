@@ -188,6 +188,7 @@ class Agent implements Pipeable
 
         $input = match (true) {
             $payload === null => [],
+            $payload instanceof ChatResult => is_array($payload->content()) ? $payload->content() : [],
             is_array($payload) => $payload,
             $payload instanceof Arrayable => $payload->toArray(),
             is_object($payload) => get_object_vars($payload),

@@ -47,7 +47,8 @@
             "Cortex\\": "src/"
         },
         "files": [
-            "src/Support/helpers.php"
+            "src/Support/helpers.php",
+            "src/Prompts/helpers.php"
         ]
     },
     "autoload-dev": {

@@ -102,16 +102,33 @@ class Utils
     }
 
     /**
+     * Split the given LLM shortcut into provider and model.
+     *
+     * @return array{provider: string, model: string|null}
+     */
+    public static function splitLLMShortcut(string $input): array
+    {
+        $split = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
+
+        $provider = $split->first();
+
+        $model = $split->count() === 1
+            ? null
+            : $split->last();
+
+        return [
+            'provider' => $provider,
+            'model' => $model,
+        ];
+    }
+
+    /**
      * Convert the given provider to an LLM instance.
      */
     public static function llm(LLMContract|string|null $provider): LLMContract
     {
         if (is_string($provider)) {
-            $split = Str::of($provider)->explode(self::SHORTCUT_SEPARATOR, 2);
-            $provider = $split->first();
-            $model = $split->count() === 1
-                ? null
-                : $split->last();
+            ['provider' => $provider, 'model' => $model] = self::splitLLMShortcut($provider);
 
             $llm = LLM::provider($provider);
 

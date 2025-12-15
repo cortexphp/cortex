@@ -79,9 +79,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
             $llm = $provider;
         } elseif ($provider === null) {
             if (is_string($this->metadata?->provider)) {
-                $llm = $this->metadata->provider !== null
-                    ? LLM::provider($this->metadata->provider)
-                    : LLM::provider($provider);
+                $llm = LLM::provider($this->metadata->provider);
             } else {
                 $llm = $this->metadata->provider;
             }

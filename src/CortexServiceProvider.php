@@ -9,6 +9,7 @@ use Cortex\Agents\Registry;
 use Cortex\Console\AgentChat;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Mcp\McpServerManager;
+use Illuminate\Support\Facades\Blade;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
 use Cortex\Embeddings\EmbeddingsManager;
@@ -43,6 +44,47 @@ class CortexServiceProvider extends PackageServiceProvider
         foreach (config('cortex.agents', []) as $key => $agent) {
             Cortex::registerAgent($agent, is_string($key) ? $key : null);
         }
+
+        $this->registerBladeDirectives();
+    }
+
+    protected function registerBladeDirectives(): void
+    {
+        // System message directives
+        Blade::directive('system', function (): string {
+            return '<?php echo "<cortex-message role=\"system\">"; ?>';
+        });
+
+        Blade::directive('endsystem', function (): string {
+            return '<?php echo "</cortex-message>"; ?>';
+        });
+
+        // User message directives
+        Blade::directive('user', function (): string {
+            return '<?php echo "<cortex-message role=\"user\">"; ?>';
+        });
+
+        Blade::directive('enduser', function (): string {
+            return '<?php echo "</cortex-message>"; ?>';
+        });
+
+        // Assistant message directives
+        Blade::directive('assistant', function (): string {
+            return '<?php echo "<cortex-message role=\"assistant\">"; ?>';
+        });
+
+        Blade::directive('endassistant', function (): string {
+            return '<?php echo "</cortex-message>"; ?>';
+        });
+
+        // Tool message directives
+        Blade::directive('tool', function (string $expression): string {
+            return sprintf('<?php echo "<cortex-message role=\"tool\" tool_call_id=\"%s\">"; ?>', $expression);
+        });
+
+        Blade::directive('endtool', function (): string {
+            return '<?php echo "</cortex-message>"; ?>';
+        });
     }
 
     protected function registerLLMManager(): void
