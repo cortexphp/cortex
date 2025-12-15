@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex;
 
+use Throwable;
 use Cortex\LLM\LLMManager;
 use Cortex\Agents\Registry;
 use Cortex\Console\AgentChat;
@@ -123,7 +124,13 @@ class CortexServiceProvider extends PackageServiceProvider
                 //     ->needs(CacheInterface::class)
                 //     ->give($app->make('cache')->store());
 
-                $providers[] = $app->make($provider, is_array($config) ? $config : []);
+                try {
+                    $providers[] = $app->make($provider, is_array($config) ? $config : []);
+                } catch (Throwable) {
+                    // Silently skip providers that fail to instantiate (e.g., during testbench setup when services aren't available)
+                    // This prevents errors during composer autoload/testbench commands
+                    continue;
+                }
             }
 
             return new ModelInfoFactory(
