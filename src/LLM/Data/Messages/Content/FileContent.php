@@ -37,7 +37,7 @@ final class FileContent extends AbstractContent
     #[Override]
     public function replaceVariables(array $variables): static
     {
-        return new static(
+        return new self(
             $this->getCompiler()->compile($this->url, $variables),
             $this->mimeType,
             $this->fileName,

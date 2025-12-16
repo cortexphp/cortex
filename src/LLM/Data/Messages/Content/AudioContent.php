@@ -29,7 +29,7 @@ final class AudioContent extends AbstractContent
     #[Override]
     public function replaceVariables(array $variables): static
     {
-        return new static(
+        return new self(
             $this->getCompiler()->compile($this->base64Data, $variables),
             $this->format,
         );

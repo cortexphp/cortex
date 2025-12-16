@@ -25,6 +25,6 @@ final class TextContent extends AbstractContent
             return $this;
         }
 
-        return new static($this->getCompiler()->compile($this->text, $variables));
+        return new self($this->getCompiler()->compile($this->text, $variables));
     }
 }

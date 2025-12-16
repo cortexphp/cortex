@@ -37,6 +37,6 @@ final class ImageContent extends AbstractContent implements Stringable
     #[Override]
     public function replaceVariables(array $variables): static
     {
-        return new static($this->getCompiler()->compile($this->url, $variables), $this->mimeType);
+        return new self($this->getCompiler()->compile($this->url, $variables), $this->mimeType);
     }
 }
