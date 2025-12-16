@@ -51,12 +51,13 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         }
 
         // Replace any placeholders with the actual messages and variables with the actual values
-        return $this->messages->replacePlaceholders($variables)->replaceVariables($variables);
+        return $this->messages->replacePlaceholders($variables)
+            ->replaceVariables($variables, $this->getCompiler());
     }
 
     public function variables(): Collection
     {
-        return $this->messages->variables()
+        return $this->messages->variables($this->getCompiler())
             ->merge(array_keys($this->initialVariables))
             ->unique();
     }

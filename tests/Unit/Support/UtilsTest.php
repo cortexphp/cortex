@@ -143,65 +143,6 @@ describe('Utils', function (): void {
         });
     });
 
-    describe('replaceVariables()', function (): void {
-        test('it can replace variables in a string', function (): void {
-            $result = Utils::replaceVariables('Hello {name}, welcome to {place}!', [
-                'name' => 'John',
-                'place' => 'Paris',
-            ]);
-
-            expect($result)->toBe('Hello John, welcome to Paris!');
-        });
-
-        test('it leaves unmatched variables unchanged', function (): void {
-            $result = Utils::replaceVariables('Hello {name}, welcome to {place}!', [
-                'name' => 'John',
-            ]);
-
-            expect($result)->toBe('Hello John, welcome to {place}!');
-        });
-
-        test('it handles empty variables array', function (): void {
-            $result = Utils::replaceVariables('Hello {name}!', []);
-
-            expect($result)->toBe('Hello {name}!');
-        });
-
-        test('it handles string without variables', function (): void {
-            $result = Utils::replaceVariables('Hello world!', [
-                'name' => 'John',
-            ]);
-
-            expect($result)->toBe('Hello world!');
-        });
-    });
-
-    describe('findVariables()', function (): void {
-        test('it can find variables in a string', function (): void {
-            $variables = Utils::findVariables('Hello {name}, welcome to {place}!');
-
-            expect($variables)->toBe(['name', 'place']);
-        });
-
-        test('it returns empty array for string without variables', function (): void {
-            $variables = Utils::findVariables('Hello world!');
-
-            expect($variables)->toBe([]);
-        });
-
-        test('it handles duplicate variable names', function (): void {
-            $variables = Utils::findVariables('Hello {name}, {name} again!');
-
-            expect($variables)->toBe(['name', 'name']);
-        });
-
-        test('it handles empty string', function (): void {
-            $variables = Utils::findVariables('');
-
-            expect($variables)->toBe([]);
-        });
-    });
-
     describe('toToolCollection()', function (): void {
         test('it can convert Tool instances to collection', function (): void {
             $tool = new ClosureTool(fn(): string => 'test');

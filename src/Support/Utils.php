@@ -22,32 +22,7 @@ use Cortex\LLM\Data\Messages\MessagePlaceholder;
 
 class Utils
 {
-    protected const string VARIABLE_REGEX = '/\{(\w+)\}/';
-
     public const string SHORTCUT_SEPARATOR = '/';
-
-    /**
-     * @param array<string, mixed> $variables
-     */
-    public static function replaceVariables(string $input, array $variables): string
-    {
-        return preg_replace_callback(
-            self::VARIABLE_REGEX,
-            fn(array $matches) => $variables[$matches[1]] ?? $matches[0],
-            $input,
-        );
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    public static function findVariables(string $input): array
-    {
-        preg_match_all(self::VARIABLE_REGEX, $input, $matches);
-
-        // @phpstan-ignore nullCoalesce.offset
-        return $matches[1] ?? [];
-    }
 
     /**
      * Resolve tool instances from the given array.

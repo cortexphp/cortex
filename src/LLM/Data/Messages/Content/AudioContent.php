@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Cortex\LLM\Data\Messages\Content;
 
 use Override;
-use Cortex\Support\Utils;
 
-readonly class AudioContent extends AbstractContent
+final class AudioContent extends AbstractContent
 {
     /**
      * @var array<array-key, string>
@@ -18,7 +17,7 @@ readonly class AudioContent extends AbstractContent
         public string $base64Data,
         public string $format,
     ) {
-        $this->variables = Utils::findVariables($this->base64Data);
+        $this->variables = $this->getCompiler()->variables($this->base64Data);
     }
 
     #[Override]
@@ -28,10 +27,10 @@ readonly class AudioContent extends AbstractContent
     }
 
     #[Override]
-    public function replaceVariables(array $variables): self
+    public function replaceVariables(array $variables): static
     {
-        return new self(
-            Utils::replaceVariables($this->base64Data, $variables),
+        return new static(
+            $this->getCompiler()->compile($this->base64Data, $variables),
             $this->format,
         );
     }

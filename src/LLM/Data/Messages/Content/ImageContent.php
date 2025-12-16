@@ -6,11 +6,10 @@ namespace Cortex\LLM\Data\Messages\Content;
 
 use Override;
 use Stringable;
-use Cortex\Support\Utils;
 use Cortex\Support\DataUrl;
 use Cortex\LLM\Data\Messages\Concerns\InteractsWithFiles;
 
-readonly class ImageContent extends AbstractContent implements Stringable
+final class ImageContent extends AbstractContent implements Stringable
 {
     use InteractsWithFiles;
 
@@ -26,7 +25,7 @@ readonly class ImageContent extends AbstractContent implements Stringable
         public ?string $mimeType = null,
     ) {
         $this->url = $url instanceof DataUrl ? $url->toString() : $url;
-        $this->variables = Utils::findVariables($this->url);
+        $this->variables = $this->getCompiler()->variables($this->url);
     }
 
     #[Override]
@@ -36,8 +35,8 @@ readonly class ImageContent extends AbstractContent implements Stringable
     }
 
     #[Override]
-    public function replaceVariables(array $variables): self
+    public function replaceVariables(array $variables): static
     {
-        return new self(Utils::replaceVariables($this->url, $variables), $this->mimeType);
+        return new static($this->getCompiler()->compile($this->url, $variables), $this->mimeType);
     }
 }

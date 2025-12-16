@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cortex\Prompts\Templates;
 
-use Cortex\Support\Utils;
 use Illuminate\Support\Collection;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
@@ -32,12 +31,12 @@ class TextPromptTemplate extends AbstractPromptTemplate
             $this->inputSchema->validate($variables);
         }
 
-        return Utils::replaceVariables($this->text, $variables);
+        return $this->getCompiler()->compile($this->text, $variables);
     }
 
     public function variables(): Collection
     {
-        return collect(Utils::findVariables($this->text))
+        return collect($this->getCompiler()->variables($this->text))
             ->merge(array_keys($this->initialVariables))
             ->unique();
     }

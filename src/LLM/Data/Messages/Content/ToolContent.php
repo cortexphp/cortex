@@ -7,7 +7,7 @@ namespace Cortex\LLM\Data\Messages\Content;
 /**
  * Mainly used for Anthropic chat.
  */
-readonly class ToolContent extends AbstractContent
+final class ToolContent extends AbstractContent
 {
     public function __construct(
         public string $id,

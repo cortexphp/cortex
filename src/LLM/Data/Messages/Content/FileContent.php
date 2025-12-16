@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Cortex\LLM\Data\Messages\Content;
 
 use Override;
-use Cortex\Support\Utils;
 use Cortex\Support\DataUrl;
 use Cortex\LLM\Data\Messages\Concerns\InteractsWithFiles;
 
-readonly class FileContent extends AbstractContent
+final class FileContent extends AbstractContent
 {
     use InteractsWithFiles;
 
@@ -26,7 +25,7 @@ readonly class FileContent extends AbstractContent
         public ?string $fileName = null,
     ) {
         $this->url = $url instanceof DataUrl ? $url->toString() : $url;
-        $this->variables = Utils::findVariables($this->url);
+        $this->variables = $this->getCompiler()->variables($this->url);
     }
 
     #[Override]
@@ -36,10 +35,10 @@ readonly class FileContent extends AbstractContent
     }
 
     #[Override]
-    public function replaceVariables(array $variables): self
+    public function replaceVariables(array $variables): static
     {
-        return new self(
-            Utils::replaceVariables($this->url, $variables),
+        return new static(
+            $this->getCompiler()->compile($this->url, $variables),
             $this->mimeType,
             $this->fileName,
         );

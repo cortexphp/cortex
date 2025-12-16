@@ -236,16 +236,6 @@ return [
             'transport' => 'http',
             'url' => 'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
         ],
-
-        // 'tavily' => [
-        //     'transport' => 'stdio',
-        //     'command' => 'npx',
-        //     'args' => [
-        //         '-y',
-        //         'mcp-remote',
-        //         'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
-        //     ],
-        // ],
     ],
 
     /*

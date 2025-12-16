@@ -6,6 +6,7 @@ namespace Cortex\Tests\Unit\Prompts\Factories;
 
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Prompts\BladePromptContext;
+use Cortex\Prompts\Compilers\BladeCompiler;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
@@ -25,6 +26,77 @@ test('it can create a blade prompt template', function (): void {
     $template = $factory->make('test-prompt');
 
     expect($template)->toBeInstanceOf(ChatPromptTemplate::class);
+});
+
+test('it sets BladeCompiler on the template', function (): void {
+    $factory = new BladePromptFactory(__DIR__ . '/../../../fixtures/prompts');
+    $template = $factory->make('test-prompt');
+
+    expect($template->getCompiler())->toBeInstanceOf(BladeCompiler::class);
+});
+
+test('it stores raw Blade template strings in messages before formatting', function (): void {
+    $factory = new BladePromptFactory(__DIR__ . '/../../../fixtures/prompts');
+    $template = $factory->make('test-prompt');
+
+    // Before formatting, messages should contain raw Blade syntax
+    expect($template->messages)->toHaveCount(2);
+    expect($template->messages[0]->text())->toBe('You are a professional comedian.');
+    expect($template->messages[1]->text())->toBe('Tell me a joke about {{ $topic }}.');
+});
+
+test('it can create template without requiring variables', function (): void {
+    $factory = new BladePromptFactory(__DIR__ . '/../../../fixtures/prompts');
+
+    // Should not throw when making without variables
+    $template = $factory->make('test-prompt');
+
+    expect($template)->toBeInstanceOf(ChatPromptTemplate::class);
+    expect($template->messages)->toHaveCount(2);
+
+    // Messages should contain raw Blade syntax
+    expect($template->messages[1]->text())->toContain('{{ $topic }}');
+});
+
+test('it parses messages directly from Blade file without rendering variables', function (): void {
+    $factory = new BladePromptFactory(__DIR__ . '/../../../fixtures/prompts');
+
+    // Create template - should work even if Blade file has undefined variables
+    $template = $factory->make('test-prompt');
+
+    // Messages should be extracted directly from file, not from rendered output
+    // The raw Blade template strings should be preserved
+    expect($template->messages[0]->text())->toBe('You are a professional comedian.');
+    expect($template->messages[1]->text())->toBe('Tell me a joke about {{ $topic }}.');
+
+    // Now format with actual variables - should compile correctly
+    $formatted = $template->format([
+        'topic' => 'programming',
+    ]);
+    expect($formatted[1]->text())->toBe('Tell me a joke about programming.');
+});
+
+test('it handles complex Blade expressions without requiring variable extraction', function (): void {
+    $factory = new BladePromptFactory(__DIR__ . '/../../../fixtures/prompts');
+
+    // Should be able to create template even with complex Blade expressions
+    // that would be hard to extract variables from
+    $template = $factory->make('test-complex');
+
+    expect($template)->toBeInstanceOf(ChatPromptTemplate::class);
+    expect($template->messages)->toHaveCount(2);
+
+    // Message should contain the raw Blade expression
+    expect($template->messages[1]->text())->toContain('{{ $name }}');
+    expect($template->messages[1]->text())->toContain('{{ count(explode(\',\', $items)) }}');
+
+    // Format should work correctly with actual variables
+    $formatted = $template->format([
+        'name' => 'Alice',
+        'items' => 'apple,banana,cherry',
+    ]);
+
+    expect($formatted[1]->text())->toBe('Hello Alice, you have 3 items: apple,banana,cherry.');
 });
 
 test('it can format a blade prompt with variables', function (): void {
@@ -134,11 +206,19 @@ test('it handles blade conditionals correctly', function (): void {
     $factory = new BladePromptFactory(__DIR__ . '/../../../fixtures/prompts');
     $template = $factory->make('test-conditional');
 
+    // Verify compiler is set on conditional templates
+    expect($template->getCompiler())->toBeInstanceOf(BladeCompiler::class);
+
     // Test formal
     $messages = $template->format([
         'name' => 'Alice',
         'formal' => true,
     ]);
+
+    expect($messages)->toHaveCount(2);
+    expect($messages[0]->role()->value)->toBe('system');
+    expect($messages[0]->text())->toBe('You are a helpful assistant.');
+    expect($messages[1]->role()->value)->toBe('user');
     expect($messages[1]->text())->toContain('Good day, Alice.');
 
     // Test informal
@@ -146,6 +226,7 @@ test('it handles blade conditionals correctly', function (): void {
         'name' => 'Bob',
         'formal' => false,
     ]);
+
     expect($messages[1]->text())->toContain('Hey Bob!');
 });
 

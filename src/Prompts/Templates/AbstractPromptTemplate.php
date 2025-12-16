@@ -17,8 +17,10 @@ use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\Exceptions\PipelineException;
 use Cortex\JsonSchema\Types\UnionSchema;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\Prompts\Compilers\TextCompiler;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Contracts\LLM as LLMContract;
+use Cortex\Prompts\Contracts\PromptCompiler;
 use Cortex\Prompts\Contracts\PromptTemplate;
 
 abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
@@ -26,6 +28,8 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
     use CanPipe;
 
     public ?PromptMetadata $metadata = null;
+
+    public ?PromptCompiler $compiler = null;
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
@@ -122,5 +126,22 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         }
 
         return $this->pipe($llm);
+    }
+
+    public function withCompiler(PromptCompiler $compiler): self
+    {
+        $this->compiler = $compiler;
+
+        return $this;
+    }
+
+    public function getCompiler(): PromptCompiler
+    {
+        return $this->compiler ?? self::defaultCompiler();
+    }
+
+    public static function defaultCompiler(): PromptCompiler
+    {
+        return new TextCompiler();
     }
 }

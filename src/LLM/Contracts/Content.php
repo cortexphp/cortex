@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Contracts;
 
+use Cortex\Prompts\Contracts\PromptCompiler;
+
 interface Content
 {
     /**
@@ -18,5 +20,10 @@ interface Content
      *
      * @param array<string, mixed> $variables
      */
-    public function replaceVariables(array $variables): self;
+    public function replaceVariables(array $variables): static;
+
+    /**
+     * Set the compiler for the content.
+     */
+    public function withCompiler(PromptCompiler $compiler): static;
 }

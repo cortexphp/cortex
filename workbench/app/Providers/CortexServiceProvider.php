@@ -32,60 +32,48 @@ class CortexServiceProvider extends ServiceProvider
             package_path('workbench/resources/views/prompts'),
         );
 
-        Cortex::registerAgent(new Agent(
-            name: 'holiday_generator',
-            prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
-            llm: Cortex::llm('ollama/gpt-oss:20b')->withTemperature(1.5),
-            output: [
-                Schema::string('name')->required(),
-                Schema::string('description')->required(),
-            ],
-        ));
+        // Cortex::registerAgent(new Agent(
+        //     name: 'holiday_generator',
+        //     prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
+        //     llm: Cortex::llm('lmstudio/openai/gpt-oss-20b')->withTemperature(1.5),
+        //     output: [
+        //         Schema::string('name')->required(),
+        //         Schema::string('description')->required(),
+        //     ],
+        // ));
 
-        Cortex::registerAgent(new Agent(
-            name: 'quote_of_the_day',
-            prompt: 'Generate a quote of the day about {topic}.',
-            llm: 'ollama/gpt-oss:20b',
-            output: [
-                Schema::string('quote')
-                    ->description('Do not include the author in the quote. Just a single sentence.')
-                    ->required(),
-                Schema::string('author')->required(),
-            ],
-        ));
+        // Cortex::registerAgent(new Agent(
+        //     name: 'quote_of_the_day',
+        //     prompt: 'Generate a quote of the day about {topic}.',
+        //     llm: 'lmstudio/openai/gpt-oss-20b',
+        //     output: [
+        //         Schema::string('quote')
+        //             ->description('Do not include the author in the quote. Just a single sentence.')
+        //             ->required(),
+        //         Schema::string('author')->required(),
+        //     ],
+        // ));
 
-        Cortex::registerAgent(new Agent(
-            name: 'comedian',
-            prompt: Cortex::prompt()
-                ->builder()
-                ->messages([
-                    new SystemMessage('You are a comedian.'),
-                    new UserMessage('Tell me a joke about {topic}.'),
-                ])
-                ->metadata(
-                    provider: 'lmstudio',
-                    model: 'gpt-oss:20b',
-                    parameters: [
-                        'temperature' => 1.5,
-                    ],
-                    structuredOutput: Schema::object()->properties(
-                        Schema::string('setup')->required(),
-                        Schema::string('punchline')->required(),
-                    ),
-                ),
-        ));
-
-        Cortex::registerAgent(new Agent(
-            name: 'openai_tool',
-            prompt: 'what was a positive news story from today?',
-            llm: Cortex::llm('openai_responses')->withParameters([
-                'tools' => [
-                    [
-                        'type' => 'web_search',
-                    ],
-                ],
-            ]),
-        ));
+        // Cortex::registerAgent(new Agent(
+        //     name: 'comedian',
+        //     prompt: Cortex::prompt()
+        //         ->builder()
+        //         ->messages([
+        //             new SystemMessage('You are a comedian.'),
+        //             new UserMessage('Tell me a joke about {topic}.'),
+        //         ])
+        //         ->metadata(
+        //             provider: 'lmstudio',
+        //             model: 'gpt-oss:20b',
+        //             parameters: [
+        //                 'temperature' => 1.5,
+        //             ],
+        //             structuredOutput: Schema::object()->properties(
+        //                 Schema::string('setup')->required(),
+        //                 Schema::string('punchline')->required(),
+        //             ),
+        //         ),
+        // ));
 
         Cortex::registerAgent(new Agent(
             name: 'generic',
@@ -95,10 +83,9 @@ class CortexServiceProvider extends ServiceProvider
 
         Cortex::registerAgent(new Agent(
             name: 'code_generator',
-            prompt: Cortex::prompt()->factory('blade')->make('example', [
-                'name' => 'Alice',
-                'language' => 'Python',
-            ]),
+            // TODO: The prompt variables should not be needed here, and
+            // only parsed during invocation.
+            prompt: Cortex::prompt()->factory('blade')->make('example'),
         ));
     }
 }

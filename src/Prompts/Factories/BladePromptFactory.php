@@ -15,6 +15,7 @@ use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Prompts\Compilers\BladeCompiler;
 use Cortex\Prompts\Contracts\PromptFactory;
 use Cortex\Prompts\Contracts\PromptTemplate;
 use Cortex\LLM\Data\Messages\AssistantMessage;
@@ -94,16 +95,18 @@ class BladePromptFactory implements PromptFactory
                 return $this->createConditionalTemplate($name, $config, $options);
             }
 
-            // For non-conditional templates, render once to capture config and messages
-            // Blade will naturally execute the PHP block during compilation
+            // For non-conditional templates, render once with minimal variables to capture config
+            // The PHP block will execute during compilation to capture configuration
+            // We need to provide some variables to avoid Blade errors, but we'll parse messages directly
+            // Extract minimal placeholder variables just for rendering (to avoid errors)
             $placeholderVars = $this->extractPlaceholderVariables($contents);
-            $rendered = view($name, $placeholderVars)->render();
+            view($name, $placeholderVars)->render();
 
             // Get captured configuration (from PHP block execution during Blade compilation)
             $config = BladePromptContext::getConfig();
 
-            // Parse messages from rendered output
-            $messages = $this->parseMessagesFromRendered($rendered, $placeholderVars);
+            // Parse messages directly from file contents without rendering variables
+            $messages = $this->parseMessagesFromBladeFile($contents);
 
             // Build the prompt using ChatPromptBuilder
             $builder = new ChatPromptBuilder();
@@ -123,7 +126,7 @@ class BladePromptFactory implements PromptFactory
 
             $builder->messages($messages);
 
-            return $builder->build();
+            return $builder->build()->withCompiler(new BladeCompiler());
         } finally {
             // Always clear context
             BladePromptContext::clear();
@@ -144,6 +147,72 @@ class BladePromptFactory implements PromptFactory
         // Render with placeholder variables to execute the PHP block
         // We don't care about the output, just need the config captured
         view($viewName, $placeholderVars)->render();
+    }
+
+    /**
+     * Parse messages directly from Blade file contents without rendering variables.
+     *
+     * @param string $contents The Blade file contents
+     *
+     * @return array<int, \Cortex\LLM\Contracts\Message>
+     */
+    protected function parseMessagesFromBladeFile(string $contents): array
+    {
+        $messages = [];
+        $contentWithoutPhp = preg_replace('/<\?php.*?\?>/s', '', $contents);
+
+        if (preg_match_all('/@system\s*(.*?)@endsystem/s', (string) $contentWithoutPhp, $systemMatches, PREG_SET_ORDER)) {
+            foreach ($systemMatches as $match) {
+                $content = trim($match[1]);
+
+                if ($content !== '') {
+                    $messages[] = new SystemMessage($content);
+                }
+            }
+        }
+
+        if (preg_match_all('/@user\s*(.*?)@enduser/s', (string) $contentWithoutPhp, $userMatches, PREG_SET_ORDER)) {
+            foreach ($userMatches as $match) {
+                $content = trim($match[1]);
+
+                if ($content !== '') {
+                    $messages[] = new UserMessage($content);
+                }
+            }
+        }
+
+        if (preg_match_all('/@assistant\s*(.*?)@endassistant/s', (string) $contentWithoutPhp, $assistantMatches, PREG_SET_ORDER)) {
+            foreach ($assistantMatches as $match) {
+                $content = trim($match[1]);
+
+                if ($content !== '') {
+                    $messages[] = new AssistantMessage($content);
+                }
+            }
+        }
+
+        if (preg_match_all('/@tool\s*\(([^)]+)\)\s*(.*?)@endtool/s', (string) $contentWithoutPhp, $toolMatches, PREG_SET_ORDER)) {
+            foreach ($toolMatches as $match) {
+                $toolCallId = trim($match[1], ' "\'');
+                $content = trim($match[2]);
+
+                if ($content !== '') {
+                    $messages[] = new ToolMessage($content, $toolCallId);
+                }
+            }
+        }
+
+        if ($messages === []) {
+            $content = trim((string) $contentWithoutPhp);
+            $content = preg_replace('/@(system|user|assistant|tool).*?@end(?:system|user|assistant|tool)/s', '', $content);
+            $content = trim((string) $content);
+
+            if ($content !== '') {
+                $messages[] = new UserMessage($content);
+            }
+        }
+
+        return $messages;
     }
 
     /**
@@ -204,17 +273,17 @@ class BladePromptFactory implements PromptFactory
 
     /**
      * Restore variable placeholders in content.
-     * Replaces __VAR_variable__ with {variable} syntax.
+     * Replaces __VAR_variable__ with {{ $variable }} syntax (Blade format).
      *
      * @param string $content The content with placeholders
      * @param array<string, mixed> $variables The variables mapping
      */
     protected function restoreVariablePlaceholders(string $content, array $variables): string
     {
-        // Restore placeholder variables
+        // Restore placeholder variables to Blade syntax
         foreach ($variables as $varName => $placeholder) {
             if (is_string($placeholder)) {
-                $content = str_replace($placeholder, '{' . $varName . '}', $content);
+                $content = str_replace($placeholder, '{{ $' . $varName . ' }}', $content);
             }
         }
 
@@ -261,6 +330,9 @@ class BladePromptFactory implements PromptFactory
                     metadata: $this->buildMetadata(),
                     inputSchema: $this->buildInputSchema(),
                 );
+
+                // Set the Blade compiler for this template
+                $this->compiler = new BladeCompiler();
             }
 
             /**

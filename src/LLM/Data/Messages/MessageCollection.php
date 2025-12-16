@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data\Messages;
 
-use Cortex\Support\Utils;
 use InvalidArgumentException;
 use Cortex\LLM\Contracts\Content;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
 use Illuminate\Support\Collection;
+use Cortex\Prompts\Compilers\TextCompiler;
+use Cortex\Prompts\Contracts\PromptCompiler;
 
 /**
  * @extends \Illuminate\Support\Collection<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>
@@ -19,10 +20,12 @@ class MessageCollection extends Collection
     /**
      * @param array<string, mixed> $variables
      */
-    public function replaceVariables(array $variables): self
+    public function replaceVariables(array $variables, ?PromptCompiler $compiler = null): self
     {
+        $compiler ??= new TextCompiler();
+
         /** @var self<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder> */
-        $messages = $this->map(function (Message|MessagePlaceholder $message) use ($variables): MessagePlaceholder|Message {
+        $messages = $this->map(function (Message|MessagePlaceholder $message) use ($variables, $compiler): MessagePlaceholder|Message {
             if ($message instanceof MessagePlaceholder) {
                 return $message;
             }
@@ -31,13 +34,13 @@ class MessageCollection extends Collection
                 // If the content is an array, map over it and replace the variables in each item
                 is_array($message->content()) => $message->cloneWithContent(
                     array_map(
-                        fn(mixed $item): Content => $item->replaceVariables($variables),
+                        fn(Content $item): Content => $item->withCompiler($compiler)->replaceVariables($variables),
                         $message->content(),
                     ),
                 ),
                 // If the content is a string, replace the variables in it
                 $message->text() !== null => $message->cloneWithContent(
-                    Utils::replaceVariables($message->text(), $variables),
+                    $compiler->compile($message->text(), $variables),
                 ),
                 // If the content is null, return the message as is
                 default => $message,
@@ -88,15 +91,17 @@ class MessageCollection extends Collection
      *
      * @return \Illuminate\Support\Collection<int, string>
      */
-    public function variables(): Collection
+    public function variables(?PromptCompiler $compiler = null): Collection
     {
+        $compiler ??= new TextCompiler();
+
         return $this->flatMap(fn(Message|MessagePlaceholder $message) => match (true) {
             $message instanceof MessagePlaceholder => [$message->name],
             is_array($message->content()) => collect($message->content())
-                ->flatMap(fn(Content $item): array => $item->variables())
+                ->flatMap(fn(Content $item): array => $item->withCompiler($compiler)->variables())
                 ->all(),
             default => $message->text() !== null
-                ? Utils::findVariables($message->text())
+                ? $compiler->variables($message->text())
                 : [],
         })
             ->unique()
