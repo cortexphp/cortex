@@ -95,10 +95,7 @@ class Utils
      */
     public static function isLLMShortcut(string $input): bool
     {
-        $values = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
-
-        return $values->count() > 1
-            && config(sprintf('cortex.llm.%s', $values->first())) !== null;
+        return self::isShortcut($input, 'cortex.llm.%s');
     }
 
     /**
@@ -119,6 +116,35 @@ class Utils
         return [
             'provider' => $provider,
             'model' => $model,
+        ];
+    }
+
+    /**
+     * Determine if the given string is a prompt factory shortcut.
+     */
+    public static function isPromptShortcut(string $input): bool
+    {
+        return self::isShortcut($input, 'cortex.prompt_factory.%s');
+    }
+
+    /**
+     * Split the given prompt factory shortcut into factory and driver.
+     *
+     * @return array{factory: string, driver: string|null}
+     */
+    public static function splitPromptShortcut(string $input): array
+    {
+        $split = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
+
+        $factory = $split->first();
+
+        $driver = $split->count() === 1
+            ? null
+            : $split->last();
+
+        return [
+            'factory' => $factory,
+            'driver' => $driver,
         ];
     }
 
@@ -226,5 +252,16 @@ class Utils
         }
 
         throw new ContentException('Invalid content.');
+    }
+
+    /**
+     * Determine if the given string is a shortcut.
+     */
+    protected static function isShortcut(string $input, string $configPath): bool
+    {
+        $values = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
+
+        return $values->count() > 1
+            && config(sprintf($configPath, $values->first())) !== null;
     }
 }

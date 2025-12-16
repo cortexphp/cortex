@@ -12,7 +12,7 @@ inputSchema([
 ]);
 
 // Configure the LLM
-llm('openai', 'gpt-4', [
+llm('lmstudio', 'openai/gpt-oss-20b', [
     'temperature' => 0.7,
     'max_tokens' => 1000,
 ]);

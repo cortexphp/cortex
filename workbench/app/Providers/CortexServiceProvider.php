@@ -6,8 +6,11 @@ use Cortex\Cortex;
 use Cortex\Agents\Agent;
 use Cortex\JsonSchema\Schema;
 use Illuminate\Support\ServiceProvider;
+use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
+
+use function Orchestra\Testbench\package_path;
 
 class CortexServiceProvider extends ServiceProvider
 {
@@ -24,10 +27,15 @@ class CortexServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        config()->set(
+            'cortex.prompt_factory.blade.path',
+            package_path('workbench/resources/views/prompts'),
+        );
+
         Cortex::registerAgent(new Agent(
             name: 'holiday_generator',
             prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
-            llm: Cortex::llm('openai', 'gpt-4o-mini')->withTemperature(1.5),
+            llm: Cortex::llm('ollama/gpt-oss:20b')->withTemperature(1.5),
             output: [
                 Schema::string('name')->required(),
                 Schema::string('description')->required(),
@@ -55,8 +63,11 @@ class CortexServiceProvider extends ServiceProvider
                     new UserMessage('Tell me a joke about {topic}.'),
                 ])
                 ->metadata(
-                    provider: 'ollama',
-                    model: 'phi4',
+                    provider: 'lmstudio',
+                    model: 'gpt-oss:20b',
+                    parameters: [
+                        'temperature' => 1.5,
+                    ],
                     structuredOutput: Schema::object()->properties(
                         Schema::string('setup')->required(),
                         Schema::string('punchline')->required(),
@@ -79,8 +90,15 @@ class CortexServiceProvider extends ServiceProvider
         Cortex::registerAgent(new Agent(
             name: 'generic',
             prompt: 'You are a helpful assistant.',
-            // llm: 'ollama/gpt-oss:20b',
             llm: 'lmstudio/openai/gpt-oss-20b'
+        ));
+
+        Cortex::registerAgent(new Agent(
+            name: 'code_generator',
+            prompt: Cortex::prompt()->factory('blade')->make('example', [
+                'name' => 'Alice',
+                'language' => 'Python',
+            ]),
         ));
     }
 }

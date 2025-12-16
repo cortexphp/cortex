@@ -337,12 +337,12 @@ return [
         'ignore_features' => env('CORTEX_MODEL_INFO_IGNORE_FEATURES', false),
 
         'providers' => [
-            // OllamaModelInfoProvider::class => [
-            //     'host' => env('OLLAMA_BASE_URI', 'http://localhost:11434'),
-            // ],
-            // LMStudioModelInfoProvider::class => [
-            //     'host' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234'),
-            // ],
+            OllamaModelInfoProvider::class => [
+                'host' => env('OLLAMA_BASE_URI', 'http://localhost:11434'),
+            ],
+            LMStudioModelInfoProvider::class => [
+                'host' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234'),
+            ],
             LiteLLMModelInfoProvider::class => [
                 'host' => env('LITELLM_BASE_URI'),
                 'apiKey' => env('LITELLM_API_KEY'),

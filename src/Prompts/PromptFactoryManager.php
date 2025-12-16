@@ -46,7 +46,7 @@ class PromptFactoryManager extends Manager
         $config = $this->config->get('cortex.prompt_factory.blade');
 
         return new BladePromptFactory(
-            base_path($config['path'] ?? 'resources/views/prompts'),
+            $config['path'] ?? base_path('resources/views/prompts'),
         );
     }
 }

@@ -13,6 +13,7 @@ use Cortex\Facades\Embeddings;
 use Cortex\Facades\AgentRegistry;
 use Cortex\Prompts\Contracts\PromptBuilder;
 use Cortex\LLM\Contracts\LLM as LLMContract;
+use Cortex\Prompts\Contracts\PromptTemplate;
 use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Embeddings\Contracts\Embeddings as EmbeddingsContract;
@@ -24,18 +25,26 @@ class Cortex
      *
      * @param \Cortex\LLM\Data\Messages\MessageCollection|array<int, \Cortex\LLM\Contracts\Message|\Cortex\LLM\Data\Messages\MessagePlaceholder>|string|null $messages
      *
-     * @return ($messages is null ? \Cortex\Prompts\Prompt : ($messages is string ? \Cortex\Prompts\Builders\TextPromptBuilder : \Cortex\Prompts\Builders\ChatPromptBuilder))
+     * @return ($messages is null ? \Cortex\Prompts\Prompt : ($messages is string ? \Cortex\Prompts\Builders\TextPromptBuilder|\Cortex\Prompts\Contracts\PromptTemplate : \Cortex\Prompts\Builders\ChatPromptBuilder))
      */
     public static function prompt(
         MessageCollection|array|string|null $messages = null,
-    ): Prompt|PromptBuilder {
+    ): Prompt|PromptBuilder|PromptTemplate {
         if (func_num_args() === 0) {
             return new Prompt();
         }
 
-        return is_string($messages)
-            ? Prompt::builder('text')->text($messages)
-            : Prompt::builder('chat')->messages($messages);
+        if (is_string($messages)) {
+            if (Utils::isPromptShortcut($messages)) {
+                ['factory' => $factory, 'driver' => $driver] = Utils::splitPromptShortcut($messages);
+
+                return Prompt::factory($driver)->make($factory);
+            }
+
+            return Prompt::builder('text')->text($messages);
+        }
+
+        return Prompt::builder('chat')->messages($messages);
     }
 
     /**

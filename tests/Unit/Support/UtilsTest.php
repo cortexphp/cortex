@@ -49,6 +49,37 @@ describe('Utils', function (): void {
         ]);
     });
 
+    describe('isPromptShortcut()', function (): void {
+        test('it can detect a prompt shortcut', function (string $input, bool $expected): void {
+            expect(Utils::isPromptShortcut($input))->toBe($expected);
+        })->with([
+            'mcp/driver' => [
+                'input' => 'mcp/driver',
+                'expected' => true,
+            ],
+            'blade/template' => [
+                'input' => 'blade/template',
+                'expected' => true,
+            ],
+            'langfuse/prompt' => [
+                'input' => 'langfuse/prompt',
+                'expected' => true,
+            ],
+            'invalid-factory/driver' => [
+                'input' => 'invalid-factory/driver',
+                'expected' => false,
+            ],
+            'no-separator' => [
+                'input' => 'mcp',
+                'expected' => false,
+            ],
+            'empty-string' => [
+                'input' => '',
+                'expected' => false,
+            ],
+        ]);
+    });
+
     describe('llm()', function (): void {
         test('can convert string to llm', function (string $input, string $instance, ModelProvider $provider, string $model): void {
             expect(Utils::isLLMShortcut($input))->toBeTrue();
