@@ -9,8 +9,6 @@ use Orchestra\Testbench\Concerns\WithWorkbench;
 use Orchestra\Testbench\TestCase as BaseTestCase;
 use Orchestra\Testbench\Concerns\InteractsWithPest;
 
-use function Orchestra\Testbench\package_path;
-
 abstract class TestCase extends BaseTestCase
 {
     use WithWorkbench;
@@ -21,10 +19,5 @@ abstract class TestCase extends BaseTestCase
         tap($app['config'], function (Repository $config): void {
             $config->set('cortex.model_info.ignore_features', true);
         });
-    }
-
-    public static function applicationBasePath()
-    {
-        return package_path('workbench');
     }
 }
