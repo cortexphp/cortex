@@ -40,6 +40,7 @@ class OpenMeteoWeatherTool extends AbstractTool
 
         $location = $arguments['location'];
 
+        /** @var \Illuminate\Http\Client\Response $geocodeResponse */
         $geocodeResponse = Http::get('https://geocoding-api.open-meteo.com/v1/search', [
             'name' => $location,
             'count' => 1,
@@ -56,6 +57,7 @@ class OpenMeteoWeatherTool extends AbstractTool
 
         $windSpeedUnit = $config?->context?->get('wind_speed_unit') ?? 'mph';
 
+        /** @var \Illuminate\Http\Client\Response $weatherResponse */
         $weatherResponse = Http::get('https://api.open-meteo.com/v1/forecast', [
             'latitude' => $latitude,
             'longitude' => $longitude,
