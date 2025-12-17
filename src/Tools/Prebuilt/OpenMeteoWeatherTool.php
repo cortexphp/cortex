@@ -41,7 +41,7 @@ class OpenMeteoWeatherTool extends AbstractTool
         $location = $arguments['location'];
 
         /** @var \Illuminate\Http\Client\Response $geocodeResponse */
-        $geocodeResponse = Http::get('https://geocoding-api.open-meteo.com/v1/search', [
+        $geocodeResponse = Http::get('https://geocoding-api.open-meteo.com/v1/search', [ // @phpstan-ignore staticMethod.void
             'name' => $location,
             'count' => 1,
             'language' => $config?->context?->get('language') ?? 'en',
@@ -58,7 +58,7 @@ class OpenMeteoWeatherTool extends AbstractTool
         $windSpeedUnit = $config?->context?->get('wind_speed_unit') ?? 'mph';
 
         /** @var \Illuminate\Http\Client\Response $weatherResponse */
-        $weatherResponse = Http::get('https://api.open-meteo.com/v1/forecast', [
+        $weatherResponse = Http::get('https://api.open-meteo.com/v1/forecast', [ // @phpstan-ignore staticMethod.void
             'latitude' => $latitude,
             'longitude' => $longitude,
             'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,weather_code',
