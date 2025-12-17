@@ -6,6 +6,14 @@ inputs:
     description: 'PHP version to use'
     required: false
     default: '8.4'
+  coverage:
+    description: 'Coverage driver to use (none, xdebug, pcov)'
+    required: false
+    default: 'none'
+  stability:
+    description: 'Composer stability preference (prefer-stable, prefer-lowest)'
+    required: false
+    default: 'prefer-stable'
 
 runs:
   using: 'composite'
@@ -14,6 +22,7 @@ runs:
       uses: shivammathur/setup-php@v2
       with:
         php-version: ${{ inputs.php-version }}
+        coverage: ${{ inputs.coverage }}
 
     - name: Get Composer Cache Directory
       id: composer-cache
@@ -24,11 +33,16 @@ runs:
       uses: actions/cache@v5
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+        key: ${{ runner.os }}-composer-${{ inputs.stability }}-${{ hashFiles('**/composer.lock') }}
         restore-keys: |
           ${{ runner.os }}-composer-
 
     - name: Install dependencies
       shell: bash
-      run: composer install --prefer-dist --no-interaction --no-progress
+      run: |
+        if [ "${{ inputs.stability }}" = "prefer-lowest" ]; then
+          composer update --prefer-lowest --prefer-dist --no-interaction --no-progress
+        else
+          composer install --prefer-dist --no-interaction --no-progress
+        fi
 

@@ -50,4 +50,4 @@ jobs:
         uses: ./.github/actions/setup-php-composer
 
       - name: Run format checks
-        run: composer format
+        run: composer format --no-progress
