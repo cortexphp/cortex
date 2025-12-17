@@ -66,4 +66,4 @@ jobs:
             ecs-cache-
 
       - name: Run format checks
-        run: composer format --no-progress
+        run: composer format --no-progress-bar
