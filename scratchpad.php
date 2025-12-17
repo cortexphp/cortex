@@ -119,7 +119,7 @@ Cortex::agent('weather_agent')->invoke(input: [
 $agent = Cortex::agent()
     ->withName('weather_agent')
     ->withPrompt('You are a weather agent. You tell the weather in {location}.')
-    ->withLLM('ollama:gpt-oss:20b')
+    ->withLLM('lmstudio/openai/gpt-oss-20b')
     ->withTools([
         OpenMeteoWeatherTool::class,
     ])

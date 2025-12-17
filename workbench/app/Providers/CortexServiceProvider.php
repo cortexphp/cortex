@@ -83,9 +83,8 @@ class CortexServiceProvider extends ServiceProvider
 
         Cortex::registerAgent(new Agent(
             name: 'code_generator',
-            // TODO: The prompt variables should not be needed here, and
-            // only parsed during invocation.
             prompt: Cortex::prompt()->factory('blade')->make('example'),
+            // prompt: 'blade/example',
         ));
     }
 }
