@@ -32,7 +32,11 @@ class FakeChat extends AbstractLLM
     public function __construct(
         protected array $generations,
         protected bool $streaming = false,
-    ) {}
+        string $model = 'fake-model',
+        ModelProvider $modelProvider = ModelProvider::OpenAI,
+    ) {
+        parent::__construct($model, $modelProvider);
+    }
 
     /**
      * @return ChatResult|ChatStreamResult<ChatGenerationChunk>
@@ -43,7 +47,7 @@ class FakeChat extends AbstractLLM
     ): ChatResult|ChatStreamResult {
         $messages = Utils::toMessageCollection($messages)->withoutPlaceholders();
 
-        $this->dispatchEvent(new ChatModelStart($messages, $additionalParameters));
+        $this->dispatchEvent(new ChatModelStart($this, $messages, $additionalParameters));
 
         $currentGeneration = $this->getNextGeneration();
 
@@ -67,9 +71,9 @@ class FakeChat extends AbstractLLM
 
         $currentGeneration = $currentGeneration->cloneWithMessage($message);
 
-        $result = new ChatResult([$currentGeneration], $usage);
+        $result = new ChatResult($currentGeneration, $usage);
 
-        $this->dispatchEvent(new ChatModelEnd($result));
+        $this->dispatchEvent(new ChatModelEnd($this, $result));
 
         return $result;
     }

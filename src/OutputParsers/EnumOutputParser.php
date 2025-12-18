@@ -29,7 +29,7 @@ class EnumOutputParser extends AbstractOutputParser
         // If the output has a tool call with the enum name, then assume we are using the schema tool.
         if (! is_string($output) && $output->message->hasToolCall($enumName)) {
             $schemaTool = $output->message->getToolCall($enumName);
-            $parsed = (new JsonOutputToolsParser(key: $schemaTool->function->name, singleToolCall: true))
+            $parsed = new JsonOutputToolsParser(key: $schemaTool->function->name, singleToolCall: true)
                 ->parse($output);
 
             if (array_key_exists($enumName, $parsed)) {
@@ -53,7 +53,7 @@ class EnumOutputParser extends AbstractOutputParser
         // Then use the json output parser to get the enum from the json output
         if ($enum === null) {
             try {
-                $data = (new JsonOutputParser())->parse($output);
+                $data = new JsonOutputParser()->parse($output);
             } catch (OutputParserException $e) {
                 throw OutputParserException::failed(
                     sprintf('Enum %s not found in output', $this->enum),

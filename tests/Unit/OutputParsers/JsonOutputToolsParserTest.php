@@ -30,7 +30,6 @@ test('throws exception when message has no tool calls', function (): void {
 
     $generation = new ChatGeneration(
         message: $message,
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );
@@ -59,7 +58,6 @@ test('returns single tool call arguments when singleToolCall is true', function 
 
     $generation = new ChatGeneration(
         message: $message,
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );
@@ -100,7 +98,6 @@ test('returns specific tool call arguments when key is provided', function (): v
 
     $generation = new ChatGeneration(
         message: $message,
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );
@@ -130,7 +127,6 @@ test('throws exception when specified key is not found', function (): void {
 
     $generation = new ChatGeneration(
         message: $message,
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );
@@ -170,7 +166,6 @@ test('returns all tool calls mapped by name when no key or singleToolCall specif
 
     $generation = new ChatGeneration(
         message: $message,
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );

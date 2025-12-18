@@ -12,8 +12,8 @@ use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
-use Cortex\LLM\Data\StructuredOutputConfig;
-use Cortex\Tasks\Enums\StructuredOutputMode;
+use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\MessageCollection;
 
 interface LLM extends Pipeable
@@ -54,16 +54,6 @@ interface LLM extends Pipeable
         ?string $description = null,
         bool $strict = true,
         StructuredOutputMode $outputMode = StructuredOutputMode::Auto,
-    ): static;
-
-    /**
-     * Specify the structured output configuration for the LLM.
-     */
-    public function withStructuredOutputConfig(
-        ObjectSchema|StructuredOutputConfig $schema,
-        ?string $name = null,
-        ?string $description = null,
-        bool $strict = true,
     ): static;
 
     /**
@@ -147,9 +137,24 @@ interface LLM extends Pipeable
     public function getFeatures(): array;
 
     /**
+     * Get the model for the LLM.
+     */
+    public function getModel(): string;
+
+    /**
+     * Get the model provider for the LLM.
+     */
+    public function getModelProvider(): ModelProvider;
+
+    /**
      * Get the model info for the LLM.
      */
     public function getModelInfo(): ?ModelInfo;
+
+    /**
+     * Set whether the raw provider response should be included in the result, if available.
+     */
+    public function includeRaw(bool $includeRaw = true): static;
 
     /**
      * Set whether the output should be parsed.
@@ -157,4 +162,29 @@ interface LLM extends Pipeable
      * is done as part of the next pipeable.
      */
     public function shouldParseOutput(bool $shouldParseOutput = true): static;
+
+    /**
+     * Register a listener for when this LLM starts.
+     */
+    public function onStart(Closure $listener): static;
+
+    /**
+     * Register a listener for when this LLM ends.
+     */
+    public function onEnd(Closure $listener): static;
+
+    /**
+     * Register a listener for when this LLM errors.
+     */
+    public function onError(Closure $listener): static;
+
+    /**
+     * Register a listener for when this LLM streams.
+     */
+    public function onStream(Closure $listener): static;
+
+    /**
+     * Register a listener for when the last LLM's stream ends.
+     */
+    public function onStreamEnd(Closure $listener): static;
 }

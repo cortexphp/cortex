@@ -21,10 +21,10 @@ test('messages can be retrieved from cache', function (): void {
 
     $cache->shouldReceive('get')
         ->once()
-        ->with('cortex:memory:messages')
+        ->with('cortex:memory:messages:thread:thread-1')
         ->andReturn($messages);
 
-    $store = new CacheStore($cache);
+    $store = new CacheStore($cache, 'thread-1');
     $result = $store->getMessages();
 
     expect($result)->toBeInstanceOf(MessageCollection::class)
@@ -38,15 +38,15 @@ test('messages can be added to cache', function (): void {
     $cache = mock(CacheInterface::class);
     $cache->shouldReceive('get')
         ->once()
-        ->with('cortex:memory:messages')
+        ->with('cortex:memory:messages:thread:thread-1')
         ->andReturn(null);
 
     $cache->shouldReceive('set')
         ->once()
-        ->with('cortex:memory:messages', Mockery::type(MessageCollection::class), null)
+        ->with('cortex:memory:messages:thread:thread-1', Mockery::type(MessageCollection::class), null)
         ->andReturnTrue();
 
-    $store = new CacheStore($cache);
+    $store = new CacheStore($cache, 'thread-1');
     $store->addMessage(new UserMessage('Hello!'));
 });
 
@@ -65,15 +65,15 @@ test('multiple messages can be added to cache', function (): void {
 
     $cache->shouldReceive('get')
         ->twice()
-        ->with('cortex:memory:messages')
+        ->with('cortex:memory:messages:thread:thread-1')
         ->andReturn($initialMessages, $expectedMessages);
 
     $cache->shouldReceive('set')
         ->once()
-        ->with('cortex:memory:messages', Mockery::type(MessageCollection::class), null)
+        ->with('cortex:memory:messages:thread:thread-1', Mockery::type(MessageCollection::class), null)
         ->andReturnTrue();
 
-    $store = new CacheStore($cache);
+    $store = new CacheStore($cache, 'thread-1');
     $store->addMessages([
         new UserMessage('Hello!'),
         new AssistantMessage('Hi there!'),
@@ -95,15 +95,15 @@ test('custom cache key can be used', function (): void {
     $cache = mock(CacheInterface::class);
     $cache->shouldReceive('get')
         ->once()
-        ->with('custom:key')
+        ->with('custom:key:thread:thread-1')
         ->andReturn(null);
 
     $cache->shouldReceive('set')
         ->once()
-        ->with('custom:key', Mockery::type(MessageCollection::class), null)
+        ->with('custom:key:thread:thread-1', Mockery::type(MessageCollection::class), null)
         ->andReturnTrue();
 
-    $store = new CacheStore($cache, 'custom:key');
+    $store = new CacheStore($cache, 'thread-1', 'custom:key');
     $store->addMessage(new UserMessage('Hello!'));
 });
 
@@ -112,14 +112,38 @@ test('ttl can be set for cache', function (): void {
     $cache = mock(CacheInterface::class);
     $cache->shouldReceive('get')
         ->once()
-        ->with('cortex:memory:messages')
+        ->with('cortex:memory:messages:thread:thread-1')
         ->andReturn(null);
 
     $cache->shouldReceive('set')
         ->once()
-        ->with('cortex:memory:messages', Mockery::type(MessageCollection::class), 3600)
+        ->with('cortex:memory:messages:thread:thread-1', Mockery::type(MessageCollection::class), 3600)
         ->andReturnTrue();
 
-    $store = new CacheStore($cache, ttl: 3600);
+    $store = new CacheStore($cache, 'thread-1', ttl: 3600);
     $store->addMessage(new UserMessage('Hello!'));
+});
+
+test('threadId is used in cache key', function (): void {
+    /** @var CacheInterface&Mockery\MockInterface $cache */
+    $cache = mock(CacheInterface::class);
+    $cache->shouldReceive('get')
+        ->once()
+        ->with('cortex:memory:messages:thread:thread-123')
+        ->andReturn(null);
+
+    $cache->shouldReceive('set')
+        ->once()
+        ->with('cortex:memory:messages:thread:thread-123', Mockery::type(MessageCollection::class), null)
+        ->andReturnTrue();
+
+    $store = new CacheStore($cache, 'thread-123');
+    $store->addMessage(new UserMessage('Hello!'));
+});
+
+test('getThreadId returns the thread ID', function (): void {
+    $cache = mock(CacheInterface::class);
+    $store = new CacheStore($cache, 'thread-456');
+
+    expect($store->getThreadId())->toBe('thread-456');
 });

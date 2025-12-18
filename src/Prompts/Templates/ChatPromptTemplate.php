@@ -6,14 +6,17 @@ namespace Cortex\Prompts\Templates;
 
 use Override;
 use Cortex\Support\Utils;
+use Cortex\JsonSchema\Schema;
+use Cortex\LLM\Contracts\Message;
 use Illuminate\Support\Collection;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Exceptions\PromptException;
 use Cortex\JsonSchema\Enums\SchemaType;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\UnionSchema;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\LLM\Data\Messages\MessagePlaceholder;
 
 class ChatPromptTemplate extends AbstractPromptTemplate
 {
@@ -35,6 +38,8 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         if ($this->messages->isEmpty()) {
             throw new PromptException('Messages cannot be empty.');
         }
+
+        $this->inputSchema ??= $this->defaultInputSchema();
     }
 
     public function format(?array $variables = null): MessageCollection
@@ -42,19 +47,39 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         $variables = array_merge($this->initialVariables, $variables ?? []);
 
         if ($this->strict && $variables !== []) {
-            $inputSchema = $this->inputSchema ?? $this->defaultInputSchema();
-            $inputSchema->validate($variables);
+            $this->inputSchema->validate($variables);
         }
 
         // Replace any placeholders with the actual messages and variables with the actual values
-        return $this->messages->replacePlaceholders($variables)->replaceVariables($variables);
+        return $this->messages->replacePlaceholders($variables)
+            ->replaceVariables($variables, $this->getCompiler());
     }
 
     public function variables(): Collection
     {
-        return $this->messages->variables()
+        return $this->messages->variables($this->getCompiler())
             ->merge(array_keys($this->initialVariables))
             ->unique();
+    }
+
+    /**
+     * Add a message to the prompt template.
+     */
+    public function addMessage(Message|MessagePlaceholder $message): self
+    {
+        $this->messages->add($message);
+
+        return $this;
+    }
+
+    /**
+     * Keep only the message placeholders in the prompt template and remove all other messages.
+     */
+    public function keepOnlyPlaceholders(): self
+    {
+        $this->messages = $this->messages->onlyPlaceholders();
+
+        return $this;
     }
 
     #[Override]
@@ -63,7 +88,7 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         $properties = $this->variables()
             // Remove message placeholder variables
             ->diff($this->messages->placeholderVariables())
-            ->map(fn(string $variable): UnionSchema => SchemaFactory::union([
+            ->map(fn(string $variable): UnionSchema => Schema::union([
                 SchemaType::String,
                 SchemaType::Number,
                 SchemaType::Boolean,
@@ -72,7 +97,15 @@ class ChatPromptTemplate extends AbstractPromptTemplate
             ->values()
             ->toArray();
 
-        return SchemaFactory::object()
+        return Schema::object()
             ->properties(...$properties);
+    }
+
+    /**
+     * Convenience method to build a generic agent builder from the prompt template.
+     */
+    public function agentBuilder(): GenericAgentBuilder
+    {
+        return new GenericAgentBuilder()->withPrompt($this);
     }
 }

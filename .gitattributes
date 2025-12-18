@@ -9,5 +9,5 @@
 /testbench.yaml export-ignore
 /ecs.php export-ignore
 /tests export-ignore
-/cortex export-ignore
 /phpstan.neon export-ignore
+/workbench export-ignore

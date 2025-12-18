@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\LLM\Data;
 
 use Cortex\LLM\Contracts\Tool;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Collection;
 use Cortex\LLM\Data\Messages\MessageCollection;
 
@@ -25,10 +26,10 @@ class ToolCallCollection extends Collection
      *
      * @return \Cortex\LLM\Data\Messages\MessageCollection<int, \Cortex\LLM\Data\Messages\ToolMessage>
      */
-    public function invokeAsToolMessages(Collection $availableTools): MessageCollection
+    public function invokeAsToolMessages(Collection $availableTools, ?RuntimeConfig $config = null): MessageCollection
     {
         /** @var \Cortex\LLM\Data\Messages\MessageCollection<int, \Cortex\LLM\Data\Messages\ToolMessage> $messages */
-        $messages = $this->map(function (ToolCall $toolCall) use ($availableTools) {
+        $messages = $this->map(function (ToolCall $toolCall) use ($availableTools, $config) {
             $matchingTool = $availableTools->first(
                 fn(Tool $tool): bool => $tool->name() === $toolCall->function->name,
             );
@@ -45,7 +46,7 @@ class ToolCallCollection extends Collection
                 }
             }
 
-            return $matchingTool->invokeAsToolMessage($toolCall);
+            return $matchingTool->invokeAsToolMessage($toolCall, $config);
         })
             ->filter()
             ->values()

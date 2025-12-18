@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Cortex\LLM\Enums\LLMDriver;
+use Cortex\Agents\Prebuilt\WeatherAgent;
+use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
 use Cortex\ModelInfo\Providers\LiteLLMModelInfoProvider;
 use Cortex\ModelInfo\Providers\LMStudioModelInfoProvider;
@@ -15,19 +18,35 @@ return [
     | Here you may define all of the LLM "providers" for your application.
     | Feel free to add/remove providers as needed.
     |
-    | Supported drivers: "openai", "anthropic"
+    | Supported drivers: "openai_chat", "openai_responses", "anthropic"
     */
     'llm' => [
         'default' => env('CORTEX_DEFAULT_LLM', 'openai'),
 
         'openai' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('OPENAI_API_KEY', ''),
                 'base_uri' => env('OPENAI_BASE_URI'),
                 'organization' => env('OPENAI_ORGANIZATION'),
             ],
-            'default_model' => 'gpt-4o',
+            'default_model' => 'gpt-4.1-mini',
+            'default_parameters' => [
+                'temperature' => null,
+                'max_tokens' => 1024,
+                'top_p' => null,
+            ],
+        ],
+
+        'openai_responses' => [
+            'driver' => LLMDriver::OpenAIResponses,
+            'model_provider' => ModelProvider::OpenAI,
+            'options' => [
+                'api_key' => env('OPENAI_API_KEY', ''),
+                'base_uri' => env('OPENAI_BASE_URI'),
+                'organization' => env('OPENAI_ORGANIZATION'),
+            ],
+            'default_model' => 'gpt-5-mini',
             'default_parameters' => [
                 'temperature' => null,
                 'max_tokens' => null,
@@ -36,7 +55,7 @@ return [
         ],
 
         'anthropic' => [
-            'driver' => 'anthropic',
+            'driver' => LLMDriver::Anthropic,
             'options' => [
                 'api_key' => env('ANTHROPIC_API_KEY', ''),
                 'headers' => [],
@@ -50,7 +69,7 @@ return [
         ],
 
         'groq' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('GROQ_API_KEY', ''),
                 'base_uri' => env('GROQ_BASE_URI', 'https://api.groq.com/openai/v1'),
@@ -64,7 +83,7 @@ return [
         ],
 
         'ollama' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => 'ollama',
                 'base_uri' => env('OLLAMA_BASE_URI', 'http://localhost:11434/v1'),
@@ -78,7 +97,7 @@ return [
         ],
 
         'lmstudio' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => 'lmstudio',
                 'base_uri' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234/v1'),
@@ -92,7 +111,7 @@ return [
         ],
 
         'xai' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('XAI_API_KEY', ''),
                 'base_uri' => env('XAI_BASE_URI', 'https://api.x.ai/v1'),
@@ -106,7 +125,7 @@ return [
         ],
 
         'gemini' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('GEMINI_API_KEY', ''),
                 'base_uri' => env('GEMINI_BASE_URI', 'https://generativelanguage.googleapis.com/v1beta/openai'),
@@ -120,7 +139,7 @@ return [
         ],
 
         'mistral' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('MISTRAL_API_KEY', ''),
                 'base_uri' => env('MISTRAL_BASE_URI', 'https://api.mistral.ai/v1'),
@@ -134,7 +153,7 @@ return [
         ],
 
         'together' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('TOGETHER_API_KEY', ''),
                 'base_uri' => env('TOGETHER_BASE_URI', 'https://api.together.xyz/v1'),
@@ -148,7 +167,7 @@ return [
         ],
 
         'openrouter' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('OPENROUTER_API_KEY', ''),
                 'base_uri' => env('OPENROUTER_BASE_URI', 'https://openrouter.ai/api/v1'),
@@ -162,7 +181,7 @@ return [
         ],
 
         'deepseek' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 'api_key' => env('DEEPSEEK_API_KEY', ''),
                 'base_uri' => env('DEEPSEEK_BASE_URI', 'https://api.deepseek.com/v1'),
@@ -176,7 +195,7 @@ return [
         ],
 
         'github' => [
-            'driver' => 'openai',
+            'driver' => LLMDriver::OpenAIChat,
             'options' => [
                 // 'api_key' => env('GITHUB_API_KEY', ''),
                 'base_uri' => env('GITHUB_BASE_URI', 'https://models.github.ai/inference'),
@@ -213,20 +232,10 @@ return [
             'url' => 'http://localhost:3001/sse',
         ],
 
-        // 'tavily' => [
-        //     'transport' => 'http',
-        //     'url' => 'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
-        // ],
-
-        // 'tavily' => [
-        //     'transport' => 'stdio',
-        //     'command' => 'npx',
-        //     'args' => [
-        //         '-y',
-        //         'mcp-remote',
-        //         'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
-        //     ],
-        // ],
+        'tavily' => [
+            'transport' => 'http',
+            'url' => 'https://mcp.tavily.com/mcp/?tavilyApiKey=' . env('TAVILY_API_KEY'),
+        ],
     ],
 
     /*
@@ -236,11 +245,21 @@ return [
     |
     | Here you may define the prompt factories.
     |
-    | Supported drivers: "langfuse", "mcp"
+    | Supported drivers: "langfuse", "mcp", "blade"
     |
     */
     'prompt_factory' => [
         'default' => env('CORTEX_DEFAULT_PROMPT_FACTORY', 'langfuse'),
+
+        'mcp' => [
+            /** References an MCP server defined above. */
+            'server' => env('CORTEX_MCP_PROMPT_SERVER', 'local_http'),
+        ],
+
+        'blade' => [
+            /** The path to the Blade views for prompts, relative to the base_path(). */
+            'path' => 'resources/views/prompts',
+        ],
 
         'langfuse' => [
             'username' => env('LANGFUSE_USERNAME', ''),
@@ -249,14 +268,9 @@ return [
 
             'cache' => [
                 'enabled' => env('CORTEX_PROMPT_CACHE_ENABLED', false),
-                'store' => env('CORTEX_PROMPT_CACHE_STORE', null),
+                'store' => env('CORTEX_PROMPT_CACHE_STORE'),
                 'ttl' => env('CORTEX_PROMPT_CACHE_TTL', 3600),
             ],
-        ],
-
-        'mcp' => [
-            /** References an MCP server defined above. */
-            'server' => env('CORTEX_MCP_PROMPT_SERVER', 'local_http'),
         ],
     ],
 
@@ -296,33 +310,59 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Model Info Providers
+    | Model Info
     |--------------------------------------------------------------------------
     |
-    | Here you may define the model info providers.
+    | Configuration for how model info/capabilities are retrieved.
     |
     | @see https://github.com/cortexphp/model-info
     |
     */
-    'model_info_providers' => [
-        OllamaModelInfoProvider::class => [
-            'host' => env('OLLAMA_BASE_URI', 'http://localhost:11434'),
-        ],
-        LMStudioModelInfoProvider::class => [
-            'host' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234'),
-        ],
-        LiteLLMModelInfoProvider::class => [
-            'host' => env('LITELLM_BASE_URI'),
-            'apiKey' => env('LITELLM_API_KEY'),
+    'model_info' => [
+
+        /**
+         * Whether to check a models features before attempting to use it.
+         * Set to true to ensure a given model feature is available.
+         */
+        'ignore_features' => env('CORTEX_MODEL_INFO_IGNORE_FEATURES', true),
+
+        'providers' => [
+            OllamaModelInfoProvider::class => [
+                'host' => env('OLLAMA_BASE_URI', 'http://localhost:11434'),
+            ],
+            LMStudioModelInfoProvider::class => [
+                'host' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234'),
+            ],
+            LiteLLMModelInfoProvider::class => [
+                'host' => env('LITELLM_BASE_URI'),
+                'apiKey' => env('LITELLM_API_KEY'),
+            ],
         ],
     ],
 
     /*
-     * Configure the cache settings.
-     */
-    'cache' => [
-        'enabled' => env('CORTEX_CACHE_ENABLED', false),
-        'store' => env('CORTEX_CACHE_STORE', null),
-        'ttl' => env('CORTEX_CACHE_TTL', 3600),
+    |--------------------------------------------------------------------------
+    | Agents
+    |--------------------------------------------------------------------------
+    |
+    | Configure registered agents.
+    |
+    | Example manual registration in service provider:
+    | use Cortex\Cortex;
+    |
+    | public function boot(): void
+    | {
+    |     Cortex::registerAgent(\App\Agents\WeatherAgent::class);
+    |     // Or with an instance:
+    |     Cortex::registerAgent(new Agent(...));
+    | }
+    |
+    | Usage:
+    | $agent = Cortex::agent('weather_agent');
+    | $result = $agent->invoke(input: ['location' => 'New York']);
+    |
+    */
+    'agents' => [
+        WeatherAgent::class,
     ],
 ];

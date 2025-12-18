@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Cortex\OutputParsers;
 
 use Override;
+use Cortex\Tools\SchemaTool;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\JsonSchema\Contracts\JsonSchema;
 
 class StructuredOutputParser extends AbstractOutputParser
 {
     public function __construct(
-        protected Schema $schema,
+        protected JsonSchema $schema,
         protected bool $strict = true,
     ) {}
 
@@ -24,8 +25,7 @@ class StructuredOutputParser extends AbstractOutputParser
     {
         $parser = match (true) {
             is_string($output) => new JsonOutputParser(),
-            // If the message has tool calls and no text, assume we are using the schema tool
-            $output->message->hasToolCalls() && in_array($output->message->text(), [null, ''], true) => new JsonOutputToolsParser(singleToolCall: true),
+            $output->message->hasToolCall(SchemaTool::NAME) => new JsonOutputToolsParser(singleToolCall: true),
             default => new JsonOutputParser(),
         };
 

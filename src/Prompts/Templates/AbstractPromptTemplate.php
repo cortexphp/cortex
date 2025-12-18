@@ -7,17 +7,20 @@ namespace Cortex\Prompts\Templates;
 use Closure;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
+use Cortex\JsonSchema\Schema;
 use Cortex\Contracts\Pipeable;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Exceptions\PromptException;
 use Cortex\JsonSchema\Enums\SchemaType;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\Exceptions\PipelineException;
 use Cortex\JsonSchema\Types\UnionSchema;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\Prompts\Compilers\TextCompiler;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Contracts\LLM as LLMContract;
+use Cortex\Prompts\Contracts\PromptCompiler;
 use Cortex\Prompts\Contracts\PromptTemplate;
 
 abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
@@ -26,7 +29,9 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
 
     public ?PromptMetadata $metadata = null;
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public ?PromptCompiler $compiler = null;
+
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $variables = $this->variables();
 
@@ -35,14 +40,14 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         if (is_string($payload) && $variables->containsOneItem()) {
             return $next($this->format([
                 $variables->first() => $payload,
-            ]));
+            ]), $config);
         }
 
         if (! is_array($payload) && $payload !== null) {
             throw new PipelineException('A prompt template must be passed null or an array of variables.');
         }
 
-        return $next($this->format($payload));
+        return $next($this->format($payload), $config);
     }
 
     /**
@@ -51,7 +56,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
     public function defaultInputSchema(): ObjectSchema
     {
         $properties = $this->variables()
-            ->map(fn(string $variable): UnionSchema => SchemaFactory::union([
+            ->map(fn(string $variable): UnionSchema => Schema::union([
                 SchemaType::String,
                 SchemaType::Number,
                 SchemaType::Boolean,
@@ -60,7 +65,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
             ->values()
             ->toArray();
 
-        return SchemaFactory::object()->properties(...$properties);
+        return Schema::object()->properties(...$properties);
     }
 
     /**
@@ -71,15 +76,17 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         Closure|string|null $model = null,
     ): Pipeline {
         if ($provider === null && $this->metadata === null) {
-            throw new PromptException('No LLM driver provided.');
+            throw new PromptException('No LLM provider or metadata provided.');
         }
 
         if ($provider instanceof LLMContract) {
             $llm = $provider;
         } elseif ($provider === null) {
-            $llm = $this->metadata->provider !== null
-                ? LLM::provider($this->metadata->provider)
-                : LLM::provider($provider);
+            if (is_string($this->metadata?->provider)) {
+                $llm = LLM::provider($this->metadata->provider);
+            } else {
+                $llm = $this->metadata->provider;
+            }
         } else {
             $llm = LLM::provider($provider);
         }
@@ -119,5 +126,22 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         }
 
         return $this->pipe($llm);
+    }
+
+    public function withCompiler(PromptCompiler $compiler): self
+    {
+        $this->compiler = $compiler;
+
+        return $this;
+    }
+
+    public function getCompiler(): PromptCompiler
+    {
+        return $this->compiler ?? self::defaultCompiler();
+    }
+
+    public static function defaultCompiler(): PromptCompiler
+    {
+        return new TextCompiler();
     }
 }

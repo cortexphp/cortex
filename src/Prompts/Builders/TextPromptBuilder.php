@@ -7,7 +7,6 @@ namespace Cortex\Prompts\Builders;
 use Cortex\Contracts\Pipeable;
 use Cortex\Exceptions\PromptException;
 use Cortex\Prompts\Contracts\PromptBuilder;
-use Cortex\Prompts\Contracts\PromptTemplate;
 use Cortex\Prompts\Templates\TextPromptTemplate;
 use Cortex\Prompts\Builders\Concerns\BuildsPrompts;
 
@@ -17,7 +16,7 @@ class TextPromptBuilder implements PromptBuilder
 
     protected ?string $text = null;
 
-    public function build(): PromptTemplate&Pipeable
+    public function build(): TextPromptTemplate&Pipeable
     {
         if ($this->text === null) {
             throw new PromptException('Text is required.');

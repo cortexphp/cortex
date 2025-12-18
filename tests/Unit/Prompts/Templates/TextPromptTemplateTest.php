@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Prompts\Templates;
 
+use Cortex\JsonSchema\Schema;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Collection;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Prompts\Templates\TextPromptTemplate;
 use Cortex\JsonSchema\Exceptions\SchemaException;
 
@@ -63,7 +64,7 @@ test('it can format a prompt template with a variable that is not present when s
 test('it can format a prompt template with a single variable that is a string', function (): void {
     $prompt = new TextPromptTemplate('Hello, my name is {name}!');
 
-    $result = $prompt->handlePipeable('John', function ($formatted) {
+    $result = $prompt->handlePipeable('John', new RuntimeConfig(), function ($formatted) {
         return $formatted;
     });
 
@@ -71,7 +72,7 @@ test('it can format a prompt template with a single variable that is a string', 
 });
 
 test('it throws an exception when a variable is the wrong type when strict is true', function (): void {
-    $schema = SchemaFactory::object()->properties(SchemaFactory::string('name')->required());
+    $schema = Schema::object()->properties(Schema::string('name')->required());
     $prompt = new TextPromptTemplate('Hello, my name is {name}!', inputSchema: $schema, strict: true);
 
     $prompt->format([

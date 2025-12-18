@@ -6,10 +6,11 @@ namespace Cortex\Tools\ToolKits;
 
 use Cortex\Tools\McpTool;
 use PhpMcp\Client\Client;
+use Cortex\Contracts\ToolKit;
 use Cortex\Facades\McpServer;
 use PhpMcp\Client\Model\Definitions\ToolDefinition;
 
-class McpToolKit
+class McpToolKit implements ToolKit
 {
     protected Client $client;
 

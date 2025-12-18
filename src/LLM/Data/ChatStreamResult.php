@@ -4,30 +4,79 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
-use DateTimeImmutable;
+use Generator;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\FinishReason;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\LazyCollection;
+use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Data\Concerns\HasStreamResponses;
 
 /**
  * @extends LazyCollection<int, \Cortex\LLM\Data\ChatGenerationChunk>
  */
 class ChatStreamResult extends LazyCollection
 {
-    // public function streamResponse(): StreamedResponse
-    // {
-    //     return response()->eventStream(function () {
-    //         foreach ($this as $chunk) {
-    //             yield $chunk;
-    //         }
-    //     });
-    // }
+    use HasStreamResponses;
+
+    /**
+     * Stream only text chunks.
+     */
+    public function text(): self
+    {
+        return $this->filter(fn(ChatGenerationChunk $chunk): bool => $chunk->type->isText());
+    }
+
+    /**
+     * Stream only chunks where message content is not empty.
+     */
+    public function withoutEmpty(): self
+    {
+        return $this->reject(fn(ChatGenerationChunk $chunk): bool => $chunk->type->isText() && empty($chunk->content()));
+    }
+
+    public function appendStreamBuffer(RuntimeConfig $config): self
+    {
+        return new self(function () use ($config): Generator {
+            foreach ($this as $chunk) {
+                yield $chunk;
+            }
+
+            // Drain items from the buffer and dispatch events for them
+            if ($config->stream->isNotEmpty()) {
+                foreach ($config->stream->drain() as $chunk) {
+                    if (! $chunk instanceof ChatGenerationChunk) {
+                        continue;
+                    }
+
+                    $shouldYieldBeforeEvent = ! $chunk->type->isEnd();
+
+                    if ($shouldYieldBeforeEvent) {
+                        $config->dispatchEvent(
+                            event: new RuntimeConfigStreamChunk($config, $chunk),
+                            dispatchToGlobalDispatcher: false,
+                        );
+                    }
+
+                    yield $chunk;
+
+                    if (! $shouldYieldBeforeEvent) {
+                        $config->dispatchEvent(
+                            event: new RuntimeConfigStreamChunk($config, $chunk),
+                            dispatchToGlobalDispatcher: false,
+                        );
+                    }
+                }
+            }
+        });
+    }
 
     public static function fake(?string $string = null, ?ToolCallCollection $toolCalls = null): self
     {
         return new self(function () use ($string, $toolCalls) {
             $contentSoFar = '';
-            $chunks = $string !== null && $string !== '' && $string !== '0' ? preg_split('/(\s+)/', $string, -1, PREG_SPLIT_DELIM_CAPTURE) : [null];
+            $chunks = in_array($string, [null, '', '0'], true) ? [null] : preg_split('/(\s+)/', $string, -1, PREG_SPLIT_DELIM_CAPTURE);
 
             foreach ($chunks as $index => $chunk) {
                 $contentSoFar .= $chunk;
@@ -35,10 +84,9 @@ class ChatStreamResult extends LazyCollection
                 $isFinal = count($chunks) === $index + 1;
 
                 $chunk = new ChatGenerationChunk(
+                    type: ChunkType::TextDelta,
                     id: 'fake-' . $index,
                     message: new AssistantMessage($chunk, $toolCalls),
-                    index: $index,
-                    createdAt: new DateTimeImmutable(),
                     finishReason: $isFinal ? FinishReason::Stop : null,
                     usage: new Usage(
                         promptTokens: 0,

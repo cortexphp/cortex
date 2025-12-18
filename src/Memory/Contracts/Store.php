@@ -27,7 +27,17 @@ interface Store
     public function addMessages(MessageCollection|array $messages): void;
 
     /**
+     * Set the messages in the store.
+     */
+    public function setMessages(MessageCollection $messages): void;
+
+    /**
      * Reset the store.
      */
     public function reset(): void;
+
+    /**
+     * Get the thread ID for this store.
+     */
+    public function getThreadId(): string;
 }

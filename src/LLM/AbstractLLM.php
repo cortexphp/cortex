@@ -5,22 +5,34 @@ declare(strict_types=1);
 namespace Cortex\LLM;
 
 use Closure;
+use Generator;
 use BackedEnum;
 use Cortex\Pipeline;
 use Cortex\Support\Utils;
 use Cortex\Tools\SchemaTool;
+use Cortex\Contracts\ToolKit;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
+use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ToolConfig;
 use Cortex\LLM\Enums\ToolChoice;
+use Cortex\Events\ChatModelError;
+use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
+use Cortex\Pipeline\StreamBuffer;
 use Cortex\Contracts\OutputParser;
+use Cortex\Events\ChatModelStream;
+use Cortex\Events\OutputParserEnd;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Exceptions\LLMException;
 use Cortex\LLM\Data\ChatGeneration;
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\Events\OutputParserError;
+use Cortex\Events\OutputParserStart;
 use Cortex\ModelInfo\Data\ModelInfo;
+use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\Exceptions\PipelineException;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -28,13 +40,15 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\OutputParsers\EnumOutputParser;
+use Cortex\Events\Contracts\ChatModelEvent;
+use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\OutputParsers\ClassOutputParser;
 use Cortex\Support\Traits\DispatchesEvents;
 use Cortex\Exceptions\OutputParserException;
-use Cortex\Tasks\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\OutputParsers\StructuredOutputParser;
 
@@ -75,26 +89,45 @@ abstract class AbstractLLM implements LLM
      */
     protected array $features = [];
 
-    protected bool $ignoreModelFeatures = false;
+    protected bool $includeRaw = false;
+
+    protected ?StreamBuffer $streamBuffer = null;
 
     public function __construct(
         protected string $model,
         protected ModelProvider $modelProvider,
+        protected bool $ignoreModelFeatures = false,
     ) {
-        $this->modelInfo = $modelProvider->info($model);
-        $this->features = $this->modelInfo->features ?? [];
+        if (! $ignoreModelFeatures) {
+            [$this->modelInfo, $this->features] = static::loadModelInfo($modelProvider, $model);
+        }
     }
 
-    // IDEA:
-    // Could have a third param which is StageMetadata
-    // where it includes the class path of the next/previous stage
-
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
+        $this->shouldParseOutput($config->context->shouldParseOutput());
+
+        // This allows any pipeables downstream to add items to the
+        // streaming output during a pipeline operation.
+        $this->setStreamBuffer($config->stream);
+
+        // Apply LLM configurator if present (allows middleware to modify LLM parameters)
+        $llm = $this;
+
+        if (($configurator = $config->getLLMConfigurator()) !== null) {
+            $llm = clone $this;
+            $llm = $configurator($llm);
+
+            // Clear configurator if it's marked as "once"
+            if ($config->shouldClearLLMConfigurator()) {
+                $config->clearLLMConfigurator();
+            }
+        }
+
         // Invoke the LLM with the given input
         $result = match (true) {
-            $payload instanceof MessageCollection, $payload instanceof Message, is_array($payload) => $this->invoke($payload),
-            is_string($payload) => $this->invoke(new UserMessage($payload)),
+            $payload instanceof MessageCollection, $payload instanceof Message, is_array($payload) => $llm->invoke($payload),
+            is_string($payload) => $llm->invoke(new UserMessage($payload)),
             default => throw new PipelineException('Invalid input'),
         };
 
@@ -102,16 +135,52 @@ abstract class AbstractLLM implements LLM
         // And if that happens to be an output parser, we ignore any parsing errors and continue.
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
-            ? new ChatStreamResult(function () use ($result, $next) {
+            ? new ChatStreamResult(function () use ($result, $config, $next) {
                 foreach ($result as $chunk) {
                     try {
-                        yield $next($chunk);
+                        $chunk = $next($chunk, $config);
+
+                        yield from $this->flattenAndYield($chunk, $config, dispatchEvents: true);
                     } catch (OutputParserException) {
                         // Ignore any parsing errors and continue
                     }
                 }
             })
-            : $next($result);
+            : $next($result, $config);
+    }
+
+    protected function flattenAndYield(mixed $content, RuntimeConfig $config, bool $dispatchEvents = false): Generator
+    {
+        if ($content instanceof ChatStreamResult) {
+            // When flattening a nested stream, don't dispatch events here
+            // The inner stream's AbstractLLM already dispatched them
+            foreach ($content as $chunk) {
+                yield from $this->flattenAndYield($chunk, $config, dispatchEvents: false);
+            }
+        } else {
+            $shouldDispatchEvent = $dispatchEvents && $content instanceof ChatGenerationChunk;
+            // Dispatch events at the right time based on chunk type:
+            // - "Start" events should fire BEFORE the chunk is yielded (so listeners can prepare/initialize)
+            // - "End" events should fire AFTER the chunk is yielded (so consumers see the chunk first)
+            // - Other events fire before yielding (default behavior)
+            $shouldDispatchAfterYield = $shouldDispatchEvent && $content->type->isEnd();
+
+            if ($shouldDispatchEvent && ! $shouldDispatchAfterYield) {
+                $config->dispatchEvent(
+                    event: new RuntimeConfigStreamChunk($config, $content),
+                    dispatchToGlobalDispatcher: false,
+                );
+            }
+
+            yield $content;
+
+            if ($shouldDispatchEvent && $shouldDispatchAfterYield) {
+                $config->dispatchEvent(
+                    event: new RuntimeConfigStreamChunk($config, $content),
+                    dispatchToGlobalDispatcher: false,
+                );
+            }
+        }
     }
 
     public function output(OutputParser $parser): Pipeline
@@ -120,14 +189,18 @@ abstract class AbstractLLM implements LLM
     }
 
     /**
-     * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Contracts\Schema|\Closure|string> $tools
+     * @param array<int, \Cortex\LLM\Contracts\Tool|\Cortex\JsonSchema\Contracts\JsonSchema|\Closure|string> $tools
      */
     public function withTools(
-        array $tools,
+        array|ToolKit $tools,
         ToolChoice|string $toolChoice = ToolChoice::Auto,
         bool $allowParallelToolCalls = true,
     ): static {
         $this->supportsFeatureOrFail(ModelFeature::ToolCalling);
+
+        $tools = $tools instanceof ToolKit
+            ? $tools->getTools()
+            : $tools;
 
         $this->toolConfig = $tools === []
             ? null
@@ -154,10 +227,7 @@ abstract class AbstractLLM implements LLM
         ], $toolChoice, $allowParallelToolCalls);
     }
 
-    /**
-     * TODO: should change to protected once Tasks are refactored to use `withStructuredOutput()`
-     */
-    public function withStructuredOutputConfig(
+    protected function withStructuredOutputConfig(
         ObjectSchema|StructuredOutputConfig $schema,
         ?string $name = null,
         ?string $description = null,
@@ -190,7 +260,7 @@ abstract class AbstractLLM implements LLM
         if ($outputMode === StructuredOutputMode::Tool) {
             $this->supportsFeatureOrFail(ModelFeature::ToolCalling);
 
-            return $this->withTools([new SchemaTool($schema, $name, $description)], ToolChoice::Required);
+            return $this->withTools([new SchemaTool($schema, $description)], ToolChoice::Required);
         }
 
         if ($outputMode === StructuredOutputMode::Auto) {
@@ -204,7 +274,7 @@ abstract class AbstractLLM implements LLM
             }
 
             if ($this->supportsFeature(ModelFeature::ToolCalling)) {
-                return $this->withTools([new SchemaTool($schema, $name, $description)], ToolChoice::Required);
+                return $this->withTools([new SchemaTool($schema, $description)], ToolChoice::Required);
             }
         }
 
@@ -223,6 +293,10 @@ abstract class AbstractLLM implements LLM
     public function withModel(string $model): static
     {
         $this->model = $model;
+
+        if (! $this->ignoreModelFeatures) {
+            [$this->modelInfo, $this->features] = static::loadModelInfo($this->modelProvider, $model);
+        }
 
         return $this;
     }
@@ -304,7 +378,7 @@ abstract class AbstractLLM implements LLM
             return true;
         }
 
-        return in_array($feature, $this->features, true);
+        return in_array($feature, $this->getFeatures(), true);
     }
 
     public function supportsFeatureOrFail(ModelFeature $feature): void
@@ -339,11 +413,12 @@ abstract class AbstractLLM implements LLM
 
     /**
      * Explicitly set the model info for the LLM.
-     * This will override the values from the ModelProvider instance.
+     * This will override the values from the ModelProvider instance and the features.
      */
     public function withModelInfo(ModelInfo $modelInfo): static
     {
         $this->modelInfo = $modelInfo;
+        $this->features = $modelInfo->features ?? [];
 
         return $this;
     }
@@ -379,6 +454,31 @@ abstract class AbstractLLM implements LLM
         return $this;
     }
 
+    public function onStart(Closure $listener): static
+    {
+        return $this->on(ChatModelStart::class, $listener);
+    }
+
+    public function onEnd(Closure $listener): static
+    {
+        return $this->on(ChatModelEnd::class, $listener);
+    }
+
+    public function onError(Closure $listener): static
+    {
+        return $this->on(ChatModelError::class, $listener);
+    }
+
+    public function onStream(Closure $listener): static
+    {
+        return $this->on(ChatModelStream::class, $listener);
+    }
+
+    public function onStreamEnd(Closure $listener): static
+    {
+        return $this->on(ChatModelStreamEnd::class, $listener);
+    }
+
     /**
      * Apply the given format instructions to the messages.
      *
@@ -410,14 +510,27 @@ abstract class AbstractLLM implements LLM
         return $this;
     }
 
+    public function includeRaw(bool $includeRaw = true): static
+    {
+        $this->includeRaw = $includeRaw;
+
+        return $this;
+    }
+
     protected function applyOutputParserIfApplicable(
         ChatGeneration|ChatGenerationChunk $generationOrChunk,
     ): ChatGeneration|ChatGenerationChunk {
         if ($this->shouldParseOutput && $this->outputParser !== null) {
             try {
+                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserStart));
+                $this->dispatchEvent(new OutputParserStart($this->outputParser, $generationOrChunk));
                 $parsedOutput = $this->outputParser->parse($generationOrChunk);
+                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserEnd));
+                $this->dispatchEvent(new OutputParserEnd($this->outputParser, $parsedOutput));
+
                 $generationOrChunk = $generationOrChunk->cloneWithParsedOutput($parsedOutput);
             } catch (OutputParserException $e) {
+                $this->dispatchEvent(new OutputParserError($this->outputParser, $generationOrChunk, $e));
                 $this->outputParserError = $e->getMessage();
             }
         }
@@ -475,7 +588,7 @@ abstract class AbstractLLM implements LLM
         }
 
         if (enum_exists($outputType) && is_subclass_of($outputType, BackedEnum::class)) {
-            $enumSchema = SchemaFactory::fromEnum($outputType);
+            $enumSchema = Schema::fromEnum($outputType);
             $title = $enumSchema->getTitle() ?? class_basename($outputType);
 
             $schema = new ObjectSchema($title);
@@ -485,12 +598,40 @@ abstract class AbstractLLM implements LLM
         }
 
         if (class_exists($outputType)) {
-            $schema = SchemaFactory::fromClass($outputType);
+            $schema = Schema::fromClass($outputType);
             $schema->title($schema->getTitle() ?? class_basename($outputType));
 
             return [$schema, new ClassOutputParser($outputType, $strict)];
         }
 
         throw new LLMException('Unsupported output type: ' . $outputType);
+    }
+
+    /**
+     * Load the model info for the LLM.
+     *
+     * @return array{\Cortex\ModelInfo\Data\ModelInfo|null, array<\Cortex\ModelInfo\Enums\ModelFeature>}
+     */
+    protected static function loadModelInfo(ModelProvider $modelProvider, string $model): array
+    {
+        $modelInfo = $modelProvider->info($model);
+        $features = $modelInfo->features ?? [];
+
+        return [$modelInfo, $features];
+    }
+
+    protected function setStreamBuffer(StreamBuffer $streamBuffer): static
+    {
+        $this->streamBuffer = $streamBuffer;
+
+        return $this;
+    }
+
+    /**
+     * Check if an event belongs to this LLM instance.
+     */
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return $event instanceof ChatModelEvent && $event->llm === $this;
     }
 }

@@ -92,7 +92,6 @@ test('it can parse content from AssistantMessage', function (): void {
 
     $generation = new ChatGeneration(
         message: $message,
-        index: 0,
         createdAt: new DateTime(),
         finishReason: FinishReason::Stop,
     );

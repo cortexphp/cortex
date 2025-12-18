@@ -4,22 +4,52 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
-readonly class ChatResult
-{
-    public ChatGeneration $generation;
+use Illuminate\Contracts\Support\Arrayable;
 
+/**
+ * @implements Arrayable<string, mixed>
+ */
+readonly class ChatResult implements Arrayable
+{
     public mixed $parsedOutput;
 
     /**
-     * @param array<int, ChatGeneration> $generations
-     * @param array<int, mixed> $rawResponse
+     * @param array<int, mixed>|null $rawResponse
      */
     public function __construct(
-        public array $generations,
+        public ChatGeneration $generation,
         public Usage $usage,
-        public array $rawResponse = [],
+        public ?array $rawResponse = null,
     ) {
-        $this->generation = $generations[0];
-        $this->parsedOutput = $generations[0]->parsedOutput;
+        $this->parsedOutput = $this->generation->parsedOutput;
+    }
+
+    public function cloneWithGeneration(ChatGeneration $generation): self
+    {
+        return new self(
+            $generation,
+            $this->usage,
+            $this->rawResponse,
+        );
+    }
+
+    public function content(): mixed
+    {
+        return $this->generation->parsedOutput
+            ?? $this->generation->message->content();
+    }
+
+    public function text(): ?string
+    {
+        return $this->generation->message->text();
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'generation' => $this->generation,
+            'usage' => $this->usage,
+            'raw_response' => $this->rawResponse,
+        ];
     }
 }

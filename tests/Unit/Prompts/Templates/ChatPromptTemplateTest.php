@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\Prompts\Templates;
 
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ChatResult;
-use Cortex\LLM\Drivers\OpenAIChat;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Collection;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\OutputParsers\JsonOutputParser;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
@@ -73,7 +74,7 @@ test('it can format a chat prompt template with a single variable that is a stri
         new UserMessage('Hello, my name is {name}!'),
     ]);
 
-    $messages = $prompt->handlePipeable('John', function ($formatted) {
+    $messages = $prompt->handlePipeable('John', new RuntimeConfig(), function ($formatted) {
         return $formatted;
     });
 
@@ -150,7 +151,7 @@ test('it can format a chat prompt template with a placeholder', function (): voi
 });
 
 test('it throws an exception when a variable is the wrong type when strict is true', function (): void {
-    $schema = SchemaFactory::object()->properties(SchemaFactory::string('name')->required());
+    $schema = Schema::object()->properties(Schema::string('name')->required());
     $prompt = new ChatPromptTemplate([
         new UserMessage('Hello, my name is {name}!'),
     ], inputSchema: $schema, strict: true);

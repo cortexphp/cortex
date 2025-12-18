@@ -11,6 +11,7 @@ use Cortex\LLM\Data\Messages\MessageCollection;
 class InMemoryStore implements Store
 {
     public function __construct(
+        protected string $threadId,
         protected MessageCollection $messages = new MessageCollection(),
     ) {}
 
@@ -29,8 +30,18 @@ class InMemoryStore implements Store
         $this->messages->merge($messages);
     }
 
+    public function setMessages(MessageCollection $messages): void
+    {
+        $this->messages = $messages;
+    }
+
     public function reset(): void
     {
         $this->messages = new MessageCollection();
+    }
+
+    public function getThreadId(): string
+    {
+        return $this->threadId;
     }
 }

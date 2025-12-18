@@ -11,18 +11,19 @@
     "authors": [
         {
             "name": "Sean Tymon",
-            "email": "tymon148@gmail.com",
+            "email": "sean@tymon.dev",
             "role": "Developer"
         }
     ],
     "require": {
-        "php": "^8.3",
+        "php": "^8.4",
         "adhocore/json-fixer": "^1.0",
-        "cortexphp/json-schema": "^0.6",
+        "cortexphp/json-schema": "dev-main",
         "cortexphp/model-info": "^0.3",
-        "illuminate/collections": "^11.23",
+        "illuminate/collections": "^12.0",
+        "laravel/prompts": "^0.3.8",
         "mozex/anthropic-php": "^1.1",
-        "openai-php/client": "^0.15",
+        "openai-php/client": "^0.18",
         "php-mcp/client": "^1.0",
         "psr-discovery/cache-implementations": "^1.2",
         "psr-discovery/event-dispatcher-implementations": "^1.1",
@@ -34,24 +35,28 @@
         "hkulekci/qdrant": "^0.5.8",
         "league/event": "^3.0",
         "mockery/mockery": "^1.6",
-        "orchestra/testbench": "^9.8",
-        "pestphp/pest": "^3.0",
-        "pestphp/pest-plugin-type-coverage": "^3.4",
+        "orchestra/testbench": "^10.6",
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-type-coverage": "^4.0",
         "phpstan/phpstan": "^2.0",
         "rector/rector": "^2.0",
-        "symplify/easy-coding-standard": "^12.5"
+        "symplify/easy-coding-standard": "^13.0"
     },
     "autoload": {
         "psr-4": {
             "Cortex\\": "src/"
         },
         "files": [
-            "src/Support/helpers.php"
+            "src/Support/helpers.php",
+            "src/Prompts/helpers.php"
         ]
     },
     "autoload-dev": {
         "psr-4": {
-            "Cortex\\Tests\\": "tests/"
+            "Cortex\\Tests\\": "tests/",
+            "Workbench\\App\\": "workbench/app/",
+            "Workbench\\Database\\Factories\\": "workbench/database/factories/",
+            "Workbench\\Database\\Seeders\\": "workbench/database/seeders/"
         }
     },
     "scripts": {
@@ -69,6 +74,18 @@
             "@test",
             "@stan",
             "@type-coverage"
+        ],
+        "post-autoload-dump": [
+            "@clear",
+            "@prepare"
+        ],
+        "clear": "@php vendor/bin/testbench package:purge-skeleton --ansi",
+        "prepare": "@php vendor/bin/testbench package:discover --ansi",
+        "build": "@php vendor/bin/testbench workbench:build --ansi",
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "@build",
+            "@php vendor/bin/testbench serve --ansi"
         ]
     },
     "config": {
@@ -79,9 +96,9 @@
             "php-http/discovery": true
         }
     },
-    "extra" : {
-        "laravel" : {
-            "providers" : [
+    "extra": {
+        "laravel": {
+            "providers": [
                 "Cortex\\CortexServiceProvider"
             ]
         }

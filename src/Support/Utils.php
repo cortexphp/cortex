@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cortex\Support;
 
 use Closure;
+use Cortex\Facades\LLM;
+use Illuminate\Support\Str;
 use Cortex\Tools\SchemaTool;
 use Cortex\Tools\ClosureTool;
 use Cortex\LLM\Contracts\Tool;
@@ -14,35 +16,13 @@ use Cortex\Exceptions\ContentException;
 use Cortex\Exceptions\GenericException;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Contracts\LLM as LLMContract;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 
 class Utils
 {
-    protected const string VARIABLE_REGEX = '/\{(\w+)\}/';
-
-    /**
-     * @param array<string, mixed> $variables
-     */
-    public static function replaceVariables(string $input, array $variables): string
-    {
-        return preg_replace_callback(
-            self::VARIABLE_REGEX,
-            fn(array $matches) => $variables[$matches[1]] ?? $matches[0],
-            $input,
-        );
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    public static function findVariables(string $input): array
-    {
-        preg_match_all(self::VARIABLE_REGEX, $input, $matches);
-
-        // @phpstan-ignore nullCoalesce.offset
-        return $matches[1] ?? [];
-    }
+    public const string SHORTCUT_SEPARATOR = '/';
 
     /**
      * Resolve tool instances from the given array.
@@ -83,6 +63,86 @@ class Utils
         };
 
         return $messages->ensure([Message::class, MessagePlaceholder::class]);
+    }
+
+    /**
+     * Determine if the given string is an LLM shortcut.
+     */
+    public static function isLLMShortcut(string $input): bool
+    {
+        return self::isShortcut($input, 'cortex.llm.%s');
+    }
+
+    /**
+     * Split the given LLM shortcut into provider and model.
+     *
+     * @return array{provider: string, model: string|null}
+     */
+    public static function splitLLMShortcut(string $input): array
+    {
+        $split = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
+
+        $provider = $split->first();
+
+        $model = $split->count() === 1
+            ? null
+            : $split->last();
+
+        return [
+            'provider' => $provider,
+            'model' => $model,
+        ];
+    }
+
+    /**
+     * Determine if the given string is a prompt factory shortcut.
+     */
+    public static function isPromptShortcut(string $input): bool
+    {
+        return self::isShortcut($input, 'cortex.prompt_factory.%s');
+    }
+
+    /**
+     * Split the given prompt factory shortcut into factory and driver.
+     *
+     * @return array{factory: string, driver: string|null}
+     */
+    public static function splitPromptShortcut(string $input): array
+    {
+        $split = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
+
+        $factory = $split->first();
+
+        $driver = $split->count() === 1
+            ? null
+            : $split->last();
+
+        return [
+            'factory' => $factory,
+            'driver' => $driver,
+        ];
+    }
+
+    /**
+     * Convert the given provider to an LLM instance.
+     */
+    public static function llm(LLMContract|string|null $provider): LLMContract
+    {
+        if (is_string($provider)) {
+            ['provider' => $provider, 'model' => $model] = self::splitLLMShortcut($provider);
+
+            $llm = LLM::provider($provider);
+
+            if ($model !== null) {
+                $llm->withModel($model);
+            }
+
+            return $llm;
+        }
+
+        return $provider instanceof LLMContract
+            ? $provider
+            : LLM::provider($provider);
     }
 
     /**
@@ -167,5 +227,16 @@ class Utils
         }
 
         throw new ContentException('Invalid content.');
+    }
+
+    /**
+     * Determine if the given string is a shortcut.
+     */
+    protected static function isShortcut(string $input, string $configPath): bool
+    {
+        $values = Str::of($input)->explode(self::SHORTCUT_SEPARATOR, 2);
+
+        return $values->count() > 1
+            && config(sprintf($configPath, $values->first())) !== null;
     }
 }

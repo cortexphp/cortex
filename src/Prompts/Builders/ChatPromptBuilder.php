@@ -6,7 +6,7 @@ namespace Cortex\Prompts\Builders;
 
 use Cortex\Contracts\Pipeable;
 use Cortex\Prompts\Contracts\PromptBuilder;
-use Cortex\Prompts\Contracts\PromptTemplate;
+use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 use Cortex\Prompts\Builders\Concerns\BuildsPrompts;
@@ -20,7 +20,7 @@ class ChatPromptBuilder implements PromptBuilder
      */
     protected MessageCollection|array|string $messages = [];
 
-    public function build(): PromptTemplate&Pipeable
+    public function build(): ChatPromptTemplate&Pipeable
     {
         return new ChatPromptTemplate(
             $this->messages,
@@ -39,6 +39,14 @@ class ChatPromptBuilder implements PromptBuilder
         $this->messages = $messages;
 
         return $this;
+    }
+
+    /**
+     * Convenience method to build a generic agent builder from the chat prompt builder.
+     */
+    public function agentBuilder(): GenericAgentBuilder
+    {
+        return new GenericAgentBuilder()->withPrompt($this);
     }
 
     /**

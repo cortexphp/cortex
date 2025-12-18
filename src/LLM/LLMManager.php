@@ -11,13 +11,14 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Cortex\LLM\Contracts\LLM;
 use InvalidArgumentException;
+use Cortex\LLM\Enums\LLMDriver;
 use Illuminate\Support\Manager;
-use Cortex\LLM\Drivers\OpenAIChat;
 use OpenAI\Contracts\ClientContract;
-use Cortex\LLM\Drivers\AnthropicChat;
-use Cortex\LLM\Drivers\OpenAIResponses;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
+use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\Support\IlluminateEventDispatcherBridge;
+use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
 
 class LLMManager extends Manager
 {
@@ -37,6 +38,24 @@ class LLMManager extends Manager
     }
 
     /**
+     * Override the driver method to always return a cloned instance.
+     * This ensures that each consumer gets its own independent LLM instance
+     * and prevents mutations from affecting other consumers.
+     *
+     * @param string|null $driver
+     *
+     * @throws \InvalidArgumentException
+     */
+    #[Override]
+    public function driver($driver = null): LLM // @pest-ignore-type
+    {
+        /** @var LLM $instance */
+        $instance = parent::driver($driver);
+
+        return clone $instance;
+    }
+
+    /**
      * @param string $driver This is actually the name of the LLM provider.
      *
      * @throws \InvalidArgumentException
@@ -47,6 +66,10 @@ class LLMManager extends Manager
         $name = $driver;
         $config = $this->config->get('cortex.llm.' . $name, []);
         $driver = $config['driver'];
+
+        $driver = $driver instanceof LLMDriver
+            ? $driver->value
+            : $driver;
 
         if (isset($this->customCreators[$driver])) {
             return $this->callCustomCreator($config);
@@ -66,18 +89,19 @@ class LLMManager extends Manager
      *
      * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
-    public function createOpenAIDriver(array $config, string $name): OpenAIChat|CacheDecorator
+    public function createOpenAIChatDriver(array $config, string $name): OpenAIChat
     {
         $driver = new OpenAIChat(
             $this->buildOpenAIClient($config),
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
+            $this->config->get('cortex.model_info.ignore_features', false),
         );
 
         $driver->withParameters(Arr::get($config, 'default_parameters', []));
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
 
-        return $this->getCacheDecorator($driver) ?? $driver;
+        return $driver;
     }
 
     /**
@@ -91,12 +115,13 @@ class LLMManager extends Manager
             $this->buildOpenAIClient($config),
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
+            $this->config->get('cortex.model_info.ignore_features', false),
         );
 
         $driver->withParameters(Arr::get($config, 'default_parameters', []));
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
 
-        return $this->getCacheDecorator($driver) ?? $driver;
+        return $driver;
     }
 
     /**
@@ -104,10 +129,10 @@ class LLMManager extends Manager
      *
      * @param array{default_model?: string, model_provider?: string, default_parameters: array<string, mixed>, options: array{api_key?: string, organization?: string, base_uri?: string, headers?: array<string, string>, query_params?: array<string, string>}} $config
      */
-    public function createAnthropicDriver(array $config, string $name): AnthropicChat|CacheDecorator
+    public function createAnthropicDriver(array $config, string $name): AnthropicChat
     {
         $client = Anthropic::factory()
-            ->withApiKey(Arr::get($config, 'options.api_key', ''))
+            ->withApiKey(Arr::get($config, 'options.api_key') ?? '')
             ->withHttpHeader('anthropic-version', Arr::get($config, 'options.version', '2023-06-01'));
 
         foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
@@ -130,6 +155,7 @@ class LLMManager extends Manager
             $client->make(),
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
+            $this->config->get('cortex.model_info.ignore_features', false),
         );
 
         $driver->withParameters(
@@ -137,7 +163,7 @@ class LLMManager extends Manager
         );
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
 
-        return $this->getCacheDecorator($driver) ?? $driver;
+        return $driver;
     }
 
     /**
@@ -145,10 +171,14 @@ class LLMManager extends Manager
      */
     protected function buildOpenAIClient(array $config): ClientContract
     {
-        $client = OpenAI::factory()->withApiKey(Arr::get($config, 'options.api_key', ''));
+        $client = OpenAI::factory()->withApiKey(Arr::get($config, 'options.api_key') ?? '');
 
         if ($organization = Arr::get($config, 'options.organization')) {
             $client->withOrganization($organization);
+        }
+
+        if ($project = Arr::get($config, 'options.project')) {
+            $client->withProject($project);
         }
 
         if ($baseUri = Arr::get($config, 'options.base_uri')) {
@@ -182,18 +212,5 @@ class LLMManager extends Manager
         }
 
         return $modelProvider;
-    }
-
-    protected function getCacheDecorator(LLM $llm): ?CacheDecorator
-    {
-        if ($this->config->get('cortex.cache.enabled')) {
-            return new CacheDecorator(
-                $llm,
-                $this->container->make('cache')->store($this->config->get('cortex.cache.store')),
-                $this->config->get('cortex.cache.ttl'),
-            );
-        }
-
-        return null;
     }
 }

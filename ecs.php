@@ -25,6 +25,9 @@ return ECSConfig::configure()
         __DIR__ . '/config',
         __DIR__ . '/tests',
     ])
+    ->withCache(
+        directory: '/tmp/ecs',
+    )
     ->withRootFiles()
     ->withSpacing(indentation: Option::INDENTATION_SPACES)
     ->withPreparedSets(
@@ -34,7 +37,7 @@ return ECSConfig::configure()
         strict: true,
     )
     ->withPhpCsFixerSets(
-        php83Migration: true,
+        php84Migration: true,
     )
     ->withRules([
         NotOperatorWithSuccessorSpaceFixer::class,

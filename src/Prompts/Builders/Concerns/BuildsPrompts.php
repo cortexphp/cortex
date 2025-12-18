@@ -6,16 +6,19 @@ namespace Cortex\Prompts\Builders\Concerns;
 
 use Closure;
 use Cortex\Pipeline;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Contracts\Pipeable;
-use Cortex\JsonSchema\SchemaFactory;
-use Cortex\JsonSchema\Contracts\Schema;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
+use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\JsonSchema\Contracts\JsonSchema;
 use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\Prompts\Contracts\PromptTemplate;
-use Cortex\Tasks\Enums\StructuredOutputMode;
 
+/**
+ * @mixin \Cortex\Prompts\Contracts\PromptBuilder
+ */
 trait BuildsPrompts
 {
     /**
@@ -40,12 +43,14 @@ trait BuildsPrompts
     }
 
     /**
+     * Define the metadata for the prompt.
+     *
      * @param array<string, mixed> $parameters
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string> $tools
      * @param array<string, mixed> $additional
      */
     public function metadata(
-        ?string $provider = null,
+        LLM|string|null $provider = null,
         ?string $model = null,
         array $parameters = [],
         array $tools = [],
@@ -88,16 +93,16 @@ trait BuildsPrompts
      * Set the input schema properties for the prompt (will be enforced in strict mode).
      * All properties will be set as required and no additional properties will be allowed.
      */
-    public function inputSchemaProperties(Schema ...$properties): self
+    public function inputSchemaProperties(JsonSchema ...$properties): self
     {
         // Ensure all properties are required.
         $properties = array_map(
-            fn(Schema $property): Schema => $property->required(),
+            fn(JsonSchema $property): JsonSchema => $property->required(),
             $properties,
         );
 
         return $this->inputSchema(
-            SchemaFactory::object()->properties(...$properties),
+            Schema::object()->properties(...$properties),
         );
     }
 
@@ -124,7 +129,7 @@ trait BuildsPrompts
     /**
      * Convenience method to build and pipe the prompt template to a given pipeable.
      */
-    public function pipe(Pipeable|callable $pipeable): Pipeline
+    public function pipe(Pipeable|Closure $pipeable): Pipeline
     {
         return $this->build()->pipe($pipeable);
     }

@@ -114,7 +114,7 @@ test('it can create a chat prompt template with template arguments', function ()
     expect($prompt->inputSchema)->not()->toBeNull();
     expect($prompt->inputSchema->toArray())->toBe([
         'type' => 'object',
-        '$schema' => 'http://json-schema.org/draft-07/schema#',
+        '$schema' => 'https://json-schema.org/draft/2020-12/schema',
         'title' => 'complex_prompt',
         'description' => 'A template prompt with arguments',
         'properties' => [

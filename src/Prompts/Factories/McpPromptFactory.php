@@ -8,8 +8,8 @@ use Throwable;
 use PhpMcp\Client\Client;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Contracts\Message;
-use Cortex\JsonSchema\SchemaFactory;
 use Cortex\Exceptions\PromptException;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -67,7 +67,7 @@ class McpPromptFactory implements PromptFactory
         $properties = [];
 
         foreach ($prompt->arguments as $argument) {
-            $property = SchemaFactory::string($argument->name)
+            $property = Schema::string($argument->name)
                 ->description($argument->description);
 
             if ($argument->required) {

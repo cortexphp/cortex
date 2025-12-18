@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use Cortex\Cortex;
+use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
-use Cortex\JsonSchema\SchemaFactory;
+use Cortex\JsonSchema\Schema;
+use Cortex\Pipeline\RuntimeConfig;
+use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
 
 $prompt = Cortex::prompt([
     new SystemMessage('You are an expert at geography.'),
@@ -22,8 +26,8 @@ $result = Cortex::prompt('What is the capital of {country}?')
     ->metadata(
         provider: 'anthropic',
         model: 'claude-3-5-sonnet-20240620',
-        structuredOutput: SchemaFactory::object()->properties(
-            SchemaFactory::string('capital'),
+        structuredOutput: Schema::object()->properties(
+            Schema::string('capital'),
         ),
     )
     ->llm()
@@ -38,6 +42,13 @@ $prompt = Cortex::prompt('What is the capital of {country}?');
 $prompt = Cortex::prompt([
     new SystemMessage('You are an expert at geography.'),
     new UserMessage('What is the capital of {country}?'),
+]);
+
+// Get a generic agent builder from the prompt
+$agentBuilder = $prompt->agentBuilder();
+
+$result = $agentBuilder->invoke(input: [
+    'country' => 'France',
 ]);
 
 // Get a prompt from the given factory
@@ -64,8 +75,8 @@ $result = Cortex::llm()->invoke([
     new UserMessage('What is the capital of France?'),
 ]);
 
-$schema = SchemaFactory::object()->properties(
-    SchemaFactory::string('capital'),
+$schema = Schema::object()->properties(
+    Schema::string('capital'),
 );
 
 $result = Cortex::llm()->withStructuredOutput($schema)->invoke([
@@ -81,17 +92,46 @@ $result = Cortex::llm('anthropic', 'claude-3-5-sonnet-20240620')
         new UserMessage('What is the capital of France?'),
     ]);
 
-// Run a task
-$jokeGenerator = Cortex::task('joke_generator')
-    ->llm('ollama', 'llama3.2')
-    ->user('Tell me a joke about {topic}')
-    ->output(SchemaFactory::object()->properties(
-        SchemaFactory::string('joke'),
-        SchemaFactory::string('punchline'),
-    ));
+$jokeAgent = new Agent(
+    name: 'joke_generator',
+    prompt: 'You are a joke generator. You generate jokes about {topic}.',
+    llm: 'ollama:gpt-oss:20b',
+);
 
-$result = $jokeGenerator([
+$result = $jokeAgent->invoke(input: [
     'topic' => 'programming',
+]);
+
+$weatherAgent = WeatherAgent::make()->invoke(input: [
+    'location' => 'Paris',
+]);
+
+Cortex::registerAgent('weather_agent', WeatherAgent::class);
+
+Cortex::agent('weather_agent')->invoke(input: [
+    'location' => 'Paris',
+]);
+
+// Cortex::agent('weather_agent')->invoke(config: new RuntimeConfig(input: [
+//     'location' => 'Paris',
+// ]));
+
+$agent = Cortex::agent()
+    ->withName('weather_agent')
+    ->withPrompt('You are a weather agent. You tell the weather in {location}.')
+    ->withLLM('lmstudio/openai/gpt-oss-20b')
+    ->withTools([
+        OpenMeteoWeatherTool::class,
+    ])
+    ->withOutput([
+        Schema::string('location')->required(),
+        Schema::string('summary')->required(),
+    ])
+    ->withMaxSteps(3)
+    ->withStrict(true);
+
+$result = $agent->invoke(input: [
+    'location' => 'London',
 ]);
 
 $result = Cortex::embeddings('openai')

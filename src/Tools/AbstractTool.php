@@ -8,6 +8,7 @@ use Closure;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Contracts\Tool;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
 use Cortex\Exceptions\PipelineException;
 use Cortex\LLM\Data\Messages\ToolMessage;
@@ -21,20 +22,28 @@ abstract class AbstractTool implements Tool, Pipeable
      */
     public function format(): array
     {
-        return [
+        $output = [
             'name' => $this->name(),
             'description' => $this->description(),
-            'parameters' => $this->schema()->toArray(includeSchemaRef: false, includeTitle: false),
         ];
+
+        $schema = $this->schema();
+
+        // If the schema has no properties, then we don't need to include the parameters.
+        if ($schema->getPropertyKeys() !== []) {
+            $output['parameters'] = $schema->toArray(includeSchemaRef: false, includeTitle: false);
+        }
+
+        return $output;
     }
 
-    public function handlePipeable(mixed $payload, Closure $next): mixed
+    public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         if (! is_array($payload)) {
             throw new PipelineException('Input must be an array.');
         }
 
-        return $next($this->invoke($payload));
+        return $next($this->invoke($payload, $config), $config);
     }
 
     /**
@@ -51,9 +60,9 @@ abstract class AbstractTool implements Tool, Pipeable
             : $toolCall->function->arguments;
     }
 
-    public function invokeAsToolMessage(ToolCall $toolCall): ToolMessage
+    public function invokeAsToolMessage(ToolCall $toolCall, ?RuntimeConfig $config = null): ToolMessage
     {
-        $result = $this->invoke($toolCall);
+        $result = $this->invoke($toolCall, $config);
 
         if (is_array($result)) {
             $result = json_encode($result);

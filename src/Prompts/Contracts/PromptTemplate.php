@@ -34,5 +34,10 @@ interface PromptTemplate
     /**
      * Convenience method to build and pipe the prompt template to a given pipeable.
      */
-    public function pipe(Pipeable|callable $pipeable): Pipeline;
+    public function pipe(Pipeable|Closure $pipeable): Pipeline;
+
+    /**
+     * Get the compiler for the prompt template.
+     */
+    public function getCompiler(): PromptCompiler;
 }
