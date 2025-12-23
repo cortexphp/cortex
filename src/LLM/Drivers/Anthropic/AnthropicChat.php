@@ -8,25 +8,21 @@ use Generator;
 use Throwable;
 use JsonException;
 use DateTimeImmutable;
-use Cortex\LLM\Data\Usage;
 use Cortex\LLM\AbstractLLM;
 use Illuminate\Support\Arr;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Contracts\Tool;
-use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\ToolChoice;
-use Anthropic\Testing\ClientFake;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\LLM\Enums\MessageRole;
 use Cortex\Events\ChatModelStream;
-use Cortex\LLM\Enums\FinishReason;
 use Cortex\Exceptions\LLMException;
-use Cortex\LLM\Data\ChatGeneration;
+use Cortex\SDK\Anthropic\Anthropic;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use Anthropic\Contracts\ClientContract;
@@ -38,19 +34,21 @@ use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
-use Anthropic\Responses\Messages\CreateResponse;
 use Anthropic\Responses\Messages\StreamResponse;
 use Cortex\LLM\Data\Messages\Content\TextContent;
-use Anthropic\Responses\Messages\CreateResponseUsage;
-use Cortex\LLM\Data\Messages\Content\ReasoningContent;
-use Anthropic\Responses\Messages\CreateResponseContent;
-use Anthropic\Responses\Messages\CreateStreamedResponseUsage;
+use Cortex\LLM\Drivers\Anthropic\Concerns\MapsUsage;
+use Cortex\LLM\Drivers\Anthropic\Concerns\MapsResponse;
+use Cortex\LLM\Drivers\Anthropic\Concerns\MapsFinishReason;
 use Anthropic\Testing\Responses\Fixtures\Messages\CreateResponseFixture;
 
 class AnthropicChat extends AbstractLLM
 {
+    use MapsUsage;
+    use MapsResponse;
+    use MapsFinishReason;
+
     public function __construct(
-        protected readonly ClientContract $client,
+        protected readonly Anthropic $client,
         protected string $model,
         protected ModelProvider $modelProvider = ModelProvider::Anthropic,
         protected bool $ignoreModelFeatures = false,
@@ -64,7 +62,7 @@ class AnthropicChat extends AbstractLLM
     ): ChatResult|ChatStreamResult {
         $messages = $this->resolveMessages($messages);
 
-        [$systemMessages, $messages] = $messages->partition(
+        $systemMessages = $messages->filter(
             fn(Message $message): bool => $message instanceof SystemMessage,
         );
 
@@ -88,83 +86,13 @@ class AnthropicChat extends AbstractLLM
 
         try {
             return $this->streaming
-                ? $this->mapStreamResponse($this->client->messages()->createStreamed($params))
+                ? $this->mapStreamResponse($this->client->messages()->stream($params))
                 : $this->mapResponse($this->client->messages()->create($params));
         } catch (Throwable $e) {
             $this->dispatchEvent(new ChatModelError($this, $params, $e));
 
             throw $e;
         }
-    }
-
-    /**
-     * Map a standard (non-streaming) response to a ChatResult.
-     */
-    protected function mapResponse(CreateResponse $response): ChatResult
-    {
-        $toolCalls = array_filter(
-            $response->content,
-            fn(CreateResponseContent $content): bool => $content->type === 'tool_use',
-        );
-
-        $toolCalls = collect($toolCalls)
-            ->map(fn(CreateResponseContent $content): ToolCall => new ToolCall(
-                $content->id,
-                new FunctionCall($content->name, $content->input ?? []),
-            ))
-            ->values()
-            ->all();
-
-        $toolCalls = $toolCalls !== []
-            ? new ToolCallCollection($toolCalls)
-            : null;
-
-        $usage = $this->mapUsage($response->usage);
-        $finishReason = static::mapFinishReason($response->stop_reason ?? null);
-
-        $contents = collect($response->content)
-            ->map(function (CreateResponseContent $content): TextContent|ReasoningContent|null {
-                return match ($content->type) {
-                    'text' => new TextContent($content->text),
-                    // TODO: Use different anthropic client, since current one seems abandoned.
-                    'thinking' => $content->id !== null ? new ReasoningContent(
-                        $content->id,
-                        $content->text ?? '',
-                    ) : null,
-                    // 'tool_use' => new ToolUseContent($content->tool_use),
-                    default => null,
-                };
-            })
-            ->filter()
-            ->all();
-
-        $generation = new ChatGeneration(
-            message: new AssistantMessage(
-                content: $contents,
-                toolCalls: $toolCalls,
-                metadata: new ResponseMetadata(
-                    id: $response->id,
-                    model: $response->model,
-                    provider: $this->modelProvider,
-                    finishReason: $finishReason,
-                    usage: $usage,
-                ),
-            ),
-            createdAt: new DateTimeImmutable(),
-            finishReason: $finishReason,
-        );
-
-        $generation = $this->applyOutputParserIfApplicable($generation);
-
-        $result = new ChatResult(
-            $generation,
-            $usage,
-            $response->toArray(), // @phpstan-ignore argument.type
-        );
-
-        $this->dispatchEvent(new ChatModelEnd($this, $result));
-
-        return $result;
     }
 
     /**
@@ -305,20 +233,6 @@ class AnthropicChat extends AbstractLLM
     }
 
     /**
-     * Map the OpenAI usage response to a Usage object.
-     */
-    protected function mapUsage(CreateResponseUsage|CreateStreamedResponseUsage $usage): Usage
-    {
-        return new Usage(
-            promptTokens: $usage->inputTokens ?? 0,
-            completionTokens: $usage->outputTokens ?? null,
-            cachedTokens: $usage->cacheCreationInputTokens ?? null,
-            inputCost: $this->modelProvider->inputCostForTokens($this->model, $usage->inputTokens ?? 0),
-            outputCost: $this->modelProvider->outputCostForTokens($this->model, $usage->outputTokens ?? 0),
-        );
-    }
-
-    /**
      * Take the given messages and format them for the OpenAI API.
      *
      * @return array<int, array<string, mixed>>
@@ -385,21 +299,6 @@ class AnthropicChat extends AbstractLLM
             ->toArray();
     }
 
-    protected static function mapFinishReason(?string $finishReason): ?FinishReason
-    {
-        if ($finishReason === null) {
-            return null;
-        }
-
-        return match ($finishReason) {
-            'end_turn' => FinishReason::Stop,
-            'max_tokens' => FinishReason::Length,
-            'stop_sequence' => FinishReason::StopSequence,
-            'tool_use' => FinishReason::ToolCalls,
-            default => FinishReason::Unknown,
-        };
-    }
-
     /**
      * @param array<string, mixed> $additionalParameters
      *
@@ -457,12 +356,9 @@ class AnthropicChat extends AbstractLLM
         return $this->client;
     }
 
-    /**
-     * @param array<array-key, \Anthropic\Contracts\ResponseContract|\Anthropic\Responses\Messages\StreamResponse|string> $responses
-     */
     public static function fake(array $responses, ?string $model = null, ?ModelProvider $modelProvider = null): self
     {
-        $client = new ClientFake($responses);
+        $client = Anthropic::fake($responses);
 
         return new self(
             $client,

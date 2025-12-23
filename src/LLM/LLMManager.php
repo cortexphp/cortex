@@ -6,13 +6,13 @@ namespace Cortex\LLM;
 
 use OpenAI;
 use Override;
-use Anthropic;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Cortex\LLM\Contracts\LLM;
 use InvalidArgumentException;
 use Cortex\LLM\Enums\LLMDriver;
 use Illuminate\Support\Manager;
+use Cortex\SDK\Anthropic\Anthropic;
 use OpenAI\Contracts\ClientContract;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
@@ -131,28 +131,34 @@ class LLMManager extends Manager
      */
     public function createAnthropicDriver(array $config, string $name): AnthropicChat
     {
-        $client = Anthropic::factory()
-            ->withApiKey(Arr::get($config, 'options.api_key') ?? '')
-            ->withHttpHeader('anthropic-version', Arr::get($config, 'options.version', '2023-06-01'));
+        // $client = Anthropic::factory()
+        //     ->withApiKey(Arr::get($config, 'options.api_key') ?? '')
+        //     ->withHttpHeader('anthropic-version', Arr::get($config, 'options.version', '2023-06-01'));
 
-        foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
-            $client->withHttpHeader($key, $value);
-        }
+        // foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
+        //     $client->withHttpHeader($key, $value);
+        // }
 
-        foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
-            $client->withQueryParam($key, $value);
-        }
+        // foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
+        //     $client->withQueryParam($key, $value);
+        // }
 
-        if ($baseUri = Arr::get($config, 'options.base_uri')) {
-            $client->withBaseUri($baseUri);
-        }
+        // if ($baseUri = Arr::get($config, 'options.base_uri')) {
+        //     $client->withBaseUri($baseUri);
+        // }
+
+        $client = new Anthropic(
+            Arr::get($config, 'options.api_key') ?? '',
+            Arr::get($config, 'options.base_uri'),
+            Arr::get($config, 'options.version'),
+        );
 
         if (! isset($config['default_model'])) {
             throw new InvalidArgumentException('default_model is required.');
         }
 
         $driver = new AnthropicChat(
-            $client->make(),
+            $client,
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
             $this->config->get('cortex.model_info.ignore_features', false),

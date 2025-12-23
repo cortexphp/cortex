@@ -13,6 +13,7 @@ use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\LLM\Data\ChatGeneration;
+use Saloon\Http\Faking\MockResponse;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -22,38 +23,26 @@ use Cortex\LLM\Enums\StructuredOutputMode;
 use Anthropic\Responses\Meta\MetaInformation;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
+use Cortex\SDK\Anthropic\Requests\CreateMessage;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Anthropic\Responses\Messages\CreateResponse as ChatCreateResponse;
 use Anthropic\Responses\Messages\CreateStreamedResponse as ChatCreateStreamedResponse;
 
 test('it responds to messages', function (): void {
     $llm = AnthropicChat::fake([
-        ChatCreateResponse::fake([
-            'content' => [
-                [
-                    'type' => 'text',
-                    'text' => 'I am doing well, thank you for asking!',
-                ],
-            ],
-        ]),
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
     ]);
 
-    $result = $llm->invoke([
+    $result = $llm->includeRaw()->invoke([
         new UserMessage('Hello, how are you?'),
     ]);
 
     expect($result)->toBeInstanceOf(ChatResult::class)
-        ->and($result->rawResponse)
-        ->toBeArray()->not->toBeEmpty()
-        ->and($result->generation)
-        ->toBeInstanceOf(ChatGeneration::class)
-        ->and($result->generation->message)
-        ->toBeInstanceOf(AssistantMessage::class)
-        ->and($result->generation->message->content)
-        ->toBeArray()
-        ->toContainOnlyInstancesOf(TextContent::class)
-        ->and($result->generation->message->content[0]->text)
-        ->toBe('I am doing well, thank you for asking!');
+        ->and($result->rawResponse)->toBeArray()->not->toBeEmpty()
+        ->and($result->generation)->toBeInstanceOf(ChatGeneration::class)
+        ->and($result->generation->message)->toBeInstanceOf(AssistantMessage::class)
+        ->and($result->generation->message->content)->toBeArray()->toContainOnlyInstancesOf(TextContent::class)
+        ->and($result->generation->message->content[0]->text)->toBe("Hello! I'm doing well, thank you for asking. How are you doing today? Is there anything I can help you with?");
 });
 
 test('it can stream', function (): void {
@@ -81,30 +70,18 @@ test('it can stream', function (): void {
 
 test('it can use tools', function (): void {
     $llm = AnthropicChat::fake([
-        createAnthropicResponse([
-            'content' => [
-                [
-                    'type' => 'tool_use',
-                    'id' => 'call_123',
-                    'name' => 'multiply',
-                    'input' => [
-                        'x' => 3,
-                        'y' => 4,
-                    ],
-                ],
-            ],
-        ]),
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use'),
     ]);
 
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $llm->withTools([
-        #[Tool(name: 'multiply', description: 'Multiply two numbers')]
-        fn(int $x, int $y): int => $x * $y,
+        #[Tool(name: 'get_weather', description: 'Get the current weather in a given location')]
+        fn(string $location): string => sprintf('The weather in %s is raining', $location),
     ]);
 
     $result = $llm->invoke([
-        new UserMessage('What is 3 times 4?'),
+        new UserMessage('What is the weather in Manchester?'),
     ]);
 
     expect($result->generation->message->toolCalls)
@@ -116,11 +93,10 @@ test('it can use tools', function (): void {
         ->and($result->generation->message->toolCalls[0]->function)
         ->toBeInstanceOf(FunctionCall::class)
         ->and($result->generation->message->toolCalls[0]->function->name)
-        ->toBe('multiply')
+        ->toBe('get_weather')
         ->and($result->generation->message->toolCalls[0]->function->arguments)
         ->toBe([
-            'x' => 3,
-            'y' => 4,
+            'location' => 'Manchester, UK',
         ]);
 });
 

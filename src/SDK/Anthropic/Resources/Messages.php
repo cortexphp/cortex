@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cortex\SDK\Anthropic\Resources;
+
+use Saloon\Http\BaseResource;
+use Cortex\SDK\Anthropic\Data\Messages\Message;
+use Cortex\SDK\Anthropic\Requests\CreateMessage;
+use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
+
+class Messages extends BaseResource
+{
+    public function create(array $parameters): Message|MessageStream
+    {
+        return $this->connector->send(new CreateMessage($parameters))->dtoOrFail();
+    }
+
+    public function stream(array $parameters): MessageStream
+    {
+        return $this->create([
+            ...$parameters,
+            'stream' => true,
+        ]);
+    }
+}

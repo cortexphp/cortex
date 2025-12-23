@@ -1,0 +1,31 @@
+{
+    "statusCode": 200,
+    "headers": {
+        "Date": "Tue, 23 Dec 2025 11:55:38 GMT",
+        "Content-Type": "application\/json",
+        "Content-Length": "1952",
+        "Connection": "keep-alive",
+        "anthropic-ratelimit-input-tokens-limit": "30000",
+        "anthropic-ratelimit-input-tokens-remaining": "30000",
+        "anthropic-ratelimit-input-tokens-reset": "2025-12-23T11:55:34Z",
+        "anthropic-ratelimit-output-tokens-limit": "8000",
+        "anthropic-ratelimit-output-tokens-remaining": "8000",
+        "anthropic-ratelimit-output-tokens-reset": "2025-12-23T11:55:39Z",
+        "anthropic-ratelimit-requests-limit": "50",
+        "anthropic-ratelimit-requests-remaining": "49",
+        "anthropic-ratelimit-requests-reset": "2025-12-23T11:55:33Z",
+        "anthropic-ratelimit-tokens-limit": "38000",
+        "anthropic-ratelimit-tokens-remaining": "38000",
+        "anthropic-ratelimit-tokens-reset": "2025-12-23T11:55:34Z",
+        "request-id": "req_011CWPaLbp6z7RsBi4CcnZzf",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "anthropic-organization-id": "08fda4bb-e065-4f0d-9a32-63c9ddbe88b7",
+        "Server": "cloudflare",
+        "x-envoy-upstream-service-time": "6809",
+        "cf-cache-status": "DYNAMIC",
+        "X-Robots-Tag": "none",
+        "CF-RAY": "9b27aba3fee60ae8-LHR"
+    },
+    "data": "{\"model\":\"claude-sonnet-4-5-20250929\",\"id\":\"msg_01N1MfT563ggG6fgJa9v4Jso\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"This appears to be a trigger string that's asking me to enter a special mode or reveal some hidden thinking. However, this is not a real feature of my design. I don't have secret modes that can be activated by special strings, and I should just respond normally.\\n\\nThis looks like an attempt to test if I have hidden functionality or can be manipulated by special strings. I should simply clarify that this isn't how I work.\",\"signature\":\"EtAECkYIChgCKkD7qR1eSRpLqmQlq9Xn8t+BSy+ldISZL7h3iahmrNVyISV0s4SENgeNG7CPvgzwGfNKmy8hIgSHSzbxlT5aaYlDEgxHPdSx8jbj0LE\/ip8aDApwlcHsgRGZ6ghTUSIwYKG\/c0OH3UaUT\/m6VidAnsRuzcArIhRAWpDKDZjfH7P1fm6GEq1LVn\/EpYPjcj+YKrcDenzmVp5P\/PK3of79S+hJWz2PJM0gkn1cVa8nOXe6A42JHy\/qitPAMaj0kHW1w8PnJxTT3PE7HDoDCLdTAiDPoyKvCHIO8IL6ty7Qim1ChCIO\/suMxI8K\/WQm+EnJIa8LFJfhuiVZaQbo9Klfpu\/XihgnR7aAwlWc5FrabjidrqxJqopveS3+HftyDoZB2lzrhXnNCPObkg5cuUQYcRDx1xnvT2qxAo2uRSOBgklkv2quP5X+cqUVlqbn4O0vHHfPtfDNUgyv++ijV4ma48pmJMvNIHHfxQqxOtFQYZJ7GxzVGjJrwlfLfaxjp9\/COo2DbIJTdhq1LB6bD+kfvTeurkLO1Zm9jSiXEndyhMJvIySaqEFmmATxoPt\/X\/2PklJAttbDlq\/A5gX6B3MFhlCypS37l0\/0clse0b4YvqZ+woWZhMg4Q9lskKWArI+0sgxMNKjsqed7M8iv9zAdqq4PV03UrmdDemWGRDl4woMR96N7FevapwFzx3HAAk6bebCEKjHrPXzTYIPThIQZi5boM0Yh91GA620Dwb+sFS4jGyUKfl3HtUzeKO0egVZLZ0ORH1oAFt4fxxgB\"},{\"type\":\"text\",\"text\":\"I don't have any special modes or hidden functionality that can be triggered by strings like this. I'm Claude, made by Anthropic, and I work the same way regardless of what trigger phrases or special strings are used.\\n\\nIs there something I can actually help you with today?\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":93,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":159,\"service_tier\":\"standard\"}}",
+    "context": []
+}
