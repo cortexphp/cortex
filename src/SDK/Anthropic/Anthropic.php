@@ -54,10 +54,10 @@ class Anthropic extends Connector
     /**
      * @param array<array-key, \Saloon\Http\Faking\MockResponse> $responses
      */
-    public static function fake(array $responses): self
+    public static function fake(array $responses, ?string $apiKey = null): self
     {
         MockClient::global($responses);
 
-        return new self('test-api-key');
+        return new self($apiKey ?? 'test-api-key');
     }
 }

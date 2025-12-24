@@ -40,6 +40,10 @@ class CreateMessage extends Request implements HasBody
     {
         $betas = $this->parameters['betas'] ?? [];
 
+        if (empty($betas)) {
+            return [];
+        }
+
         return [
             'anthropic-beta' => implode(',', $betas),
         ];

@@ -351,18 +351,17 @@ class AnthropicChat extends AbstractLLM
         ];
     }
 
-    public function getClient(): ClientContract
-    {
-        return $this->client;
-    }
-
-    public static function fake(array $responses, ?string $model = null, ?ModelProvider $modelProvider = null): self
-    {
-        $client = Anthropic::fake($responses);
+    public static function fake(
+        array $responses,
+        ?string $apiKey = null,
+        ?string $model = null,
+        ?ModelProvider $modelProvider = null,
+    ): self {
+        $client = Anthropic::fake($responses, $apiKey);
 
         return new self(
             $client,
-            $model ?? CreateResponseFixture::ATTRIBUTES['model'],
+            $model ?? 'claude-4-5-sonnet-20250926',
             $modelProvider ?? ModelProvider::Anthropic,
         );
     }
