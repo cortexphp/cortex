@@ -56,18 +56,16 @@ test('it can stream', function (): void {
 
     expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
 
-    dd($chunks->toArray());
+    // dd($chunks->toArray());
 
-    // dump(array_map(fn(ChatGenerationChunk $chunk) => $chunk->type->value, iterator_to_array($chunks)));
+    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) {
+        expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
+            ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class);
 
-    // $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) {
-    //     expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
-    //         ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class);
+        return $carry . ($chunk->message->content ?? '');
+    }, '');
 
-    //     return $carry . ($chunk->message->content ?? '');
-    // }, '');
-
-    // expect($output)->toBe('Hello! I\'m doing well, thank you for asking. How are you doing today? Is there anything I can help you with?');
+    expect($output)->toBe('Hello! I\'m doing well, thank you for asking. How are you doing today? Is there anything I can help you with?');
 });
 
 test('it can use tools', function (): void {

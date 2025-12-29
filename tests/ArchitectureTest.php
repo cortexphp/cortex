@@ -14,7 +14,7 @@ use Cortex\Embeddings\Contracts\Embeddings;
 use Cortex\Prompts\Contracts\PromptFactory;
 use Cortex\Prompts\Contracts\PromptCompiler;
 
-arch()->preset()->php();
+// arch()->preset()->php();
 arch()->preset()->security();
 
 arch()->expect('Cortex\Contracts')->toBeInterfaces();

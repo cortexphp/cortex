@@ -19,7 +19,6 @@ use Cortex\SDK\Anthropic\Data\Messages\ToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\InputJsonDelta;
-use Cortex\SDK\Anthropic\Data\Messages\Streaming\SignatureDelta;
 use Cortex\SDK\Anthropic\Data\Messages\RedactedThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageDelta;
@@ -119,7 +118,7 @@ trait MapStreamResponse
         }
 
         if ($event instanceof ContentBlockStart) {
-            return match (get_class($event->contentBlock)) {
+            return match ($event->contentBlock::class) {
                 TextContentBlock::class => ChunkType::TextStart,
                 ThinkingContentBlock::class => ChunkType::ReasoningStart,
                 RedactedThinkingContentBlock::class => ChunkType::ReasoningStart,
@@ -129,7 +128,7 @@ trait MapStreamResponse
         }
 
         if ($event instanceof ContentBlockDelta) {
-            return match (get_class($event->delta)) {
+            return match ($event->delta::class) {
                 TextDelta::class => ChunkType::TextDelta,
                 ThinkingDelta::class => ChunkType::ReasoningDelta,
                 InputJsonDelta::class => ChunkType::ToolInputDelta,
