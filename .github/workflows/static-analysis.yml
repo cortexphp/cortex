@@ -70,7 +70,7 @@ jobs:
             ecs-cache-
 
       - name: Run Rector
-        run: ./vendor/bin/rector process --dry-run --no-progress-bar --no-diffs --output-format=checkstyle
+        run: ./vendor/bin/rector process --dry-run --no-progress-bar --no-diffs --output-format=github
 
       - name: Run ECS
         run: ./vendor/bin/ecs check --no-progress-bar --no-diffs --output-format=checkstyle
