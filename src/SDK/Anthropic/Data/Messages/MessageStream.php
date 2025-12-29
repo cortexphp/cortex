@@ -30,11 +30,11 @@ final readonly class MessageStream implements IteratorAggregate
      */
     public function getIterator(): Generator
     {
-        $response = $this->response->getPsrResponse();
-        $headers = $this->response->headers()->all();
+        $psrResponse = $this->response->getPsrResponse();
+        $meta = Meta::from($this->response->headers()->all());
 
-        while (! $response->getBody()->eof()) {
-            $line = $this->readLine($response->getBody());
+        while (! $psrResponse->getBody()->eof()) {
+            $line = $this->readLine($psrResponse->getBody());
 
             if (! str_starts_with($line, 'data:')) {
                 continue;
@@ -55,7 +55,7 @@ final readonly class MessageStream implements IteratorAggregate
                 default => Unknown::from($payload),
             };
 
-            $event->setMeta(Meta::from($headers));
+            $event->setMeta($meta);
 
             yield $event;
         }

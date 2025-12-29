@@ -7,14 +7,15 @@ namespace Cortex\AGUI\Events;
 use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
 
-final class ThinkingTextMessageContent extends AbstractEvent
+final class ReasoningStart extends AbstractEvent
 {
     public function __construct(
         ?DateTimeImmutable $timestamp = null,
         mixed $rawEvent = null,
-        public string $delta = '',
+        public string $messageId = '',
+        public ?string $encryptedContent = null,
     ) {
         parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::ThinkingTextMessageContent;
+        $this->type = EventType::ReasoningStart;
     }
 }

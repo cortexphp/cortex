@@ -18,9 +18,11 @@ use Cortex\SDK\Anthropic\Data\Messages\ToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\SignatureDelta;
+use Cortex\SDK\Anthropic\Data\Messages\ServerToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStart;
+use Cortex\SDK\Anthropic\Data\Messages\WebSearchToolResultContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStart;
@@ -163,6 +165,42 @@ describe('Non-streaming messages', function (): void {
                 'location' => 'Manchester, UK',
             ])
             ->and($message->usage)->toBeInstanceOf(Usage::class);
+    });
+
+    test('it can create a message with server tool use (web search)', function (): void {
+        MockClient::global([
+            CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use-web-search'),
+        ]);
+
+        $anthropic = new Anthropic('test-api-key');
+
+        $response = $anthropic->messages()->create([
+            'model' => 'claude-sonnet-4-5-20250929',
+            'max_tokens' => 1024,
+            'tools' => [
+                [
+                    'type' => 'web_search_20250305',
+                    'name' => 'web_search',
+                    'max_uses' => 1,
+                ],
+            ],
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => 'What is a recent positive news story? Current date is ' . date('Y-m-d'),
+                ],
+            ],
+        ]);
+
+        expect($response)->toBeInstanceOf(Message::class)
+            ->and($response->content)->toHaveCount(12)
+            ->and($response->content[0])->toBeInstanceOf(ServerToolUseContentBlock::class)
+            ->and($response->content[0]->name)->toBe('web_search')
+            ->and($response->content[0]->input)->toBeArray()
+            ->and($response->content[1])->toBeInstanceOf(WebSearchToolResultContentBlock::class)
+            ->and($response->content[1]->toolUseId)->toBeString()
+            ->and($response->content[1]->content)->toBeArray()
+            ->and($response->usage)->toBeInstanceOf(Usage::class);
     });
 
     test('it can create a message with structured output', function (): void {
@@ -338,6 +376,96 @@ describe('Streaming messages', function (): void {
             ->and($events[7])->toBeInstanceOf(ContentBlockStop::class)
             ->and($events[8])->toBeInstanceOf(MessageDelta::class)
             ->and($events[9])->toBeInstanceOf(MessageStop::class);
+    });
+
+    test('it can create a streamed message with server tool use (web search)', function (): void {
+        MockClient::global([
+            CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use-web-search-streamed'),
+        ]);
+
+        $anthropic = new Anthropic('test-api-key');
+
+        $response = $anthropic->messages()->stream([
+            'model' => 'claude-sonnet-4-5-20250929',
+            'max_tokens' => 1024,
+            'tools' => [
+                [
+                    'type' => 'web_search_20250305',
+                    'name' => 'web_search',
+                    'max_uses' => 3,
+                ],
+            ],
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => 'What is a recent positive news story?',
+                ],
+            ],
+        ]);
+
+        expect($response)->toBeInstanceOf(MessageStream::class)
+            ->and($response->getIterator())->toBeInstanceOf(Generator::class);
+
+        $events = iterator_to_array($response->getIterator());
+
+        expect($events)->toHaveCount(144)
+            ->and($events[0])->toBeInstanceOf(MessageStart::class)
+
+            // First search
+            ->and($events[1])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[1]->index)->toBe(0)
+            ->and($events[1]->contentBlock)->toBeInstanceOf(ServerToolUseContentBlock::class)
+            ->and($events[1]->contentBlock->name)->toBe('web_search')
+            ->and($events[1]->contentBlock->input)->toBeArray()
+
+            // First search result
+            ->and($events[9])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[9]->index)->toBe(1)
+            ->and($events[9]->contentBlock)->toBeInstanceOf(WebSearchToolResultContentBlock::class)
+            ->and($events[9]->contentBlock->toolUseId)->toBeString()
+            ->and($events[9]->contentBlock->content)->toBeArray()
+
+            // Second search
+            ->and($events[11])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[11]->index)->toBe(2)
+            ->and($events[11]->contentBlock)->toBeInstanceOf(ServerToolUseContentBlock::class)
+            ->and($events[11]->contentBlock->name)->toBe('web_search')
+            ->and($events[11]->contentBlock->input)->toBeArray()
+
+            // Second search result
+            ->and($events[18])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[18]->index)->toBe(3)
+            ->and($events[18]->contentBlock)->toBeInstanceOf(WebSearchToolResultContentBlock::class)
+            ->and($events[18]->contentBlock->toolUseId)->toBeString()
+            ->and($events[18]->contentBlock->content)->toBeArray()
+
+            // First text block
+            ->and($events[20])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[20]->index)->toBe(4)
+            ->and($events[20]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
+
+            // Second text block
+            ->and($events[29])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[29]->index)->toBe(5)
+            ->and($events[29]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
+
+            // Third text block
+            ->and($events[44])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[44]->index)->toBe(6)
+            ->and($events[44]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
+
+            // Final text block
+            ->and($events[135])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[135]->index)->toBe(13)
+            ->and($events[135]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
+
+            // Usage
+            ->and($events[142])->toBeInstanceOf(MessageDelta::class)
+            ->and($events[142]->cumulativeUsage)->toBeInstanceOf(Usage::class)
+            ->and($events[142]->cumulativeUsage->serverToolUse)->toBeArray()
+            ->and($events[142]->cumulativeUsage->serverToolUse['web_search_requests'])->toBe(2)
+
+            ->and($events[143])->toBeInstanceOf(MessageStop::class);
     });
 
     test('it can create a streamed message with structured output', function (): void {

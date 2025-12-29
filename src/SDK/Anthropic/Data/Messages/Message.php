@@ -26,12 +26,14 @@ final class Message
 
     public static function from(array $payload): self
     {
-        $content = array_map(function (array $content): TextContentBlock|ThinkingContentBlock|RedactedThinkingContentBlock|ToolUseContentBlock {
+        $content = array_map(function (array $content): TextContentBlock|ThinkingContentBlock|RedactedThinkingContentBlock|ToolUseContentBlock|ServerToolUseContentBlock|WebSearchToolResultContentBlock {
             return match ($content['type']) {
                 'text' => TextContentBlock::from($content),
                 'thinking' => ThinkingContentBlock::from($content),
                 'redacted_thinking' => RedactedThinkingContentBlock::from($content),
                 'tool_use' => ToolUseContentBlock::from($content),
+                'server_tool_use' => ServerToolUseContentBlock::from($content),
+                'web_search_tool_result' => WebSearchToolResultContentBlock::from($content),
                 default => throw new InvalidArgumentException('Invalid content type: ' . $content['type']),
             };
         }, $payload['content']);

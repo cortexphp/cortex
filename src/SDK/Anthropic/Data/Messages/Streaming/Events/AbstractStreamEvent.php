@@ -8,23 +8,23 @@ use Cortex\SDK\Anthropic\Data\Messages\Meta;
 
 abstract class AbstractStreamEvent
 {
-    protected array $payload = [];
+    protected array $raw = [];
 
     protected ?Meta $meta = null;
 
     public function raw(): array
     {
-        return $this->payload;
+        return $this->raw;
     }
 
-    public function getMeta(): ?Meta
+    public function meta(): ?Meta
     {
         return $this->meta;
     }
 
     public function setRaw(array $payload): static
     {
-        $this->payload = $payload;
+        $this->raw = $payload;
 
         return $this;
     }

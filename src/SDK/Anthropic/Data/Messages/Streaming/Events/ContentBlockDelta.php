@@ -8,19 +8,18 @@ use InvalidArgumentException;
 use Cortex\SDK\Anthropic\Contracts\StreamEvent;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\TextDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
+use Cortex\SDK\Anthropic\Data\Messages\Streaming\CitationsDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\InputJsonDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\SignatureDelta;
 
 final class ContentBlockDelta extends AbstractStreamEvent implements StreamEvent
 {
-    public string $type = 'content_block_delta';
-
     /**
      * @param int $index The index of the content block in the final message.
      */
     public function __construct(
         public int $index,
-        public TextDelta|InputJsonDelta|ThinkingDelta|SignatureDelta $delta,
+        public TextDelta|InputJsonDelta|ThinkingDelta|SignatureDelta|CitationsDelta $delta,
     ) {}
 
     public static function from(array $payload): self
@@ -30,14 +29,13 @@ final class ContentBlockDelta extends AbstractStreamEvent implements StreamEvent
             'input_json_delta' => InputJsonDelta::from($payload['delta']),
             'thinking_delta' => ThinkingDelta::from($payload['delta']),
             'signature_delta' => SignatureDelta::from($payload['delta']),
+            'citations_delta' => CitationsDelta::from($payload['delta']),
             default => throw new InvalidArgumentException('Invalid delta type: ' . $payload['delta']['type']),
         };
 
-        $instance = new self(
+        return new self(
             index: $payload['index'],
             delta: $delta,
-        );
-
-        return $instance->setRaw($payload);
+        )->setRaw($payload);
     }
 }

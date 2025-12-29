@@ -13,6 +13,7 @@ final class Usage
         public ?int $cacheReadInputTokens = null,
         public ?array $cacheCreation = null,
         public ?string $serviceTier = null,
+        public array $serverToolUse = [],
     ) {}
 
     public static function from(array $payload): self
@@ -24,6 +25,7 @@ final class Usage
             cacheReadInputTokens: $payload['cache_read_input_tokens'] ?? null,
             cacheCreation: $payload['cache_creation'] ?? null,
             serviceTier: $payload['service_tier'] ?? null,
+            serverToolUse: $payload['server_tool_use'] ?? [],
         );
     }
 }

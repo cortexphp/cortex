@@ -8,8 +8,6 @@ use Cortex\SDK\Anthropic\Contracts\StreamEvent;
 
 final class MessageStop extends AbstractStreamEvent implements StreamEvent
 {
-    public string $type = 'message_stop';
-
     public static function from(array $payload): self
     {
         return new self()->setRaw($payload);

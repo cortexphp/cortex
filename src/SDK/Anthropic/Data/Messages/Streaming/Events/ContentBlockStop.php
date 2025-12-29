@@ -8,8 +8,6 @@ use Cortex\SDK\Anthropic\Contracts\StreamEvent;
 
 final class ContentBlockStop extends AbstractStreamEvent implements StreamEvent
 {
-    public string $type = 'content_block_stop';
-
     /**
      * @param int $index The index of the content block in the final message.
      */

@@ -8,8 +8,6 @@ use Cortex\SDK\Anthropic\Contracts\StreamEvent;
 
 final class Ping extends AbstractStreamEvent implements StreamEvent
 {
-    public string $type = 'ping';
-
     public static function from(array $payload): self
     {
         return new self()->setRaw($payload);
