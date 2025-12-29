@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cortex\SDK\Anthropic\Data\Messages;
+namespace Cortex\SDK\Anthropic\Data\Messages\ContentBlocks;
 
-final class ThinkingContentBlock
+use Cortex\SDK\Anthropic\Contracts\ContentBlock;
+
+final class ThinkingContentBlock implements ContentBlock
 {
     public string $type = 'thinking';
 

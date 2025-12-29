@@ -14,10 +14,10 @@ use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
-use Cortex\SDK\Anthropic\Data\Messages\TextContentBlock;
-use Cortex\SDK\Anthropic\Data\Messages\ToolUseContentBlock;
-use Cortex\SDK\Anthropic\Data\Messages\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Message as MessageResponse;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\TextContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ToolUseContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ThinkingContentBlock;
 
 /** @mixin \Cortex\LLM\Drivers\Anthropic\AnthropicChat */
 trait MapsResponse

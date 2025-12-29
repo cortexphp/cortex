@@ -69,5 +69,8 @@ jobs:
           restore-keys: |
             ecs-cache-
 
-      - name: Run format checks
-        run: composer format --no-progress-bar
+      - name: Run Rector
+        run: ./vendor/bin/rector process --dry-run --no-progress-bar --no-diffs --output-format=checkstyle
+
+      - name: Run ECS
+        run: ./vendor/bin/ecs check --no-progress-bar --no-diffs --output-format=checkstyle

@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Cortex\SDK\Anthropic\Data\Messages;
+namespace Cortex\SDK\Anthropic\Data\Messages\ContentBlocks;
 
-final class WebSearchToolResultContentBlock
+use Cortex\SDK\Anthropic\Contracts\ContentBlock;
+
+final class WebSearchToolResultContentBlock implements ContentBlock
 {
     public string $type = 'web_search_tool_result';
 

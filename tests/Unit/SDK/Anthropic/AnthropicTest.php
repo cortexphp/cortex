@@ -13,23 +13,23 @@ use Cortex\SDK\Anthropic\Data\Messages\Usage;
 use Cortex\SDK\Anthropic\Data\Messages\Message;
 use Cortex\SDK\Anthropic\Requests\CreateMessage;
 use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
-use Cortex\SDK\Anthropic\Data\Messages\TextContentBlock;
-use Cortex\SDK\Anthropic\Data\Messages\ToolUseContentBlock;
-use Cortex\SDK\Anthropic\Data\Messages\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\SignatureDelta;
-use Cortex\SDK\Anthropic\Data\Messages\ServerToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStart;
-use Cortex\SDK\Anthropic\Data\Messages\WebSearchToolResultContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\TextContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStop;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStart;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ServerToolUseContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\WebSearchToolResultContentBlock;
 
 describe('Non-streaming messages', function (): void {
     test('it can create a message', function (): void {
-        MockClient::global([
+        $mockClient = MockClient::global([
             CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
         ]);
 
@@ -51,10 +51,12 @@ describe('Non-streaming messages', function (): void {
             ->and($message->content[0])->toBeInstanceOf(TextContentBlock::class)
             ->and($message->content[0]->text)->toBe("Hello! I'm doing well, thank you for asking. How are you doing today? Is there anything I can help you with?")
             ->and($message->usage)->toBeInstanceOf(Usage::class);
+
+        $mockClient->assertSentCount(1, CreateMessage::class);
     });
 
     test('it can create a message with thinking', function (): void {
-        MockClient::global([
+        $mockClient = MockClient::global([
             CreateMessage::class => MockResponse::fixture('anthropic/messages/thinking'),
         ]);
 
@@ -83,6 +85,8 @@ describe('Non-streaming messages', function (): void {
             ->and($message->content[1])->toBeInstanceOf(TextContentBlock::class)
             ->and($message->content[1]->text)->toBeString()
             ->and($message->usage)->toBeInstanceOf(Usage::class);
+
+        $mockClient->assertSentCount(1, CreateMessage::class);
     });
 
     test('it can create a message with redacted thinking', function (): void {

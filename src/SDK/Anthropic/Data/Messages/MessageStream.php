@@ -66,6 +66,11 @@ final readonly class MessageStream implements IteratorAggregate
         return $this->response;
     }
 
+    public static function fromResponse(Response $response): self
+    {
+        return new self($response);
+    }
+
     private function readLine(StreamInterface $stream): string
     {
         $buffer = '';

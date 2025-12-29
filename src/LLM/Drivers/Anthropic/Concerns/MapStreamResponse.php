@@ -13,19 +13,19 @@ use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\SDK\Anthropic\Contracts\StreamEvent;
 use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
-use Cortex\SDK\Anthropic\Data\Messages\TextContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\TextDelta;
-use Cortex\SDK\Anthropic\Data\Messages\ToolUseContentBlock;
-use Cortex\SDK\Anthropic\Data\Messages\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\InputJsonDelta;
-use Cortex\SDK\Anthropic\Data\Messages\RedactedThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStart;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\TextContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStop;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStart;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\RedactedThinkingContentBlock;
 
 /** @mixin \Cortex\LLM\Drivers\Anthropic\AnthropicChat */
 trait MapStreamResponse

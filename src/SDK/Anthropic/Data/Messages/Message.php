@@ -6,6 +6,13 @@ namespace Cortex\SDK\Anthropic\Data\Messages;
 
 use Saloon\Http\Response;
 use InvalidArgumentException;
+use Cortex\SDK\Anthropic\Contracts\ContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\TextContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ToolUseContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ThinkingContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ServerToolUseContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\RedactedThinkingContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\WebSearchToolResultContentBlock;
 
 final class Message
 {
@@ -13,6 +20,9 @@ final class Message
 
     private ?Meta $meta = null;
 
+    /**
+     * @param array<array-key, \Cortex\SDK\Anthropic\Contracts\ContentBlock> $content
+     */
     public function __construct(
         public string $model,
         public string $id,
@@ -26,24 +36,12 @@ final class Message
 
     public static function from(array $payload): self
     {
-        $content = array_map(function (array $content): TextContentBlock|ThinkingContentBlock|RedactedThinkingContentBlock|ToolUseContentBlock|ServerToolUseContentBlock|WebSearchToolResultContentBlock {
-            return match ($content['type']) {
-                'text' => TextContentBlock::from($content),
-                'thinking' => ThinkingContentBlock::from($content),
-                'redacted_thinking' => RedactedThinkingContentBlock::from($content),
-                'tool_use' => ToolUseContentBlock::from($content),
-                'server_tool_use' => ServerToolUseContentBlock::from($content),
-                'web_search_tool_result' => WebSearchToolResultContentBlock::from($content),
-                default => throw new InvalidArgumentException('Invalid content type: ' . $content['type']),
-            };
-        }, $payload['content']);
-
         return new self(
             model: $payload['model'],
             id: $payload['id'],
             type: $payload['type'],
             role: $payload['role'],
-            content: $content,
+            content: array_map([self::class, 'mapContentBlock'], $payload['content']),
             stopReason: $payload['stop_reason'] ?? null,
             stopSequence: $payload['stop_sequence'] ?? null,
             usage: $payload['usage'] ? Usage::from($payload['usage']) : null,
@@ -79,5 +77,21 @@ final class Message
     public function getMeta(): ?Meta
     {
         return $this->meta;
+    }
+
+    /**
+     * @param array{type: string, ...} $content
+     */
+    public static function mapContentBlock(array $content): ContentBlock
+    {
+        return match ($content['type']) {
+            'text' => TextContentBlock::from($content),
+            'thinking' => ThinkingContentBlock::from($content),
+            'redacted_thinking' => RedactedThinkingContentBlock::from($content),
+            'tool_use' => ToolUseContentBlock::from($content),
+            'server_tool_use' => ServerToolUseContentBlock::from($content),
+            'web_search_tool_result' => WebSearchToolResultContentBlock::from($content),
+            default => throw new InvalidArgumentException('Invalid content type: ' . $content['type']),
+        };
     }
 }

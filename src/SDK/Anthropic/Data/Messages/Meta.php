@@ -9,12 +9,18 @@ use DateTimeInterface;
 
 final class Meta
 {
+    /**
+     * @param array<string, string> $raw
+     */
     public function __construct(
         public array $raw,
         public ?int $processingTime = null,
         public ?DateTimeImmutable $createdAt = null,
     ) {}
 
+    /**
+     * @param array<string, string> $payload
+     */
     public static function from(array $payload): self
     {
         $createdAt = $payload['Date']

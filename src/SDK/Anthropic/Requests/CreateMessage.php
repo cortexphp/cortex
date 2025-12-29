@@ -16,6 +16,9 @@ class CreateMessage extends Request implements HasBody
 {
     use HasJsonBody;
 
+    /**
+     * @param array<string, mixed> $parameters
+     */
     public function __construct(
         protected array $parameters,
     ) {}
@@ -27,6 +30,9 @@ class CreateMessage extends Request implements HasBody
         return '/messages';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function defaultBody(): array
     {
         return array_filter(
@@ -36,23 +42,25 @@ class CreateMessage extends Request implements HasBody
         );
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function defaultHeaders(): array
     {
+        $headers = [];
         $betas = $this->parameters['betas'] ?? [];
 
-        if (empty($betas)) {
-            return [];
+        if ($betas !== []) {
+            $headers['anthropic-beta'] = implode(',', $betas);
         }
 
-        return [
-            'anthropic-beta' => implode(',', $betas),
-        ];
+        return $headers;
     }
 
     public function createDtoFromResponse(Response $response): Message|MessageStream
     {
         return $this->parameters['stream'] ?? false
-            ? new MessageStream($response)
+            ? MessageStream::fromResponse($response)
             : Message::fromResponse($response);
     }
 }

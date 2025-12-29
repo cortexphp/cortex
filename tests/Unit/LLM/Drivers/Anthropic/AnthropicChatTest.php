@@ -65,7 +65,7 @@ test('it can stream', function (): void {
         return $carry . ($chunk->message->content ?? '');
     }, '');
 
-    expect($output)->toBe('Hello! I\'m doing well, thank you for asking. How are you doing today? Is there anything I can help you with?');
+    expect($output)->toBe("Hello! I'm doing well, thank you for asking. How are you doing today? Is there anything I can help you with?");
 });
 
 test('it can use tools', function (): void {

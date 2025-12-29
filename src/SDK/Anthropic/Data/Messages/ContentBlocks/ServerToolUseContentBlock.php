@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Cortex\SDK\Anthropic\Data\Messages;
+namespace Cortex\SDK\Anthropic\Data\Messages\ContentBlocks;
 
-final class ToolUseContentBlock
+use Cortex\SDK\Anthropic\Contracts\ContentBlock;
+
+final class ServerToolUseContentBlock implements ContentBlock
 {
-    public string $type = 'tool_use';
+    public string $type = 'server_tool_use';
 
     public function __construct(
         public string $id,

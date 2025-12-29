@@ -11,11 +11,21 @@ use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
 
 class Messages extends BaseResource
 {
+    /**
+     * Create a message or a streamed message.
+     *
+     * @param array<string, mixed> $parameters
+     */
     public function create(array $parameters): Message|MessageStream
     {
         return $this->connector->send(new CreateMessage($parameters))->dtoOrFail();
     }
 
+    /**
+     * Create a streamed message.
+     *
+     * @param array<string, mixed> $parameters
+     */
     public function stream(array $parameters): MessageStream
     {
         return $this->create([
