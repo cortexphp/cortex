@@ -207,6 +207,9 @@ class AnthropicChat extends AbstractLLM
         ];
     }
 
+    /**
+     * @param array<string, mixed> $responses
+     */
     public static function fake(
         array $responses,
         ?string $apiKey = null,

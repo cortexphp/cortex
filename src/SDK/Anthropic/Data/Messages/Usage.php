@@ -6,6 +6,10 @@ namespace Cortex\SDK\Anthropic\Data\Messages;
 
 final class Usage
 {
+    /**
+     * @param array<string, mixed>|null $cacheCreation
+     * @param array<int, mixed> $serverToolUse
+     */
     public function __construct(
         public int $inputTokens,
         public int $outputTokens,
@@ -16,6 +20,9 @@ final class Usage
         public array $serverToolUse = [],
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

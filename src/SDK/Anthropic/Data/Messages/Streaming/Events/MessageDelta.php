@@ -15,6 +15,9 @@ final class MessageDelta extends AbstractStreamEvent implements StreamEvent
         public ?string $stopSequence = null,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

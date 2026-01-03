@@ -15,6 +15,9 @@ final class ContentBlockStop extends AbstractStreamEvent implements StreamEvent
         public int $index,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

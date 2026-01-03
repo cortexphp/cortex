@@ -18,6 +18,9 @@ final class ContentBlockStart extends AbstractStreamEvent implements StreamEvent
         public ContentBlock $contentBlock,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

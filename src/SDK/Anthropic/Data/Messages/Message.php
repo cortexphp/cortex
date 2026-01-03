@@ -34,6 +34,9 @@ final class Message
         public ?Usage $usage = null,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

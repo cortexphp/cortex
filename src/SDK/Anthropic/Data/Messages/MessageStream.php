@@ -17,6 +17,9 @@ use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStart;
 
+/**
+ * @implements IteratorAggregate<int, \Cortex\SDK\Anthropic\Contracts\StreamEvent>
+ */
 final readonly class MessageStream implements IteratorAggregate
 {
     public function __construct(

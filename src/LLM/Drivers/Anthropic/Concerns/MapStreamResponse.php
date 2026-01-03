@@ -92,7 +92,7 @@ trait MapStreamResponse
                             usage: $usage,
                         ),
                     ),
-                    createdAt: $meta?->createdAt ?? new DateTimeImmutable(),
+                    createdAt: $meta->createdAt ?? new DateTimeImmutable(),
                     finishReason: $finishReason,
                     usage: $usage,
                     contentSoFar: $contentSoFar,

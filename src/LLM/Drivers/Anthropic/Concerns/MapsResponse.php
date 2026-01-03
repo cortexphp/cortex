@@ -31,8 +31,11 @@ trait MapsResponse
         $finishReason = $this->mapFinishReason($message->stopReason);
         $meta = $message->getMeta();
 
-        $toolCalls = collect($message->content)
-            ->filter(fn(object $content): bool => $content instanceof ToolUseContentBlock)
+        /** @var \Illuminate\Support\Collection<int, \Cortex\SDK\Anthropic\Contracts\ContentBlock> $contentCollection */
+        $contentCollection = collect($message->content);
+        /** @var \Illuminate\Support\Collection<int, ToolUseContentBlock> $toolUseBlocks */
+        $toolUseBlocks = $contentCollection->filter(fn(object $content): bool => $content instanceof ToolUseContentBlock);
+        $toolCalls = $toolUseBlocks
             ->map(function (ToolUseContentBlock $content): ToolCall {
                 return new ToolCall(
                     $content->id,
@@ -56,11 +59,11 @@ trait MapsResponse
                     finishReason: $finishReason,
                     usage: $usage,
                     processingTime: $meta?->processingTime,
-                    providerMetadata: $meta?->raw ?? [],
+                    providerMetadata: $meta->raw ?? [],
                 ),
                 id: $message->id,
             ),
-            createdAt: $meta?->createdAt ?? new DateTimeImmutable(),
+            createdAt: $meta->createdAt ?? new DateTimeImmutable(),
             finishReason: $finishReason,
         );
 
@@ -78,6 +81,11 @@ trait MapsResponse
         );
     }
 
+    /**
+     * @param array<int, \Cortex\SDK\Anthropic\Contracts\ContentBlock> $content
+     *
+     * @return array<int, \Cortex\LLM\Data\Messages\Content\TextContent|\Cortex\LLM\Data\Messages\Content\ReasoningContent>
+     */
     protected function mapContent(array $content): array
     {
         return collect($content)

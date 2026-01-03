@@ -22,6 +22,9 @@ final class ContentBlockDelta extends AbstractStreamEvent implements StreamEvent
         public TextDelta|InputJsonDelta|ThinkingDelta|SignatureDelta|CitationsDelta $delta,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         $delta = match ($payload['delta']['type']) {

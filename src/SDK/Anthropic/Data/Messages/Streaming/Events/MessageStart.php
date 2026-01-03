@@ -13,6 +13,9 @@ final class MessageStart extends AbstractStreamEvent implements StreamEvent
         public Message $message,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

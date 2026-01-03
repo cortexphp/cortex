@@ -10,6 +10,9 @@ final class ToolUseContentBlock implements ContentBlock
 {
     public string $type = 'tool_use';
 
+    /**
+     * @param array<string, mixed> $input
+     */
     public function __construct(
         public string $id,
         public string $name,

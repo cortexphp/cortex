@@ -10,6 +10,9 @@ final class WebSearchToolResultContentBlock implements ContentBlock
 {
     public string $type = 'web_search_tool_result';
 
+    /**
+     * @param array<int, mixed> $content
+     */
     public function __construct(
         public string $toolUseId,
         public array $content,
