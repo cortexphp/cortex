@@ -54,31 +54,39 @@ class CortexServiceProvider extends ServiceProvider
         //     ],
         // ));
 
-        // Cortex::registerAgent(new Agent(
-        //     name: 'comedian',
-        //     prompt: Cortex::prompt()
-        //         ->builder()
-        //         ->messages([
-        //             new SystemMessage('You are a comedian.'),
-        //             new UserMessage('Tell me a joke about {topic}.'),
-        //         ])
-        //         ->metadata(
-        //             provider: 'lmstudio',
-        //             model: 'gpt-oss:20b',
-        //             parameters: [
-        //                 'temperature' => 1.5,
-        //             ],
-        //             structuredOutput: Schema::object()->properties(
-        //                 Schema::string('setup')->required(),
-        //                 Schema::string('punchline')->required(),
-        //             ),
-        //         ),
-        // ));
+        Cortex::registerAgent(new Agent(
+            name: 'comedian',
+            prompt: Cortex::prompt()
+                ->builder()
+                ->messages([
+                    new SystemMessage('You are a comedian.'),
+                    new UserMessage('Tell me a joke about {topic}.'),
+                ])
+                ->metadata(
+                    // provider: 'lmstudio',
+                    // model: 'gpt-oss:20b',
+                    provider: 'anthropic',
+                    model: 'claude-haiku-4-5-20251001',
+                    parameters: [
+                        'max_tokens' => 100,
+                    ],
+                    structuredOutput: Schema::object()->properties(
+                        Schema::string('setup')->required(),
+                        Schema::string('punchline')->required(),
+                    ),
+                ),
+        ));
 
         Cortex::registerAgent(new Agent(
             name: 'generic',
             prompt: 'You are a helpful assistant.',
             llm: 'lmstudio/openai/gpt-oss-20b'
+        ));
+
+        Cortex::registerAgent(new Agent(
+            name: 'generic_anthropic',
+            prompt: 'You are a helpful assistant.',
+            llm: 'anthropic/claude-3-7-sonnet-20250219'
         ));
 
         Cortex::registerAgent(new Agent(

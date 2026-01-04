@@ -18,11 +18,13 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
+use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\SDK\Anthropic\Requests\CreateMessage;
 use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Content\ImageContent;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 
 test('it responds to messages', function (): void {
@@ -377,24 +379,48 @@ test('it can stream with tool calls', function (): void {
 
     expect($result)->toBeInstanceOf(ChatStreamResult::class);
 
-    $hasToolInputChunks = false;
-    $finalChunk = null;
+    $chunkTypes = [];
 
-    $result->each(function (ChatGenerationChunk $chunk) use (&$hasToolInputChunks, &$finalChunk): void {
+    /** @var \Cortex\LLM\Data\ChatGenerationChunk|null $toolInputEndChunk */
+    $toolInputEndChunk = null;
+    $toolCallsAccumulated = false;
+
+    $result->each(function (ChatGenerationChunk $chunk) use (&$chunkTypes, &$toolInputEndChunk, &$toolCallsAccumulated): void {
         expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
             ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class);
 
-        if ($chunk->type === ChunkType::ToolInputStart || $chunk->type === ChunkType::ToolInputDelta) {
-            $hasToolInputChunks = true;
+        $chunkTypes[] = $chunk->type;
+
+        // Check if tool calls are being accumulated
+        if ($chunk->message->toolCalls !== null && $chunk->message->toolCalls->isNotEmpty()) {
+            $toolCallsAccumulated = true;
         }
 
-        if ($chunk->isFinal) {
-            $finalChunk = $chunk;
+        if ($chunk->type === ChunkType::ToolInputEnd) {
+            $toolInputEndChunk = $chunk;
         }
     });
 
-    expect($hasToolInputChunks)->toBeTrue('Expected at least one chunk to have tool input')
-        ->and($finalChunk)->not->toBeNull('Expected a final chunk');
+    // Verify we have the correct chunk types for tool call streaming
+    expect($chunkTypes)->toContain(ChunkType::MessageStart)
+        ->and($chunkTypes)->toContain(ChunkType::ToolInputStart)
+        ->and($chunkTypes)->toContain(ChunkType::ToolInputDelta)
+        ->and($chunkTypes)->toContain(ChunkType::ToolInputEnd);
+
+    // Verify tool calls were accumulated during streaming
+    expect($toolCallsAccumulated)->toBeTrue('Expected tool calls to be accumulated during streaming');
+
+    // Verify the ToolInputEnd chunk has the complete tool call
+    expect($toolInputEndChunk)->not->toBeNull('Expected a ToolInputEnd chunk')
+        ->and($toolInputEndChunk->message->toolCalls)->toBeInstanceOf(ToolCallCollection::class)
+        ->and($toolInputEndChunk->message->toolCalls)->toHaveCount(1)
+        ->and($toolInputEndChunk->message->toolCalls[0])->toBeInstanceOf(ToolCall::class)
+        ->and($toolInputEndChunk->message->toolCalls[0]->id)->toBe('toolu_017cgnjBthRJC2WTaB6As9FB')
+        ->and($toolInputEndChunk->message->toolCalls[0]->function)->toBeInstanceOf(FunctionCall::class)
+        ->and($toolInputEndChunk->message->toolCalls[0]->function->name)->toBe('get_weather')
+        ->and($toolInputEndChunk->message->toolCalls[0]->function->arguments)->toBe([
+            'location' => 'Manchester, UK',
+        ]);
 });
 
 test('it can use structured output with a class', function (): void {
@@ -461,4 +487,241 @@ test('it tracks token usage', function (): void {
         ->toBeInstanceOf(Usage::class)
         ->and($result->usage->promptTokens)->toBe(13)
         ->and($result->usage->completionTokens)->toBe(30);
+});
+
+test('it formats tool messages as tool_result content blocks', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage('What is the weather?'),
+        new AssistantMessage(
+            toolCalls: new ToolCallCollection([
+                new ToolCall('tool_123', new FunctionCall('get_weather', ['location' => 'London'])),
+            ]),
+        ),
+        new ToolMessage('The weather in London is sunny and 22°C', 'tool_123'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+
+        // The third message should be the tool result
+        $toolResultMessage = $messages[2];
+
+        return $toolResultMessage['role'] === 'user'
+            && $toolResultMessage['content'][0]['type'] === 'tool_result'
+            && $toolResultMessage['content'][0]['tool_use_id'] === 'tool_123'
+            && $toolResultMessage['content'][0]['content'] === 'The weather in London is sunny and 22°C';
+    });
+});
+
+test('it formats assistant messages with tool calls as tool_use content blocks', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage('What is the weather?'),
+        new AssistantMessage(
+            content: 'Let me check the weather for you.',
+            toolCalls: new ToolCallCollection([
+                new ToolCall('tool_abc', new FunctionCall('get_weather', ['location' => 'Paris'])),
+            ]),
+        ),
+        new ToolMessage('Rainy, 15°C', 'tool_abc'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+
+        // The second message should be the assistant message with tool call
+        $assistantMessage = $messages[1];
+
+        // Should have text content and tool_use content
+        $hasTextContent = false;
+        $hasToolUse = false;
+
+        foreach ($assistantMessage['content'] as $block) {
+            if ($block['type'] === 'text' && $block['text'] === 'Let me check the weather for you.') {
+                $hasTextContent = true;
+            }
+
+            if ($block['type'] === 'tool_use'
+                && $block['id'] === 'tool_abc'
+                && $block['name'] === 'get_weather'
+                && $block['input'] === ['location' => 'Paris']) {
+                $hasToolUse = true;
+            }
+        }
+
+        return $assistantMessage['role'] === 'assistant' && $hasTextContent && $hasToolUse;
+    });
+});
+
+test('it formats assistant messages with multiple tool calls', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage('Compare weather in London and Paris'),
+        new AssistantMessage(
+            toolCalls: new ToolCallCollection([
+                new ToolCall('tool_1', new FunctionCall('get_weather', ['location' => 'London'])),
+                new ToolCall('tool_2', new FunctionCall('get_weather', ['location' => 'Paris'])),
+            ]),
+        ),
+        new ToolMessage('Sunny, 20°C', 'tool_1'),
+        new ToolMessage('Rainy, 15°C', 'tool_2'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+
+        $assistantMessage = $messages[1];
+
+        // Should have two tool_use blocks
+        $toolUseBlocks = array_filter(
+            $assistantMessage['content'],
+            fn ($block) => $block['type'] === 'tool_use',
+        );
+
+        return count($toolUseBlocks) === 2;
+    });
+});
+
+test('it formats user messages with text content', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage([
+            new TextContent('Hello, how are you?'),
+        ]),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+        $userMessage = $messages[0];
+
+        return $userMessage['role'] === 'user'
+            && $userMessage['content'][0]['type'] === 'text'
+            && $userMessage['content'][0]['text'] === 'Hello, how are you?';
+    });
+});
+
+test('it formats image content with URL', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->addFeature(ModelFeature::Vision);
+
+    $llm->invoke([
+        new UserMessage([
+            new TextContent('What is in this image?'),
+            new ImageContent('https://example.com/image.jpg'),
+        ]),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+        $userMessage = $messages[0];
+
+        $hasText = false;
+        $hasImage = false;
+
+        foreach ($userMessage['content'] as $block) {
+            if ($block['type'] === 'text' && $block['text'] === 'What is in this image?') {
+                $hasText = true;
+            }
+
+            if ($block['type'] === 'image'
+                && $block['source']['type'] === 'url'
+                && $block['source']['url'] === 'https://example.com/image.jpg') {
+                $hasImage = true;
+            }
+        }
+
+        return $hasText && $hasImage;
+    });
+});
+
+test('it formats image content with base64 data URL', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->addFeature(ModelFeature::Vision);
+
+    $base64Data = base64_encode('fake-image-data');
+    $dataUrl = "data:image/png;base64,{$base64Data}";
+
+    $llm->invoke([
+        new UserMessage([
+            new TextContent('Describe this image'),
+            new ImageContent($dataUrl),
+        ]),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request) use ($base64Data): bool {
+        $messages = $request->body()->get('messages');
+        $userMessage = $messages[0];
+
+        $hasImage = false;
+
+        foreach ($userMessage['content'] as $block) {
+            if ($block['type'] === 'image'
+                && $block['source']['type'] === 'base64'
+                && $block['source']['media_type'] === 'image/png'
+                && $block['source']['data'] === $base64Data) {
+                $hasImage = true;
+            }
+        }
+
+        return $hasImage;
+    });
+});
+
+test('it handles string content in user messages', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage('Simple string message'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+        $userMessage = $messages[0];
+
+        return $userMessage['role'] === 'user'
+            && $userMessage['content'] === 'Simple string message';
+    });
+});
+
+test('it handles assistant messages without tool calls', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage('Hello'),
+        new AssistantMessage('Hi there!'),
+        new UserMessage('How are you?'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+        $assistantMessage = $messages[1];
+
+        // Should have text content block
+        return $assistantMessage['role'] === 'assistant'
+            && $assistantMessage['content'][0]['type'] === 'text'
+            && $assistantMessage['content'][0]['text'] === 'Hi there!';
+    });
 });

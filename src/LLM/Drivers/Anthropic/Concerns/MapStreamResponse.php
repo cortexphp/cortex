@@ -6,12 +6,17 @@ namespace Cortex\LLM\Drivers\Anthropic\Concerns;
 
 use Generator;
 use DateTimeImmutable;
+use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
 use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
+use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
+use Cortex\OutputParsers\JsonOutputParser;
+use Cortex\Exceptions\OutputParserException;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\SDK\Anthropic\Contracts\StreamEvent;
 use Cortex\LLM\Data\Messages\Content\TextContent;
@@ -38,6 +43,32 @@ use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\WebSearchToolResultContentB
 trait MapStreamResponse
 {
     /**
+     * @var array<int, TextContent|ReasoningContent>
+     */
+    private array $completedContent = [];
+
+    private ?TextContent $pendingTextContent = null;
+
+    private ?ReasoningContent $pendingReasoningContent = null;
+
+    /**
+     * @var array<int, class-string<\Cortex\SDK\Anthropic\Contracts\ContentBlock>>
+     */
+    private array $contentBlockTypes = [];
+
+    /**
+     * @var array<int, ToolCall>
+     */
+    private array $completedToolCalls = [];
+
+    /**
+     * @var array{id: string, name: string, partialJson: string}|null
+     */
+    private ?array $pendingToolCall = null;
+
+    private ?int $pendingToolCallIndex = null;
+
+    /**
      * Map a streaming response to a ChatStreamResult.
      *
      * @param \Cortex\SDK\Anthropic\Data\Messages\MessageStream<\Cortex\SDK\Anthropic\Contracts\StreamEvent> $response
@@ -45,121 +76,27 @@ trait MapStreamResponse
     protected function mapStreamResponse(MessageStream $response): ChatStreamResult
     {
         return new ChatStreamResult(function () use ($response): Generator {
+            $this->resetStreamState();
+
             yield from $this->streamBuffer?->drain() ?? [];
 
-            $contentSoFar = [];
-            $currentTextContent = null;
-            $currentReasoningContent = null;
             $chatGenerationChunk = null;
-            /** @var array<int, class-string<\Cortex\SDK\Anthropic\Contracts\ContentBlock>> $contentBlocksByIndex */
-            $contentBlocksByIndex = [];
+            $messageId = null;
 
-            /** @var \Cortex\SDK\Anthropic\Contracts\StreamEvent $event */
             foreach ($response as $event) {
                 yield from $this->streamBuffer?->drain() ?? [];
 
-                $chunkType = $this->mapChunkType($event, $contentBlocksByIndex);
+                $chunkType = $this->mapChunkType($event, $this->contentBlockTypes);
 
                 if ($chunkType === null) {
                     continue;
                 }
 
-                $meta = $event->meta();
+                $messageId = $this->extractMessageId($event, $messageId);
 
-                $finishReason = $event instanceof MessageDelta
-                    ? $this->mapFinishReason($event->stopReason)
-                    : null;
+                $this->processStreamEvent($event);
 
-                // Handle ContentBlockStart - initialize new content objects
-                if ($event instanceof ContentBlockStart) {
-                    $contentBlocksByIndex[$event->index] = $event->contentBlock::class;
-
-                    if ($event->contentBlock instanceof TextContentBlock) {
-                        $currentTextContent = new TextContent($event->contentBlock->text);
-                    } elseif ($event->contentBlock instanceof ThinkingContentBlock) {
-                        $currentReasoningContent = new ReasoningContent(
-                            $event->contentBlock->signature,
-                            $event->contentBlock->thinking,
-                        );
-                    } elseif ($event->contentBlock instanceof RedactedThinkingContentBlock) {
-                        // For redacted thinking, we might use the data field as id
-                        $currentReasoningContent = new ReasoningContent(
-                            $event->contentBlock->data,
-                            $event->contentBlock->text,
-                        );
-                    }
-                }
-
-                // Handle ContentBlockDelta - append incremental content
-                if ($event instanceof ContentBlockDelta) {
-                    if ($event->delta instanceof TextDelta && $currentTextContent !== null) {
-                        $currentTextContent = $currentTextContent->append($event->delta->text);
-                    } elseif ($event->delta instanceof ThinkingDelta && $currentReasoningContent !== null) {
-                        $currentReasoningContent = $currentReasoningContent->append($event->delta->thinking);
-                    } elseif ($event->delta instanceof SignatureDelta && $currentReasoningContent !== null) {
-                        // Update the ID if signature delta comes after content block start
-                        $currentReasoningContent = new ReasoningContent(
-                            $event->delta->signature,
-                            $currentReasoningContent->reasoning,
-                        );
-                    }
-                }
-
-                // Handle ContentBlockStop - finalize and add to contentSoFar
-                if ($event instanceof ContentBlockStop) {
-                    if ($currentTextContent !== null) {
-                        $contentSoFar[] = $currentTextContent;
-                        $currentTextContent = null;
-                    } elseif ($currentReasoningContent !== null) {
-                        $contentSoFar[] = $currentReasoningContent;
-                        $currentReasoningContent = null;
-                    }
-                }
-
-                // Build current contentSoFar array including partial content being built
-                // Clone content objects to avoid mutating references in previous chunks
-                $currentContentSoFar = [...$contentSoFar];
-
-                if ($currentTextContent !== null) {
-                    $currentContentSoFar[] = new TextContent($currentTextContent->text);
-                } elseif ($currentReasoningContent !== null) {
-                    $currentContentSoFar[] = new ReasoningContent($currentReasoningContent->id, $currentReasoningContent->reasoning);
-                }
-
-                $id = $event instanceof MessageStart
-                    ? $event->message->id
-                    : ($id ?? null);
-
-                $usage = $event instanceof MessageDelta
-                    ? $this->mapUsage($event->cumulativeUsage)
-                    : null;
-
-                $chatGenerationChunk = new ChatGenerationChunk(
-                    type: $chunkType,
-                    id: $id,
-                    message: new AssistantMessage(
-                        content: $event instanceof ContentBlockDelta
-                            ? ($event->delta instanceof TextDelta
-                                ? $event->delta->text
-                                : null)
-                            : null,
-                        // toolCalls: $accumulatedToolCallsSoFar ?? null,
-                        metadata: new ResponseMetadata(
-                            id: $id,
-                            model: $this->model,
-                            provider: $this->modelProvider,
-                            finishReason: $finishReason,
-                            usage: $usage,
-                        ),
-                    ),
-                    createdAt: $meta->createdAt ?? new DateTimeImmutable(),
-                    finishReason: $finishReason,
-                    usage: $usage,
-                    contentSoFar: $currentContentSoFar,
-                    isFinal: $usage !== null,
-                    rawChunk: $this->includeRaw ? $event->raw() : null,
-                );
-
+                $chatGenerationChunk = $this->buildChunk($event, $chunkType, $messageId);
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
 
                 $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
@@ -175,50 +112,270 @@ trait MapStreamResponse
         });
     }
 
+    private function resetStreamState(): void
+    {
+        $this->completedContent = [];
+        $this->pendingTextContent = null;
+        $this->pendingReasoningContent = null;
+        $this->contentBlockTypes = [];
+        $this->completedToolCalls = [];
+        $this->pendingToolCall = null;
+        $this->pendingToolCallIndex = null;
+    }
+
+    private function processStreamEvent(StreamEvent $event): void
+    {
+        match (true) {
+            $event instanceof ContentBlockStart => $this->handleContentBlockStart($event),
+            $event instanceof ContentBlockDelta => $this->handleContentBlockDelta($event),
+            $event instanceof ContentBlockStop => $this->handleContentBlockStop($event),
+            default => null,
+        };
+    }
+
+    private function handleContentBlockStart(ContentBlockStart $event): void
+    {
+        $this->contentBlockTypes[$event->index] = $event->contentBlock::class;
+
+        match (true) {
+            $event->contentBlock instanceof TextContentBlock => $this->pendingTextContent = new TextContent($event->contentBlock->text),
+            $event->contentBlock instanceof ThinkingContentBlock => $this->pendingReasoningContent = new ReasoningContent(
+                $event->contentBlock->signature,
+                $event->contentBlock->thinking,
+            ),
+            $event->contentBlock instanceof RedactedThinkingContentBlock => $this->pendingReasoningContent = new ReasoningContent(
+                $event->contentBlock->data,
+                $event->contentBlock->text,
+            ),
+            $event->contentBlock instanceof ToolUseContentBlock => $this->startToolCall($event),
+            default => null,
+        };
+    }
+
+    private function startToolCall(ContentBlockStart $event): void
+    {
+        /** @var ToolUseContentBlock $contentBlock */
+        $contentBlock = $event->contentBlock;
+
+        $this->pendingToolCall = [
+            'id' => $contentBlock->id,
+            'name' => $contentBlock->name,
+            'partialJson' => '',
+        ];
+        $this->pendingToolCallIndex = $event->index;
+    }
+
+    private function handleContentBlockDelta(ContentBlockDelta $event): void
+    {
+        match (true) {
+            $event->delta instanceof TextDelta && $this->pendingTextContent !== null => $this->pendingTextContent = $this->pendingTextContent->append($event->delta->text),
+            $event->delta instanceof ThinkingDelta && $this->pendingReasoningContent !== null => $this->pendingReasoningContent = $this->pendingReasoningContent->append($event->delta->thinking),
+            $event->delta instanceof SignatureDelta && $this->pendingReasoningContent !== null => $this->pendingReasoningContent = new ReasoningContent(
+                $event->delta->signature,
+                $this->pendingReasoningContent->reasoning,
+            ),
+            $event->delta instanceof InputJsonDelta && $this->pendingToolCall !== null => $this->pendingToolCall['partialJson'] .= $event->delta->partialJson,
+            default => null,
+        };
+    }
+
+    private function handleContentBlockStop(ContentBlockStop $event): void
+    {
+        if ($this->pendingTextContent !== null) {
+            $this->completedContent[] = $this->pendingTextContent;
+            $this->pendingTextContent = null;
+
+            return;
+        }
+
+        if ($this->pendingReasoningContent !== null) {
+            $this->completedContent[] = $this->pendingReasoningContent;
+            $this->pendingReasoningContent = null;
+
+            return;
+        }
+
+        if ($this->pendingToolCall !== null && $this->pendingToolCallIndex === $event->index) {
+            $this->finalizeToolCall();
+        }
+    }
+
+    private function finalizeToolCall(): void
+    {
+        if ($this->pendingToolCall === null) {
+            return;
+        }
+
+        $this->completedToolCalls[] = new ToolCall(
+            $this->pendingToolCall['id'],
+            new FunctionCall(
+                $this->pendingToolCall['name'],
+                $this->parseJsonSafely($this->pendingToolCall['partialJson']),
+            ),
+        );
+
+        $this->pendingToolCall = null;
+        $this->pendingToolCallIndex = null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function parseJsonSafely(string $json): array
+    {
+        if ($json === '') {
+            return [];
+        }
+
+        try {
+            return new JsonOutputParser()->parse($json);
+        } catch (OutputParserException) {
+            return [];
+        }
+    }
+
+    private function extractMessageId(StreamEvent $event, ?string $currentId): ?string
+    {
+        return $event instanceof MessageStart
+            ? $event->message->id
+            : $currentId;
+    }
+
+    /**
+     * @return array<int, TextContent|ReasoningContent>
+     */
+    private function buildContentSnapshot(): array
+    {
+        $snapshot = [...$this->completedContent];
+
+        if ($this->pendingTextContent !== null) {
+            $snapshot[] = new TextContent($this->pendingTextContent->text);
+        } elseif ($this->pendingReasoningContent !== null) {
+            $snapshot[] = new ReasoningContent(
+                $this->pendingReasoningContent->id,
+                $this->pendingReasoningContent->reasoning,
+            );
+        }
+
+        return $snapshot;
+    }
+
+    private function buildToolCallCollection(): ?ToolCallCollection
+    {
+        $toolCalls = [...$this->completedToolCalls];
+
+        if ($this->pendingToolCall !== null) {
+            $toolCalls[] = new ToolCall(
+                $this->pendingToolCall['id'],
+                new FunctionCall(
+                    $this->pendingToolCall['name'],
+                    $this->parseJsonSafely($this->pendingToolCall['partialJson']),
+                ),
+            );
+        }
+
+        return $toolCalls !== [] ? new ToolCallCollection($toolCalls) : null;
+    }
+
+    private function extractTextDelta(StreamEvent $event): ?string
+    {
+        if (! $event instanceof ContentBlockDelta) {
+            return null;
+        }
+
+        return $event->delta instanceof TextDelta
+            ? $event->delta->text
+            : null;
+    }
+
+    private function buildChunk(
+        StreamEvent $event,
+        ChunkType $chunkType,
+        ?string $messageId,
+    ): ChatGenerationChunk {
+        $finishReason = $event instanceof MessageDelta
+            ? $this->mapFinishReason($event->stopReason)
+            : null;
+
+        $usage = $event instanceof MessageDelta
+            ? $this->mapUsage($event->cumulativeUsage)
+            : null;
+
+        $meta = $event->meta();
+
+        return new ChatGenerationChunk(
+            type: $chunkType,
+            id: $messageId,
+            message: new AssistantMessage(
+                content: $this->extractTextDelta($event),
+                toolCalls: $this->buildToolCallCollection(),
+                metadata: new ResponseMetadata(
+                    id: $messageId,
+                    model: $this->model,
+                    provider: $this->modelProvider,
+                    finishReason: $finishReason,
+                    usage: $usage,
+                    processingTime: $meta?->processingTime,
+                    providerMetadata: $meta?->raw ?? [],
+                ),
+            ),
+            createdAt: $meta?->createdAt ?? new DateTimeImmutable(),
+            finishReason: $finishReason,
+            usage: $usage,
+            contentSoFar: $this->buildContentSnapshot(),
+            isFinal: $usage !== null,
+            rawChunk: $this->includeRaw ? $event->raw() : null,
+        );
+    }
+
     /**
      * @param array<int, class-string<\Cortex\SDK\Anthropic\Contracts\ContentBlock>> $contentBlocksByIndex
      */
     protected function mapChunkType(StreamEvent $event, array $contentBlocksByIndex = []): ?ChunkType
     {
-        if ($event instanceof MessageStart) {
-            return ChunkType::MessageStart;
-        }
+        return match (true) {
+            $event instanceof MessageStart => ChunkType::MessageStart,
+            $event instanceof MessageStop => null,
+            $event instanceof ContentBlockStart => $this->mapContentBlockStartType($event),
+            $event instanceof ContentBlockDelta => $this->mapContentBlockDeltaType($event),
+            $event instanceof ContentBlockStop => $this->mapContentBlockStopType($event, $contentBlocksByIndex),
+            default => ChunkType::Custom,
+        };
+    }
 
-        if ($event instanceof MessageStop) {
-            return null;
-        }
+    private function mapContentBlockStartType(ContentBlockStart $event): ?ChunkType
+    {
+        return match ($event->contentBlock::class) {
+            TextContentBlock::class => ChunkType::TextStart,
+            ThinkingContentBlock::class, RedactedThinkingContentBlock::class => ChunkType::ReasoningStart,
+            ToolUseContentBlock::class => ChunkType::ToolInputStart,
+            default => null,
+        };
+    }
 
-        if ($event instanceof ContentBlockStart) {
-            return match ($event->contentBlock::class) {
-                TextContentBlock::class => ChunkType::TextStart,
-                ThinkingContentBlock::class => ChunkType::ReasoningStart,
-                RedactedThinkingContentBlock::class => ChunkType::ReasoningStart,
-                ToolUseContentBlock::class => ChunkType::ToolInputStart,
-                default => null,
-            };
-        }
+    private function mapContentBlockDeltaType(ContentBlockDelta $event): ?ChunkType
+    {
+        return match ($event->delta::class) {
+            TextDelta::class => ChunkType::TextDelta,
+            ThinkingDelta::class => ChunkType::ReasoningDelta,
+            InputJsonDelta::class => ChunkType::ToolInputDelta,
+            default => null,
+        };
+    }
 
-        if ($event instanceof ContentBlockDelta) {
-            return match ($event->delta::class) {
-                TextDelta::class => ChunkType::TextDelta,
-                ThinkingDelta::class => ChunkType::ReasoningDelta,
-                InputJsonDelta::class => ChunkType::ToolInputDelta,
-                default => null,
-            };
-        }
+    /**
+     * @param array<int, class-string<\Cortex\SDK\Anthropic\Contracts\ContentBlock>> $contentBlocksByIndex
+     */
+    private function mapContentBlockStopType(ContentBlockStop $event, array $contentBlocksByIndex): ChunkType
+    {
+        $contentBlockClass = $contentBlocksByIndex[$event->index] ?? null;
 
-        if ($event instanceof ContentBlockStop) {
-            $contentBlockClass = $contentBlocksByIndex[$event->index] ?? null;
-
-            return match ($contentBlockClass) {
-                TextContentBlock::class => ChunkType::TextEnd,
-                ThinkingContentBlock::class, RedactedThinkingContentBlock::class => ChunkType::ReasoningEnd,
-                ToolUseContentBlock::class => ChunkType::ToolInputEnd,
-                WebSearchToolResultContentBlock::class, ServerToolUseContentBlock::class => ChunkType::ToolOutputEnd,
-                default => ChunkType::TextEnd,
-            };
-        }
-
-        return ChunkType::Custom;
+        return match ($contentBlockClass) {
+            TextContentBlock::class => ChunkType::TextEnd,
+            ThinkingContentBlock::class, RedactedThinkingContentBlock::class => ChunkType::ReasoningEnd,
+            ToolUseContentBlock::class => ChunkType::ToolInputEnd,
+            WebSearchToolResultContentBlock::class, ServerToolUseContentBlock::class => ChunkType::ToolOutputEnd,
+            default => ChunkType::TextEnd,
+        };
     }
 }

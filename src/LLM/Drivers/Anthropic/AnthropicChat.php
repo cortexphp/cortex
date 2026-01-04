@@ -6,25 +6,21 @@ namespace Cortex\LLM\Drivers\Anthropic;
 
 use Throwable;
 use Cortex\LLM\AbstractLLM;
-use Illuminate\Support\Arr;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
-use Cortex\LLM\Enums\MessageRole;
 use Cortex\Exceptions\LLMException;
 use Cortex\SDK\Anthropic\Anthropic;
 use Cortex\LLM\Data\ChatStreamResult;
-use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\SystemMessage;
-use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
-use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Drivers\Anthropic\Concerns\MapsUsage;
+use Cortex\LLM\Drivers\Anthropic\Concerns\MapsMessages;
 use Cortex\LLM\Drivers\Anthropic\Concerns\MapsResponse;
 use Cortex\LLM\Drivers\Anthropic\Concerns\MapsFinishReason;
 use Cortex\LLM\Drivers\Anthropic\Concerns\MapStreamResponse;
@@ -32,6 +28,7 @@ use Cortex\LLM\Drivers\Anthropic\Concerns\MapStreamResponse;
 class AnthropicChat extends AbstractLLM
 {
     use MapsUsage;
+    use MapsMessages;
     use MapsResponse;
     use MapsFinishReason;
     use MapStreamResponse;
@@ -65,7 +62,7 @@ class AnthropicChat extends AbstractLLM
 
         $params = $this->buildParams([
             ...$additionalParameters,
-            'messages' => static::mapMessagesForInput($nonSystemMessages),
+            'messages' => $this->mapMessagesForInput($nonSystemMessages),
         ]);
 
         /** @var \Cortex\LLM\Data\Messages\SystemMessage|null $systemMessage */
@@ -89,73 +86,6 @@ class AnthropicChat extends AbstractLLM
     }
 
     /**
-     * Take the given messages and format them for the OpenAI API.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    protected static function mapMessagesForInput(MessageCollection $messages): array
-    {
-        return $messages
-            ->map(function (Message $message) {
-                if ($message instanceof ToolMessage) {
-                    return [
-                        'role' => MessageRole::User->value,
-                        'content' => [
-                            [
-                                'type' => 'tool_use',
-                                'tool_use_id' => $message->id,
-                                'content' => $message->content,
-                            ],
-                        ],
-                    ];
-                }
-
-                if ($message instanceof AssistantMessage && $message->toolCalls?->isNotEmpty()) {
-                    $formattedMessage = $message->toArray();
-
-                    // Ensure the function arguments are encoded as a string
-                    foreach ($message->toolCalls as $index => $toolCall) {
-                        Arr::set(
-                            $formattedMessage,
-                            'tool_calls.' . $index . '.function.arguments',
-                            json_encode($toolCall->function->arguments),
-                        );
-                    }
-
-                    return $formattedMessage;
-                }
-
-                $formattedMessage = $message->toArray();
-
-                if (isset($formattedMessage['content']) && is_array($formattedMessage['content'])) {
-                    $formattedMessage['content'] = array_map(function (mixed $content) {
-                        return match (true) {
-                            $content instanceof TextContent => [
-                                'type' => 'text',
-                                'text' => $content->text,
-                            ],
-                            // $content instanceof ImageContent => [
-                            //     'type' => 'image_url',
-                            //     'image_url' => [
-                            //         'url' => $content->urlOrBase64,
-                            //     ],
-                            // ],
-                            // $content instanceof DocumentContent => [
-                            //     'type' => 'document',
-                            //     'document' => $content->data,
-                            // ],
-                            default => $content,
-                        };
-                    }, $formattedMessage['content']);
-                }
-
-                return $formattedMessage;
-            })
-            ->values()
-            ->toArray();
-    }
-
-    /**
      * @param array<string, mixed> $additionalParameters
      *
      * @return array<string, mixed>
@@ -168,6 +98,14 @@ class AnthropicChat extends AbstractLLM
 
         if ($this->structuredOutputConfig !== null) {
             $this->structuredOutputMode = StructuredOutputMode::Tool;
+            $params['betas'] ??= [];
+            $params['betas'][] = 'structured-outputs-2025-11-13';
+
+            $params['output_format'] = [
+                'type' => 'json_schema',
+                'schema' => $this->structuredOutputConfig->schema->additionalProperties(false)->toArray(),
+            ];
+
         } elseif ($this->forceJsonOutput) {
             $this->structuredOutputMode = StructuredOutputMode::Json;
         }
@@ -200,11 +138,17 @@ class AnthropicChat extends AbstractLLM
                 ->toArray();
         }
 
-        return [
+        $finalParams = [
             ...$params,
             ...$this->parameters,
             ...$additionalParameters,
         ];
+
+        if (! isset($finalParams['max_tokens'])) {
+            throw new LLMException('`max_tokens` parameter is required for Anthropic.');
+        }
+
+        return $finalParams;
     }
 
     /**

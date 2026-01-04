@@ -18,7 +18,9 @@ class Messages extends BaseResource
      */
     public function create(array $parameters): Message|MessageStream
     {
-        return $this->connector->send(new CreateMessage($parameters))->dtoOrFail();
+        $response = $this->connector->send(new CreateMessage($parameters));
+
+        return $response->throw()->dtoOrFail();
     }
 
     /**
