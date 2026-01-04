@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\LLM\Drivers\Anthropic;
 
-use Cortex\Cortex;
 use Cortex\LLM\Data\Usage;
 use Cortex\Attributes\Tool;
-use Cortex\Tools\SchemaTool;
 use Cortex\JsonSchema\Schema;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\FunctionCall;
+use Saloon\Http\Faking\MockClient;
 use Cortex\LLM\Data\ChatGeneration;
 use Saloon\Http\Faking\MockResponse;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -19,13 +19,11 @@ use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\UserMessage;
-use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\SDK\Anthropic\Requests\CreateMessage;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
-use Anthropic\Responses\Messages\CreateStreamedResponse as ChatCreateStreamedResponse;
 
 test('it responds to messages', function (): void {
     $llm = AnthropicChat::fake([
@@ -143,6 +141,73 @@ test('it can stream with reasoning content', function (): void {
         ->and($finalChunk->contentSoFar[1])->toBeInstanceOf(TextContent::class);
 });
 
+test('it emits correct chunk types for content block end events', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/thinking-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->stream([
+        new UserMessage('What is the mass of the Moon?'),
+    ]);
+
+    expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
+
+    $chunkTypes = [];
+
+    foreach ($chunks as $chunk) {
+        $chunkTypes[] = $chunk->type;
+    }
+
+    // Verify we have the correct sequence of chunk types
+    // The thinking-streamed fixture has: thinking block (index 0) then text block (index 1)
+    expect($chunkTypes)->toContain(ChunkType::MessageStart)
+        ->and($chunkTypes)->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->toContain(ChunkType::ReasoningEnd)
+        ->and($chunkTypes)->toContain(ChunkType::TextStart)
+        ->and($chunkTypes)->toContain(ChunkType::TextDelta)
+        ->and($chunkTypes)->toContain(ChunkType::TextEnd);
+
+    // Verify the order: ReasoningEnd should come before TextStart
+    $reasoningEndIndex = array_search(ChunkType::ReasoningEnd, $chunkTypes, true);
+    $textStartIndex = array_search(ChunkType::TextStart, $chunkTypes, true);
+
+    expect($reasoningEndIndex)->toBeLessThan($textStartIndex);
+});
+
+test('it emits TextEnd for text-only streaming', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->stream([
+        new UserMessage('Hello, how are you?'),
+    ]);
+
+    expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
+
+    $chunkTypes = [];
+
+    foreach ($chunks as $chunk) {
+        $chunkTypes[] = $chunk->type;
+    }
+
+    // Verify we have the correct chunk types for text-only streaming
+    expect($chunkTypes)->toContain(ChunkType::MessageStart)
+        ->and($chunkTypes)->toContain(ChunkType::TextStart)
+        ->and($chunkTypes)->toContain(ChunkType::TextDelta)
+        ->and($chunkTypes)->toContain(ChunkType::TextEnd);
+
+    // Verify we don't have any reasoning chunk types
+    expect($chunkTypes)->not->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningEnd);
+});
+
 test('it tracks contentSoFar incrementally during streaming', function (): void {
     $llm = AnthropicChat::fake([
         CreateMessage::class => MockResponse::fixture('anthropic/messages/simple-streamed'),
@@ -247,64 +312,27 @@ test('it can use structured output', function (): void {
     ]);
 });
 
-test('it can use structured output using the schema tool', function (): void {
-    $llm = AnthropicChat::fake([
-        CreateMessage::class => MockResponse::fixture('anthropic/messages/structured-output-tool-use'),
-    ]);
-
-    $llm->addFeature(ModelFeature::ToolCalling);
-
-    $schema = Schema::object('Person')->properties(
-        Schema::string('name'),
-        Schema::integer('age'),
-    );
-
-    $llm->withStructuredOutput($schema, outputMode: StructuredOutputMode::Tool);
-
-    $result = $llm->withMaxTokens(1024)->invoke([
-        new UserMessage('Tell me about a person'),
-    ]);
-
-    expect($result->parsedOutput)
-        ->toBe([
-            'name' => 'John Smith',
-            'age' => 35,
-        ]);
-
-    expect($result->generation->message->content)
-        ->toBeArray()
-        ->toContainOnlyInstancesOf(TextContent::class);
-
-    expect($result->generation->message->toolCalls)
-        ->toBeInstanceOf(ToolCallCollection::class)
-        ->and($result->generation->message->toolCalls)
-        ->toHaveCount(1)
-        ->and($result->generation->message->toolCalls[0])
-        ->toBeInstanceOf(ToolCall::class)
-        ->and($result->generation->message->toolCalls[0]->function)
-        ->toBeInstanceOf(FunctionCall::class)
-        ->and($result->generation->message->toolCalls[0]->function->name)
-        ->toBe(SchemaTool::NAME);
-})->skip();
-
 test('it can stream with structured output', function (): void {
     $llm = AnthropicChat::fake([
-        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/anthropic/chat-stream-json.txt', 'r')),
-    ], 'claude-3-5-sonnet-20241022');
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/structured-output-streamed'),
+    ]);
 
     $llm->addFeature(ModelFeature::StructuredOutput);
     $llm->withStreaming();
 
-    class AnthropicJoke
-    {
-        public function __construct(
-            public ?string $setup = null,
-            public ?string $punchline = null,
-        ) {}
-    }
+    $llm->withStructuredOutput(
+        Schema::object()
+            ->properties(
+                Schema::string('name')->required(),
+                Schema::string('email')->required(),
+                Schema::string('plan_interest')->required(),
+                Schema::boolean('demo_requested')->required(),
+            )
+            ->additionalProperties(false),
+    );
 
-    $result = $llm->withStructuredOutput(AnthropicJoke::class)->invoke([
-        new UserMessage('Tell me a joke about dogs'),
+    $result = $llm->invoke([
+        new UserMessage('Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan and wants to schedule a demo for next Tuesday at 2pm.'),
     ]);
 
     expect($result)->toBeInstanceOf(ChatStreamResult::class);
@@ -316,227 +344,113 @@ test('it can stream with structured output', function (): void {
 
         // Check if this chunk has the parsed output we expect
         if ($chunk->isFinal) {
-            expect($chunk->parsedOutput->setup)->toBe('Why did the dog sit in the shade?')
-                ->and($chunk->parsedOutput->punchline)->toBe("Because he didn't want to be a hot dog!");
+            expect($chunk->parsedOutput)->toBe([
+                'name' => 'John Smith',
+                'email' => 'john@example.com',
+                'plan_interest' => 'Enterprise',
+                'demo_requested' => true,
+            ]);
 
             $hasValidParsedOutput = true;
         }
     });
 
     expect($hasValidParsedOutput)->toBeTrue('Expected at least one chunk to have valid parsed output');
-
-    /** @var \Anthropic\Testing\ClientFake $client */
-    $client = $llm->getClient();
-
-    $client->messages()->assertSent(function (string $method, array $parameters): bool {
-        return $parameters['model'] === 'claude-3-5-sonnet-20241022'
-            && $parameters['messages'][0]['role'] === 'user'
-            && $parameters['messages'][0]['content'] === 'Tell me a joke about dogs';
-    });
-})->skip();
+});
 
 test('it can stream with tool calls', function (): void {
     $llm = AnthropicChat::fake([
-        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/anthropic/chat-stream-tool-calls.txt', 'r')),
-    ], 'claude-3-5-sonnet-20241022');
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use-streamed'),
+    ]);
 
     $llm->addFeature(ModelFeature::ToolCalling);
     $llm->withStreaming();
 
     $llm->withTools([
-        #[Tool(name: 'multiply', description: 'Multiply two numbers')]
-        fn(int $x, int $y): int => $x * $y,
+        #[Tool(name: 'get_weather', description: 'Get the current weather in a given location')]
+        fn(string $location): string => sprintf('The weather in %s is raining', $location),
     ]);
 
     $result = $llm->invoke([
-        new UserMessage('What is 3 times 4?'),
+        new UserMessage('What is the weather in Manchester?'),
     ]);
 
     expect($result)->toBeInstanceOf(ChatStreamResult::class);
 
-    $hasToolCalls = false;
-    $toolCallsAccumulated = false;
+    $hasToolInputChunks = false;
+    $finalChunk = null;
 
-    $result->each(function (ChatGenerationChunk $chunk) use (&$hasToolCalls, &$toolCallsAccumulated): void {
+    $result->each(function (ChatGenerationChunk $chunk) use (&$hasToolInputChunks, &$finalChunk): void {
         expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
             ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class);
 
-        // Check if we have tool calls in any chunk
-        if ($chunk->message->toolCalls?->isNotEmpty()) {
-            $hasToolCalls = true;
+        if ($chunk->type === ChunkType::ToolInputStart || $chunk->type === ChunkType::ToolInputDelta) {
+            $hasToolInputChunks = true;
+        }
 
-            // Check if tool calls are properly accumulated
-            if ($chunk->isFinal) {
-                expect($chunk->message->toolCalls)
-                    ->toBeInstanceOf(ToolCallCollection::class)
-                    ->and($chunk->message->toolCalls)
-                    ->toHaveCount(1)
-                    ->and($chunk->message->toolCalls[0])
-                    ->toBeInstanceOf(ToolCall::class)
-                    ->and($chunk->message->toolCalls[0]->id)
-                    ->toBe('call_multiply_123')
-                    ->and($chunk->message->toolCalls[0]->function)
-                    ->toBeInstanceOf(FunctionCall::class)
-                    ->and($chunk->message->toolCalls[0]->function->name)
-                    ->toBe('multiply')
-                    ->and($chunk->message->toolCalls[0]->function->arguments)
-                    ->toBe([
-                        'x' => 3,
-                        'y' => 4,
-                    ]);
-
-                $toolCallsAccumulated = true;
-            }
+        if ($chunk->isFinal) {
+            $finalChunk = $chunk;
         }
     });
 
-    expect($hasToolCalls)->toBeTrue('Expected at least one chunk to have tool calls')
-        ->and($toolCallsAccumulated)->toBeTrue('Expected final chunk to have complete tool call data');
+    expect($hasToolInputChunks)->toBeTrue('Expected at least one chunk to have tool input')
+        ->and($finalChunk)->not->toBeNull('Expected a final chunk');
+});
 
-    /** @var \Anthropic\Testing\ClientFake $client */
-    $client = $llm->getClient();
-
-    $client->messages()->assertSent(function (string $method, array $parameters): bool {
-        return $parameters['model'] === 'claude-3-5-sonnet-20241022'
-            && $parameters['messages'][0]['role'] === 'user'
-            && $parameters['messages'][0]['content'] === 'What is 3 times 4?'
-            && $parameters['tools'][0]['type'] === 'custom'
-            && $parameters['tools'][0]['name'] === 'multiply';
-    });
-})->skip();
-
-test('it can use structured output with an enum', function (): void {
+test('it can use structured output with a class', function (): void {
+    // structured-output.json returns:
+    // {"name":"John Smith","email":"john@example.com","plan_interest":"Enterprise","demo_requested":true}
     $llm = AnthropicChat::fake([
-        createAnthropicResponse([
-            'content' => [
-                [
-                    'type' => 'text',
-                    'text' => '{"AnthropicSentiment":"positive"}',
-                ],
-            ],
-        ]),
-        createAnthropicResponse([
-            'content' => [
-                [
-                    'type' => 'text',
-                    'text' => '{"AnthropicSentiment":"neutral"}',
-                ],
-            ],
-        ]),
-        createAnthropicResponse([
-            'content' => [
-                [
-                    'type' => 'text',
-                    'text' => '{"AnthropicSentiment":"negative"}',
-                ],
-            ],
-        ]),
-        createAnthropicResponse([
-            'content' => [
-                [
-                    'type' => 'text',
-                    'text' => '{"AnthropicSentiment":"neutral"}',
-                ],
-            ],
-        ]),
-    ], 'claude-3-5-sonnet-20241022');
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/structured-output'),
+    ]);
 
     $llm->addFeature(ModelFeature::StructuredOutput);
 
-    enum AnthropicSentiment: string
+    class AnthropicProspect
     {
-        case Positive = 'positive';
-        case Negative = 'negative';
-        case Neutral = 'neutral';
+        public function __construct(
+            public string $name,
+            public string $email,
+            public string $plan_interest,
+            public bool $demo_requested,
+        ) {}
     }
 
-    $llm->withStructuredOutput(AnthropicSentiment::class);
+    $llm->withStructuredOutput(AnthropicProspect::class);
 
-    expect($llm->invoke('Analyze the sentiment of this text: This pizza is awesome')->parsedOutput)
-        ->toBe(AnthropicSentiment::Positive);
-
-    expect($llm->invoke('Analyze the sentiment of this text: This pizza is okay')->parsedOutput)
-        ->toBe(AnthropicSentiment::Neutral);
-
-    expect($llm->invoke('Analyze the sentiment of this text: This pizza is terrible')->parsedOutput)
-        ->toBe(AnthropicSentiment::Negative);
-
-    $getSentiment = Cortex::prompt('Analyze the sentiment of this text: {input}')->llm($llm);
-
-    $result = $getSentiment->invoke('This pizza is average');
+    $result = $llm->invoke('Extract the key information from this email');
 
     expect($result)->toBeInstanceOf(ChatResult::class)
-        ->and($result->parsedOutput)->toBe(AnthropicSentiment::Neutral);
-})->skip();
-
-test('it can force json output', function (): void {
-    $response = createAnthropicResponse([
-        'content' => [
-            [
-                'type' => 'text',
-                'text' => '{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}',
-            ],
-        ],
-    ]);
-
-    $llm = AnthropicChat::fake([
-        $response,
-    ], 'claude-3-5-sonnet-20241022');
-
-    $llm->addFeature(ModelFeature::JsonOutput);
-    $llm->forceJsonOutput();
-
-    $result = $llm->invoke([
-        new UserMessage('Tell me a joke'),
-    ]);
-
-    expect($result->generation->message->content)
-        ->toBeArray()
-        ->toContainOnlyInstancesOf(TextContent::class)
-        ->and($result->generation->message->content[0]->text)
-        ->toBe('{"setup":"Why did the scarecrow win an award?","punchline":"Because he was outstanding in his field!"}');
-})->skip();
+        ->and($result->parsedOutput)->toBeInstanceOf(AnthropicProspect::class)
+        ->and($result->parsedOutput->name)->toBe('John Smith')
+        ->and($result->parsedOutput->email)->toBe('john@example.com')
+        ->and($result->parsedOutput->plan_interest)->toBe('Enterprise')
+        ->and($result->parsedOutput->demo_requested)->toBeTrue();
+});
 
 test('it can set temperature and max tokens', function (): void {
     $llm = AnthropicChat::fake([
-        createAnthropicResponse([
-            'content' => [
-                [
-                    'type' => 'text',
-                    'text' => 'Hello!',
-                ],
-            ],
-        ]),
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
     ]);
 
-    $llm->withTemperature(0.7)->withMaxTokens(100)->invoke([
+    $result = $llm->withTemperature(0.7)->withMaxTokens(100)->invoke([
         new UserMessage('Hello'),
     ]);
 
-    /** @var \Anthropic\Testing\ClientFake $client */
-    $client = $llm->getClient();
+    // Verify the request completes successfully with the configured parameters
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($result->generation->message->content)->toBeArray()
+        ->toContainOnlyInstancesOf(TextContent::class);
 
-    $client->messages()->assertSent(function (string $method, array $parameters): bool {
-        return $parameters['temperature'] === 0.7 && $parameters['max_tokens'] === 100;
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        return $request->body()->get('temperature') === 0.7 && $request->body()->get('max_tokens') === 100;
     });
-})->skip();
+});
 
 test('it tracks token usage', function (): void {
-    $response = createAnthropicResponse([
-        'usage' => [
-            'input_tokens' => 10,
-            'output_tokens' => 20,
-        ],
-        'content' => [
-            [
-                'type' => 'text',
-                'text' => 'Hello!',
-            ],
-        ],
-    ]);
-
+    // The simple.json fixture includes usage: input_tokens: 13, output_tokens: 30
     $llm = AnthropicChat::fake([
-        $response,
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
     ]);
 
     $result = $llm->invoke([
@@ -545,6 +459,6 @@ test('it tracks token usage', function (): void {
 
     expect($result->usage)
         ->toBeInstanceOf(Usage::class)
-        ->and($result->usage->promptTokens)->toBe(10)
-        ->and($result->usage->completionTokens)->toBe(20);
-})->skip();
+        ->and($result->usage->promptTokens)->toBe(13)
+        ->and($result->usage->completionTokens)->toBe(30);
+});

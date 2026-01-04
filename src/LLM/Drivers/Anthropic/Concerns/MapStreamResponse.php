@@ -7,6 +7,8 @@ namespace Cortex\LLM\Drivers\Anthropic\Concerns;
 use Generator;
 use DateTimeImmutable;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\Events\ChatModelStream;
+use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -28,7 +30,9 @@ use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStop;
 use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ThinkingContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStart;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ServerToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\RedactedThinkingContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\WebSearchToolResultContentBlock;
 
 /** @mixin \Cortex\LLM\Drivers\Anthropic\AnthropicChat */
 trait MapStreamResponse
@@ -46,12 +50,15 @@ trait MapStreamResponse
             $contentSoFar = [];
             $currentTextContent = null;
             $currentReasoningContent = null;
+            $chatGenerationChunk = null;
+            /** @var array<int, class-string<\Cortex\SDK\Anthropic\Contracts\ContentBlock>> $contentBlocksByIndex */
+            $contentBlocksByIndex = [];
 
             /** @var \Cortex\SDK\Anthropic\Contracts\StreamEvent $event */
             foreach ($response as $event) {
                 yield from $this->streamBuffer?->drain() ?? [];
 
-                $chunkType = $this->mapChunkType($event);
+                $chunkType = $this->mapChunkType($event, $contentBlocksByIndex);
 
                 if ($chunkType === null) {
                     continue;
@@ -65,6 +72,8 @@ trait MapStreamResponse
 
                 // Handle ContentBlockStart - initialize new content objects
                 if ($event instanceof ContentBlockStart) {
+                    $contentBlocksByIndex[$event->index] = $event->contentBlock::class;
+
                     if ($event->contentBlock instanceof TextContentBlock) {
                         $currentTextContent = new TextContent($event->contentBlock->text);
                     } elseif ($event->contentBlock instanceof ThinkingContentBlock) {
@@ -151,14 +160,25 @@ trait MapStreamResponse
                     rawChunk: $this->includeRaw ? $event->raw() : null,
                 );
 
+                $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
+
+                $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
+
                 yield $chatGenerationChunk;
             }
 
             yield from $this->streamBuffer?->drain() ?? [];
+
+            if ($chatGenerationChunk !== null) {
+                $this->dispatchEvent(new ChatModelStreamEnd($this, $chatGenerationChunk));
+            }
         });
     }
 
-    protected function mapChunkType(StreamEvent $event): ?ChunkType
+    /**
+     * @param array<int, class-string<\Cortex\SDK\Anthropic\Contracts\ContentBlock>> $contentBlocksByIndex
+     */
+    protected function mapChunkType(StreamEvent $event, array $contentBlocksByIndex = []): ?ChunkType
     {
         if ($event instanceof MessageStart) {
             return ChunkType::MessageStart;
@@ -188,14 +208,15 @@ trait MapStreamResponse
         }
 
         if ($event instanceof ContentBlockStop) {
+            $contentBlockClass = $contentBlocksByIndex[$event->index] ?? null;
 
-            return ChunkType::TextEnd;
-            // return match (get_class($event->contentBlock)) {
-            //     TextContentBlock::class => ChunkType::TextEnd,
-            //     ThinkingContentBlock::class => ChunkType::ReasoningEnd,
-            //     RedactedThinkingContentBlock::class => ChunkType::ReasoningEnd,
-            //     ToolUseContentBlock::class => ChunkType::ToolInputEnd,
-            // };
+            return match ($contentBlockClass) {
+                TextContentBlock::class => ChunkType::TextEnd,
+                ThinkingContentBlock::class, RedactedThinkingContentBlock::class => ChunkType::ReasoningEnd,
+                ToolUseContentBlock::class => ChunkType::ToolInputEnd,
+                WebSearchToolResultContentBlock::class, ServerToolUseContentBlock::class => ChunkType::ToolOutputEnd,
+                default => ChunkType::TextEnd,
+            };
         }
 
         return ChunkType::Custom;
