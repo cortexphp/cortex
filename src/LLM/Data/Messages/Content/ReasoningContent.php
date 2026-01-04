@@ -10,4 +10,11 @@ final class ReasoningContent extends AbstractContent
         public string $id,
         public string $reasoning,
     ) {}
+
+    public function append(string $reasoning): self
+    {
+        $this->reasoning .= $reasoning;
+
+        return $this;
+    }
 }

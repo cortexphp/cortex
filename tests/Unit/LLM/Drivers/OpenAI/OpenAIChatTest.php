@@ -29,6 +29,7 @@ use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 use OpenAI\Responses\Chat\CreateStreamedResponse as ChatCreateStreamedResponse;
 
@@ -71,11 +72,20 @@ test('it can stream', function (): void {
     $expectedOutput = 'Hello! I’m just a program, so I don’t have feelings, but I’m here and ready to help you with whatever you need. How can I assist you today?';
 
     $chunkTypes = [];
-    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) use (&$chunkTypes, $expectedOutput) {
+    $allChunks = [];
+    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) use (&$chunkTypes, &$allChunks, $expectedOutput) {
         $chunkTypes[] = $chunk->type;
+        $allChunks[] = $chunk;
+
         expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
             ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class)
+            ->and($chunk->contentSoFar)->toBeArray()
             ->and($expectedOutput)->toContain($chunk->message->content);
+
+        // Verify contentSoFar contains TextContent objects
+        foreach ($chunk->contentSoFar as $content) {
+            expect($content)->toBeInstanceOf(TextContent::class);
+        }
 
         return $carry . $chunk->message->content;
     }, '');
@@ -87,7 +97,49 @@ test('it can stream', function (): void {
         ->and($chunkTypes[0])->toBe(ChunkType::TextStart)   // First text content
         ->and($chunkTypes[1])->toBe(ChunkType::TextDelta)   // Subsequent text
         ->and($chunkTypes[37])->toBe(ChunkType::TextDelta)   // Last text content
-        ->and($chunkTypes[38])->toBe(ChunkType::TextEnd);    // Text end in flush
+        ->and($chunkTypes[38])->toBe(ChunkType::TextEnd);
+    $finalChunk = array_find($allChunks, fn($chunk) => $chunk->isFinal);
+
+    expect($finalChunk)->not->toBeNull()
+        ->and($finalChunk->contentSoFar)->toBeArray()
+        ->and($finalChunk->contentSoFar)->toHaveCount(1)
+        ->and($finalChunk->contentSoFar[0])->toBeInstanceOf(TextContent::class)
+        ->and($finalChunk->contentSoFar[0]->text)->toBe($expectedOutput);
+});
+
+test('it tracks contentSoFar incrementally during streaming', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/chat-stream.txt', 'r')),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('Hello, how are you?'),
+    ]);
+
+    $contentSoFarLengths = [];
+    $hasPartialContent = false;
+
+    foreach ($chunks as $chunk) {
+        expect($chunk->contentSoFar)->toBeArray();
+
+        $contentSoFarLengths[] = count($chunk->contentSoFar);
+
+        // During streaming, contentSoFar should include partial content being built
+        if ($chunk->contentSoFar !== []) {
+            $hasPartialContent = true;
+            // Verify the last item is a TextContent object
+            $contentArray = $chunk->contentSoFar;
+            $lastContent = $contentArray[count($contentArray) - 1];
+            expect($lastContent instanceof TextContent)->toBeTrue();
+        }
+    }
+
+    // Verify that contentSoFar grows during streaming
+    expect($hasPartialContent)->toBeTrue('Expected contentSoFar to include partial content during streaming')
+        ->and($contentSoFarLengths)->toContain(1) // Should have at least one content item at some point
+        ->and(max($contentSoFarLengths))->toBeGreaterThanOrEqual(1); // Should reach at least 1 item
 });
 
 test('it can use tools', function (): void {

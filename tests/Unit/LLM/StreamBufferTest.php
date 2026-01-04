@@ -33,7 +33,7 @@ it('interleaves stream buffer items with chat stream result', function (): void 
     $next = function (mixed $payload, RuntimeConfig $config): mixed {
         if ($payload instanceof ChatGenerationChunk) {
             // Push item during stream
-            $config->stream->push('mid-' . $payload->contentSoFar);
+            $config->stream->push('mid-' . $payload->textSoFar());
         }
 
         return $payload;
@@ -53,12 +53,12 @@ it('interleaves stream buffer items with chat stream result', function (): void 
     expect($items[0])->toBe('start');
 
     expect($items[1])->toBeInstanceOf(ChatGenerationChunk::class);
-    expect($items[1]->contentSoFar)->toBe('A'); // First chunk has contentSoFar = 'A'
+    expect($items[1]->textSoFar())->toBe('A'); // First chunk has contentSoFar = 'A'
 
     expect($items[2])->toBe('mid-A');
 
     expect($items[3])->toBeInstanceOf(ChatGenerationChunk::class);
-    expect($items[3]->contentSoFar)->toBe('AB'); // Second chunk accumulates: 'A' + 'B' = 'AB'
+    expect($items[3]->textSoFar())->toBe('AB'); // Second chunk accumulates: 'A' + 'B' = 'AB'
 
     expect($items[4])->toBe('mid-AB'); // Buffer item uses contentSoFar from the chunk ('AB')
 });

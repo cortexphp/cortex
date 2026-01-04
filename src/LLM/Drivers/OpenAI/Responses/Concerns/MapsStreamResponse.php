@@ -20,8 +20,10 @@ use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use OpenAI\Responses\Responses\CreateResponse;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Responses\Output\OutputMessage;
 use OpenAI\Responses\Responses\Streaming\OutputItem;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use OpenAI\Responses\Responses\Output\OutputReasoning;
 use OpenAI\Responses\Responses\Streaming\OutputTextDelta;
 use OpenAI\Responses\Responses\Streaming\ReasoningTextDelta;
@@ -42,7 +44,9 @@ trait MapsStreamResponse
     protected function mapStreamResponse(StreamResponse $response): ChatStreamResult
     {
         return new ChatStreamResult(function () use ($response): Generator {
-            $contentSoFar = '';
+            $contentSoFar = [];
+            $currentTextContent = null;
+            $currentReasoningContent = [];
             $toolCallsSoFar = [];
             $reasoningSoFar = [];
             $reasoningTextSoFar = [];
@@ -127,6 +131,11 @@ trait MapsStreamResponse
                             'id' => $item->id,
                             'summary' => '',
                         ];
+
+                        // Initialize ReasoningContent object
+                        if (! isset($currentReasoningContent[$item->id])) {
+                            $currentReasoningContent[$item->id] = new ReasoningContent($item->id, '');
+                        }
                     }
                 }
 
@@ -135,7 +144,12 @@ trait MapsStreamResponse
 
                 if ($data instanceof OutputTextDelta) {
                     $currentDelta = $data->delta;
-                    $contentSoFar .= $currentDelta;
+
+                    if ($currentTextContent === null) {
+                        $currentTextContent = new TextContent($currentDelta);
+                    } else {
+                        $currentTextContent = $currentTextContent->append($currentDelta);
+                    }
                 }
 
                 // Handle function call arguments deltas
@@ -165,6 +179,14 @@ trait MapsStreamResponse
                     }
 
                     $reasoningTextSoFar[$itemId] .= $data->delta;
+
+                    // Update or create ReasoningContent object
+                    if (! isset($currentReasoningContent[$itemId])) {
+                        $reasoningId = $reasoningSoFar[$itemId]['id'] ?? $itemId;
+                        $currentReasoningContent[$itemId] = new ReasoningContent($reasoningId, $reasoningTextSoFar[$itemId]);
+                    } else {
+                        $currentReasoningContent[$itemId] = $currentReasoningContent[$itemId]->append($data->delta);
+                    }
                 }
 
                 // Build accumulated tool calls
@@ -201,12 +223,39 @@ trait MapsStreamResponse
                     'response.incomplete',
                 ], true);
 
+                // Build current contentSoFar array including partial content being built
+                // Clone content objects to avoid mutating references in previous chunks
+                $currentContentSoFar = [...$contentSoFar];
+
+                if ($currentTextContent !== null) {
+                    $currentContentSoFar[] = new TextContent($currentTextContent->text);
+                }
+
+                foreach ($currentReasoningContent as $reasoningContent) {
+                    $currentContentSoFar[] = new ReasoningContent($reasoningContent->id, $reasoningContent->reasoning);
+                }
+
+                // Finalize content when response is complete
+                if ($isFinal) {
+                    if ($currentTextContent !== null) {
+                        $contentSoFar[] = $currentTextContent;
+                        $currentTextContent = null;
+                    }
+
+                    foreach ($currentReasoningContent as $reasoningContent) {
+                        $contentSoFar[] = $reasoningContent;
+                    }
+
+                    $currentReasoningContent = [];
+                }
+
                 // Determine chunk type
                 // For output_item.added events, check if it's a new tool call to determine chunk type
+                $contentSoFarString = $currentTextContent?->text ?? ''; // @phpstan-ignore nullsafe.neverNull
                 $chunkType = $this->resolveResponsesChunkType(
                     $event,
                     $currentDelta,
-                    $contentSoFar,
+                    $contentSoFarString,
                     $finishReason,
                     $event === 'response.output_item.added' && $isNewToolCall && $data instanceof OutputItem && $data->item instanceof OutputFunctionToolCall,
                 );
@@ -240,7 +289,7 @@ trait MapsStreamResponse
                         : new DateTimeImmutable(),
                     finishReason: $finishReason,
                     usage: $responseUsage,
-                    contentSoFar: $contentSoFar,
+                    contentSoFar: $currentContentSoFar,
                     isFinal: $isFinal,
                     rawChunk: $rawChunk,
                 );

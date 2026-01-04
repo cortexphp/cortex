@@ -26,7 +26,7 @@ class JsonOutputParser extends AbstractOutputParser
     public function parse(ChatGeneration|ChatGenerationChunk|string $output): array
     {
         $output = match (true) {
-            $output instanceof ChatGenerationChunk => $output->contentSoFar,
+            $output instanceof ChatGenerationChunk => $output->textSoFar() ?? '',
             $output instanceof ChatGeneration => $output->message->text() ?? '',
             default => $output,
         };

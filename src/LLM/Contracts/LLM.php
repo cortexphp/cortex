@@ -32,6 +32,19 @@ interface LLM extends Pipeable
     ): ChatResult|ChatStreamResult;
 
     /**
+     * Convenience method to stream the LLM response.
+     *
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Contracts\Message|array<int, \Cortex\LLM\Contracts\Message>|string $messages
+     * @param array<string, mixed> $additionalParameters
+     *
+     * @return \Cortex\LLM\Data\ChatStreamResult<\Cortex\LLM\Data\ChatGenerationChunk>
+     */
+    public function stream(
+        MessageCollection|Message|array|string $messages,
+        array $additionalParameters = [],
+    ): ChatStreamResult;
+
+    /**
      * Specify the tools to use for the LLM.
      *
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string> $tools

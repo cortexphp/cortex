@@ -8,10 +8,13 @@ use Throwable;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\LLM\Contracts\Content;
 use Cortex\LLM\Enums\FinishReason;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Illuminate\Contracts\Support\Arrayable;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 
 /**
  * @implements Arrayable<string, mixed>
@@ -19,6 +22,7 @@ use Cortex\LLM\Data\Messages\AssistantMessage;
 readonly class ChatGenerationChunk implements Arrayable
 {
     /**
+     * @param array<\Cortex\LLM\Contracts\Content> $contentSoFar
      * @param array<string, mixed>|null $rawChunk
      * @param array<string, mixed> $metadata
      */
@@ -29,7 +33,7 @@ readonly class ChatGenerationChunk implements Arrayable
         public DateTimeInterface $createdAt = new DateTimeImmutable(),
         public ?FinishReason $finishReason = null,
         public ?Usage $usage = null,
-        public string $contentSoFar = '',
+        public array $contentSoFar = [],
         public bool $isFinal = false,
         public mixed $parsedOutput = null,
         public ?string $outputParserError = null,
@@ -46,6 +50,30 @@ readonly class ChatGenerationChunk implements Arrayable
     public function text(): ?string
     {
         return $this->message->text();
+    }
+
+    /**
+     * Get the text content that has been streamed so far.
+     */
+    public function textSoFar(): ?string
+    {
+        /** @var \Cortex\LLM\Data\Messages\Content\TextContent|null $textContent */
+        $textContent = collect($this->contentSoFar)
+            ->first(fn(Content $content): bool => $content instanceof TextContent);
+
+        return $textContent?->text;
+    }
+
+    /**
+     * Get the reasoning content that has been streamed so far.
+     */
+    public function reasoningSoFar(): ?string
+    {
+        /** @var \Cortex\LLM\Data\Messages\Content\ReasoningContent|null $reasoningContent */
+        $reasoningContent = collect($this->contentSoFar)
+            ->first(fn(Content $content): bool => $content instanceof ReasoningContent);
+
+        return $reasoningContent?->reasoning;
     }
 
     public function cloneWithParsedOutput(mixed $parsedOutput): self

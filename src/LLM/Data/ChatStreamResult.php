@@ -12,6 +12,7 @@ use Illuminate\Support\LazyCollection;
 use Cortex\Events\RuntimeConfigStreamChunk;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Concerns\HasStreamResponses;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 
 /**
  * @extends LazyCollection<int, \Cortex\LLM\Data\ChatGenerationChunk>
@@ -93,7 +94,7 @@ class ChatStreamResult extends LazyCollection
                         completionTokens: $index,
                         totalTokens: $index,
                     ),
-                    contentSoFar: $contentSoFar,
+                    contentSoFar: [new TextContent($contentSoFar)],
                     isFinal: $isFinal,
                 );
 

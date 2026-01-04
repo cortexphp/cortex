@@ -642,9 +642,9 @@ test('it interleaves step start and end chunks with LLM stream chunks', function
     $finalChunk = array_find($llmChunks, fn($chunk): bool => $chunk instanceof ChatGenerationChunk && $chunk->isFinal);
 
     expect($finalChunk)->not->toBeNull('Should have a final chunk')
-        ->and($finalChunk->contentSoFar)->toContain('Hello!')
-        ->and($finalChunk->contentSoFar)->toContain('program')
-        ->and($finalChunk->contentSoFar)->toContain('assist you today');
+        ->and($finalChunk->textSoFar())->toContain('Hello!')
+        ->and($finalChunk->textSoFar())->toContain('program')
+        ->and($finalChunk->textSoFar())->toContain('assist you today');
 });
 
 test('it dispatches AgentStart and AgentEnd events only once when streaming', function (): void {

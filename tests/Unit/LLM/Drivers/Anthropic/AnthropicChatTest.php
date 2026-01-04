@@ -24,6 +24,7 @@ use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\SDK\Anthropic\Requests\CreateMessage;
 use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use Anthropic\Responses\Messages\CreateStreamedResponse as ChatCreateStreamedResponse;
 
 test('it responds to messages', function (): void {
@@ -56,16 +57,125 @@ test('it can stream', function (): void {
 
     expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
 
-    // dd($chunks->toArray());
+    $allChunks = [];
+    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) use (&$allChunks) {
+        $allChunks[] = $chunk;
 
-    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) {
         expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
-            ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class);
+            ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class)
+            ->and($chunk->contentSoFar)->toBeArray();
+
+        // Verify contentSoFar contains content objects
+        foreach ($chunk->contentSoFar as $content) {
+            expect($content instanceof TextContent || $content instanceof ReasoningContent)->toBeTrue();
+        }
 
         return $carry . ($chunk->message->content ?? '');
     }, '');
 
     expect($output)->toBe("Hello! I'm doing well, thank you for asking. How are you doing today? Is there anything I can help you with?");
+
+    // Verify final chunk has complete content in contentSoFar
+    $finalChunk = null;
+    foreach ($allChunks as $chunk) {
+        if ($chunk->isFinal) {
+            /** @var \Cortex\LLM\Data\ChatGenerationChunk $finalChunk */
+            $finalChunk = $chunk;
+        }
+    }
+
+    // If still no chunks, something is wrong
+    expect(count($allChunks))->toBeGreaterThan(0, 'Expected at least one chunk to be yielded')
+        ->and($finalChunk)->not->toBeNull()
+        ->and($finalChunk->contentSoFar)->toBeArray()
+        ->and($finalChunk->contentSoFar)->toHaveCount(1)
+        ->and($finalChunk->contentSoFar[0])->toBeInstanceOf(TextContent::class)
+        ->and($finalChunk->contentSoFar[0]->text)->toBe("Hello! I'm doing well, thank you for asking. How are you doing today? Is there anything I can help you with?");
+});
+
+test('it can stream with reasoning content', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/thinking-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->includeRaw()->stream([
+        new UserMessage('What is the mass of the Moon?'),
+    ]);
+
+    expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
+
+    $hasReasoningContent = false;
+    $hasTextContent = false;
+    $finalChunk = null;
+
+    foreach ($chunks as $chunk) {
+        expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
+            ->and($chunk->contentSoFar)->toBeArray();
+
+        // Verify contentSoFar contains content objects
+        foreach ($chunk->contentSoFar as $content) {
+            expect($content instanceof TextContent || $content instanceof ReasoningContent)->toBeTrue();
+
+            if ($content instanceof ReasoningContent) {
+                $hasReasoningContent = true;
+                expect($content->id)->toBeString()
+                    ->and($content->reasoning)->toBeString();
+            }
+
+            if ($content instanceof TextContent) {
+                $hasTextContent = true;
+            }
+        }
+
+        if ($chunk->isFinal) {
+            $finalChunk = $chunk;
+        }
+    }
+
+    expect($hasReasoningContent)->toBeTrue('Expected at least one chunk to have reasoning content')
+        ->and($hasTextContent)->toBeTrue('Expected at least one chunk to have text content')
+        ->and($finalChunk)->not->toBeNull()
+        ->and($finalChunk->contentSoFar)->toBeArray()
+        ->and($finalChunk->contentSoFar)->toHaveCount(2) // Should have both reasoning and text content
+        ->and($finalChunk->contentSoFar[0])->toBeInstanceOf(ReasoningContent::class)
+        ->and($finalChunk->contentSoFar[1])->toBeInstanceOf(TextContent::class);
+});
+
+test('it tracks contentSoFar incrementally during streaming', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('Hello, how are you?'),
+    ]);
+
+    $contentSoFarLengths = [];
+    $hasPartialContent = false;
+
+    foreach ($chunks as $chunk) {
+        expect($chunk->contentSoFar)->toBeArray();
+
+        $contentSoFarLengths[] = count($chunk->contentSoFar);
+
+        // During streaming, contentSoFar should include partial content being built
+        if ($chunk->contentSoFar !== []) {
+            $hasPartialContent = true;
+            // Verify the last item is a content object
+            $contentArray = $chunk->contentSoFar;
+            $lastContent = $contentArray[count($contentArray) - 1];
+            expect($lastContent instanceof TextContent || $lastContent instanceof ReasoningContent)->toBeTrue();
+        }
+    }
+
+    // Verify that contentSoFar grows during streaming
+    expect($hasPartialContent)->toBeTrue('Expected contentSoFar to include partial content during streaming')
+        ->and($contentSoFarLengths)->toContain(1) // Should have at least one content item at some point
+        ->and(max($contentSoFarLengths))->toBeGreaterThanOrEqual(1); // Should reach at least 1 item
 });
 
 test('it can use tools', function (): void {

@@ -12,10 +12,13 @@ use Cortex\LLM\Data\ResponseMetadata;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\SDK\Anthropic\Contracts\StreamEvent;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\TextDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\InputJsonDelta;
+use Cortex\SDK\Anthropic\Data\Messages\Streaming\SignatureDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStart;
@@ -40,7 +43,9 @@ trait MapStreamResponse
         return new ChatStreamResult(function () use ($response): Generator {
             yield from $this->streamBuffer?->drain() ?? [];
 
-            $contentSoFar = '';
+            $contentSoFar = [];
+            $currentTextContent = null;
+            $currentReasoningContent = null;
 
             /** @var \Cortex\SDK\Anthropic\Contracts\StreamEvent $event */
             foreach ($response as $event) {
@@ -58,13 +63,59 @@ trait MapStreamResponse
                     ? $this->mapFinishReason($event->stopReason)
                     : null;
 
-                $contentSoFar .= $event instanceof ContentBlockDelta
-                    ? ($event->delta instanceof TextDelta
-                        ? $event->delta->text
-                        : ($event->delta instanceof InputJsonDelta
-                            ? $event->delta->partialJson
-                            : $event->delta->thinking))
-                    : '';
+                // Handle ContentBlockStart - initialize new content objects
+                if ($event instanceof ContentBlockStart) {
+                    if ($event->contentBlock instanceof TextContentBlock) {
+                        $currentTextContent = new TextContent($event->contentBlock->text);
+                    } elseif ($event->contentBlock instanceof ThinkingContentBlock) {
+                        $currentReasoningContent = new ReasoningContent(
+                            $event->contentBlock->signature,
+                            $event->contentBlock->thinking,
+                        );
+                    } elseif ($event->contentBlock instanceof RedactedThinkingContentBlock) {
+                        // For redacted thinking, we might use the data field as id
+                        $currentReasoningContent = new ReasoningContent(
+                            $event->contentBlock->data,
+                            $event->contentBlock->text,
+                        );
+                    }
+                }
+
+                // Handle ContentBlockDelta - append incremental content
+                if ($event instanceof ContentBlockDelta) {
+                    if ($event->delta instanceof TextDelta && $currentTextContent !== null) {
+                        $currentTextContent = $currentTextContent->append($event->delta->text);
+                    } elseif ($event->delta instanceof ThinkingDelta && $currentReasoningContent !== null) {
+                        $currentReasoningContent = $currentReasoningContent->append($event->delta->thinking);
+                    } elseif ($event->delta instanceof SignatureDelta && $currentReasoningContent !== null) {
+                        // Update the ID if signature delta comes after content block start
+                        $currentReasoningContent = new ReasoningContent(
+                            $event->delta->signature,
+                            $currentReasoningContent->reasoning,
+                        );
+                    }
+                }
+
+                // Handle ContentBlockStop - finalize and add to contentSoFar
+                if ($event instanceof ContentBlockStop) {
+                    if ($currentTextContent !== null) {
+                        $contentSoFar[] = $currentTextContent;
+                        $currentTextContent = null;
+                    } elseif ($currentReasoningContent !== null) {
+                        $contentSoFar[] = $currentReasoningContent;
+                        $currentReasoningContent = null;
+                    }
+                }
+
+                // Build current contentSoFar array including partial content being built
+                // Clone content objects to avoid mutating references in previous chunks
+                $currentContentSoFar = [...$contentSoFar];
+
+                if ($currentTextContent !== null) {
+                    $currentContentSoFar[] = new TextContent($currentTextContent->text);
+                } elseif ($currentReasoningContent !== null) {
+                    $currentContentSoFar[] = new ReasoningContent($currentReasoningContent->id, $currentReasoningContent->reasoning);
+                }
 
                 $id = $event instanceof MessageStart
                     ? $event->message->id
@@ -95,7 +146,7 @@ trait MapStreamResponse
                     createdAt: $meta->createdAt ?? new DateTimeImmutable(),
                     finishReason: $finishReason,
                     usage: $usage,
-                    contentSoFar: $contentSoFar,
+                    contentSoFar: $currentContentSoFar,
                     isFinal: $usage !== null,
                     rawChunk: $this->includeRaw ? $event->raw() : null,
                 );

@@ -103,6 +103,13 @@ abstract class AbstractLLM implements LLM
         }
     }
 
+    public function stream(
+        MessageCollection|Message|array|string $messages,
+        array $additionalParameters = [],
+    ): ChatStreamResult {
+        return $this->withStreaming(true)->invoke($messages, $additionalParameters);
+    }
+
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $this->shouldParseOutput($config->context->shouldParseOutput());
