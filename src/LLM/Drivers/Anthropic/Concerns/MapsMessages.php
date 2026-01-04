@@ -6,8 +6,8 @@ namespace Cortex\LLM\Drivers\Anthropic\Concerns;
 
 use Cortex\Support\DataUrl;
 use Cortex\LLM\Contracts\Message;
-use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Enums\MessageRole;
+use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
@@ -20,14 +20,67 @@ trait MapsMessages
     /**
      * Map the given messages to the Anthropic API format.
      *
+     * Anthropic requires consecutive tool results to be merged into a single
+     * user message, as it doesn't allow consecutive messages with the same role.
+     *
      * @return array<int, array<string, mixed>>
      */
     protected function mapMessagesForInput(MessageCollection $messages): array
     {
-        return $messages
-            ->map(fn (Message $message): array => $this->mapMessage($message))
-            ->values()
-            ->toArray();
+        $mapped = [];
+        $pendingToolResults = [];
+
+        foreach ($messages as $message) {
+            if ($message instanceof ToolMessage) {
+                $pendingToolResults[] = $this->mapToolResultBlock($message);
+
+                continue;
+            }
+
+            // Flush any pending tool results before adding the next message
+            if ($pendingToolResults !== []) {
+                $mapped[] = $this->createToolResultsMessage($pendingToolResults);
+                $pendingToolResults = [];
+            }
+
+            $mapped[] = $this->mapMessage($message);
+        }
+
+        // Flush any remaining tool results at the end
+        if ($pendingToolResults !== []) {
+            $mapped[] = $this->createToolResultsMessage($pendingToolResults);
+        }
+
+        return $mapped;
+    }
+
+    /**
+     * Create a single user message containing all tool results.
+     *
+     * @param array<int, array<string, mixed>> $toolResults
+     *
+     * @return array<string, mixed>
+     */
+    private function createToolResultsMessage(array $toolResults): array
+    {
+        return [
+            'role' => MessageRole::User->value,
+            'content' => $toolResults,
+        ];
+    }
+
+    /**
+     * Map a tool message to a tool_result content block.
+     *
+     * @return array<string, mixed>
+     */
+    private function mapToolResultBlock(ToolMessage $message): array
+    {
+        return [
+            'type' => 'tool_result',
+            'tool_use_id' => $message->id,
+            'content' => $message->text() ?? '',
+        ];
     }
 
     /**
@@ -36,31 +89,9 @@ trait MapsMessages
     private function mapMessage(Message $message): array
     {
         return match (true) {
-            $message instanceof ToolMessage => $this->mapToolMessage($message),
             $message instanceof AssistantMessage => $this->mapAssistantMessage($message),
             default => $this->mapGenericMessage($message),
         };
-    }
-
-    /**
-     * Map a tool message (tool result) to Anthropic format.
-     *
-     * Tool results must be sent as a user message with tool_result content blocks.
-     *
-     * @return array<string, mixed>
-     */
-    private function mapToolMessage(ToolMessage $message): array
-    {
-        return [
-            'role' => MessageRole::User->value,
-            'content' => [
-                [
-                    'type' => 'tool_result',
-                    'tool_use_id' => $message->id,
-                    'content' => $message->text() ?? '',
-                ],
-            ],
-        ];
     }
 
     /**
@@ -130,7 +161,7 @@ trait MapsMessages
         }
 
         return array_values(array_filter(
-            array_map(fn (mixed $item): ?array => $this->mapContentBlock($item), $content),
+            array_map(fn(mixed $item): ?array => $this->mapContentBlock($item), $content),
         ));
     }
 
@@ -196,4 +227,3 @@ trait MapsMessages
         return str_starts_with($url, 'data:');
     }
 }
-

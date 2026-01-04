@@ -98,8 +98,6 @@ class AnthropicChat extends AbstractLLM
 
         if ($this->structuredOutputConfig !== null) {
             $this->structuredOutputMode = StructuredOutputMode::Tool;
-            $params['betas'] ??= [];
-            $params['betas'][] = 'structured-outputs-2025-11-13';
 
             $params['output_format'] = [
                 'type' => 'json_schema',
@@ -148,6 +146,11 @@ class AnthropicChat extends AbstractLLM
             throw new LLMException('`max_tokens` parameter is required for Anthropic.');
         }
 
+        if ($this->structuredOutputConfig !== null) {
+            $finalParams['betas'] ??= [];
+            $finalParams['betas'][] = 'structured-outputs-2025-11-13';
+        }
+
         return $finalParams;
     }
 
@@ -162,10 +165,15 @@ class AnthropicChat extends AbstractLLM
     ): self {
         $client = Anthropic::fake($responses, $apiKey);
 
-        return new self(
+        $instance = new self(
             $client,
             $model ?? 'claude-4-5-sonnet-20250926',
             $modelProvider ?? ModelProvider::Anthropic,
         );
+
+        // Set a default max_tokens for testing
+        $instance->withMaxTokens(8096);
+
+        return $instance;
     }
 }

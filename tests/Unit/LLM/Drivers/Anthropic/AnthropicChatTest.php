@@ -498,7 +498,9 @@ test('it formats tool messages as tool_result content blocks', function (): void
         new UserMessage('What is the weather?'),
         new AssistantMessage(
             toolCalls: new ToolCallCollection([
-                new ToolCall('tool_123', new FunctionCall('get_weather', ['location' => 'London'])),
+                new ToolCall('tool_123', new FunctionCall('get_weather', [
+                    'location' => 'London',
+                ])),
             ]),
         ),
         new ToolMessage('The weather in London is sunny and 22°C', 'tool_123'),
@@ -527,7 +529,9 @@ test('it formats assistant messages with tool calls as tool_use content blocks',
         new AssistantMessage(
             content: 'Let me check the weather for you.',
             toolCalls: new ToolCallCollection([
-                new ToolCall('tool_abc', new FunctionCall('get_weather', ['location' => 'Paris'])),
+                new ToolCall('tool_abc', new FunctionCall('get_weather', [
+                    'location' => 'Paris',
+                ])),
             ]),
         ),
         new ToolMessage('Rainy, 15°C', 'tool_abc'),
@@ -551,7 +555,9 @@ test('it formats assistant messages with tool calls as tool_use content blocks',
             if ($block['type'] === 'tool_use'
                 && $block['id'] === 'tool_abc'
                 && $block['name'] === 'get_weather'
-                && $block['input'] === ['location' => 'Paris']) {
+                && $block['input'] === [
+                    'location' => 'Paris',
+                ]) {
                 $hasToolUse = true;
             }
         }
@@ -569,8 +575,12 @@ test('it formats assistant messages with multiple tool calls', function (): void
         new UserMessage('Compare weather in London and Paris'),
         new AssistantMessage(
             toolCalls: new ToolCallCollection([
-                new ToolCall('tool_1', new FunctionCall('get_weather', ['location' => 'London'])),
-                new ToolCall('tool_2', new FunctionCall('get_weather', ['location' => 'Paris'])),
+                new ToolCall('tool_1', new FunctionCall('get_weather', [
+                    'location' => 'London',
+                ])),
+                new ToolCall('tool_2', new FunctionCall('get_weather', [
+                    'location' => 'Paris',
+                ])),
             ]),
         ),
         new ToolMessage('Sunny, 20°C', 'tool_1'),
@@ -585,7 +595,7 @@ test('it formats assistant messages with multiple tool calls', function (): void
         // Should have two tool_use blocks
         $toolUseBlocks = array_filter(
             $assistantMessage['content'],
-            fn ($block) => $block['type'] === 'tool_use',
+            fn(array $block): bool => $block['type'] === 'tool_use',
         );
 
         return count($toolUseBlocks) === 2;
@@ -658,7 +668,7 @@ test('it formats image content with base64 data URL', function (): void {
     $llm->addFeature(ModelFeature::Vision);
 
     $base64Data = base64_encode('fake-image-data');
-    $dataUrl = "data:image/png;base64,{$base64Data}";
+    $dataUrl = 'data:image/png;base64,' . $base64Data;
 
     $llm->invoke([
         new UserMessage([
@@ -723,5 +733,107 @@ test('it handles assistant messages without tool calls', function (): void {
         return $assistantMessage['role'] === 'assistant'
             && $assistantMessage['content'][0]['type'] === 'text'
             && $assistantMessage['content'][0]['text'] === 'Hi there!';
+    });
+});
+
+test('it merges consecutive tool messages into a single user message', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage('Compare weather in London and Paris'),
+        new AssistantMessage(
+            toolCalls: new ToolCallCollection([
+                new ToolCall('tool_1', new FunctionCall('get_weather', [
+                    'location' => 'London',
+                ])),
+                new ToolCall('tool_2', new FunctionCall('get_weather', [
+                    'location' => 'Paris',
+                ])),
+            ]),
+        ),
+        new ToolMessage('Sunny, 20°C', 'tool_1'),
+        new ToolMessage('Rainy, 15°C', 'tool_2'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+
+        // Should have exactly 3 messages: user, assistant, user (merged tool results)
+        if (count($messages) !== 3) {
+            return false;
+        }
+
+        // Third message should be a single user message with both tool results
+        $toolResultsMessage = $messages[2];
+
+        if ($toolResultsMessage['role'] !== 'user') {
+            return false;
+        }
+
+        // Should have 2 tool_result content blocks
+        if (count($toolResultsMessage['content']) !== 2) {
+            return false;
+        }
+
+        $firstResult = $toolResultsMessage['content'][0];
+        $secondResult = $toolResultsMessage['content'][1];
+
+        return $firstResult['type'] === 'tool_result'
+            && $firstResult['tool_use_id'] === 'tool_1'
+            && $firstResult['content'] === 'Sunny, 20°C'
+            && $secondResult['type'] === 'tool_result'
+            && $secondResult['tool_use_id'] === 'tool_2'
+            && $secondResult['content'] === 'Rainy, 15°C';
+    });
+});
+
+test('it does not merge non-consecutive tool messages', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    $llm->invoke([
+        new UserMessage('What is the weather?'),
+        new AssistantMessage(
+            toolCalls: new ToolCallCollection([
+                new ToolCall('tool_1', new FunctionCall('get_weather', [
+                    'location' => 'London',
+                ])),
+            ]),
+        ),
+        new ToolMessage('Sunny', 'tool_1'),
+        new AssistantMessage('The weather in London is sunny. Want to check another city?'),
+        new UserMessage('Yes, check Paris'),
+        new AssistantMessage(
+            toolCalls: new ToolCallCollection([
+                new ToolCall('tool_2', new FunctionCall('get_weather', [
+                    'location' => 'Paris',
+                ])),
+            ]),
+        ),
+        new ToolMessage('Rainy', 'tool_2'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+
+        // Should have 7 messages (tool messages not merged because they're not consecutive)
+        if (count($messages) !== 7) {
+            return false;
+        }
+
+        // First tool result at index 2
+        $firstToolResult = $messages[2];
+        // Second tool result at index 6
+        $secondToolResult = $messages[6];
+
+        return $firstToolResult['role'] === 'user'
+            && count($firstToolResult['content']) === 1
+            && $firstToolResult['content'][0]['tool_use_id'] === 'tool_1'
+            && $secondToolResult['role'] === 'user'
+            && count($secondToolResult['content']) === 1
+            && $secondToolResult['content'][0]['tool_use_id'] === 'tool_2';
     });
 });

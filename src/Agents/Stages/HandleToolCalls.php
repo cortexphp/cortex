@@ -39,7 +39,9 @@ class HandleToolCalls implements Pipeable
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         return match (true) {
-            $payload instanceof ChatGenerationChunk && $payload->type === ChunkType::ToolInputEnd => $this->handleStreamingChunk($payload, $config, $next),
+            // We trigger on isFinal (not ToolInputEnd) so that AddMessageToMemoryMiddleware
+            // has already added the assistant message before we process tool calls.
+            $payload instanceof ChatGenerationChunk && $payload->isFinal && $payload->message->hasToolCalls() => $this->handleStreamingChunk($payload, $config, $next),
             $payload instanceof ChatStreamResult => $this->handleStreamingResult($payload),
             default => $this->handleNonStreaming($payload, $config, $next),
         };
@@ -158,7 +160,7 @@ class HandleToolCalls implements Pipeable
     {
         return match (true) {
             $payload instanceof ChatGeneration => $payload,
-            $payload instanceof ChatGenerationChunk && $payload->type === ChunkType::ToolInputEnd => $payload,
+            $payload instanceof ChatGenerationChunk && $payload->isFinal && $payload->message->hasToolCalls() => $payload,
             $payload instanceof ChatResult => $payload->generation,
             default => null,
         };
