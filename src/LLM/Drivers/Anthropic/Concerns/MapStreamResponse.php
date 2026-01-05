@@ -339,11 +339,11 @@ trait MapStreamResponse
     {
         return match (true) {
             $event instanceof MessageStart => ChunkType::MessageStart,
-            $event instanceof MessageStop => null,
+            $event instanceof MessageDelta => ChunkType::MessageEnd,
             $event instanceof ContentBlockStart => $this->mapContentBlockStartType($event),
             $event instanceof ContentBlockDelta => $this->mapContentBlockDeltaType($event),
             $event instanceof ContentBlockStop => $this->mapContentBlockStopType($event, $contentBlocksByIndex),
-            default => ChunkType::Custom,
+            default => null,
         };
     }
 

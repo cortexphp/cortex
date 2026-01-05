@@ -117,6 +117,7 @@ class AgentsController extends Controller
         try {
             foreach ($result as $chunk) {
                 dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content()));
+                // dump($chunk->toArray());
             }
 
             // return $result->streamResponse();

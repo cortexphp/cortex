@@ -42,17 +42,18 @@ class CortexServiceProvider extends ServiceProvider
         //     ],
         // ));
 
-        // Cortex::registerAgent(new Agent(
-        //     name: 'quote_of_the_day',
-        //     prompt: 'Generate a quote of the day about {topic}.',
-        //     llm: 'lmstudio/openai/gpt-oss-20b',
-        //     output: [
-        //         Schema::string('quote')
-        //             ->description('Do not include the author in the quote. Just a single sentence.')
-        //             ->required(),
-        //         Schema::string('author')->required(),
-        //     ],
-        // ));
+        Cortex::registerAgent(new Agent(
+            name: 'quote_of_the_day',
+            prompt: 'Generate a quote of the day about {topic}.',
+            llm: 'lmstudio/openai/gpt-oss-20b',
+            output: [
+                Schema::string('quote')
+                    ->description('Do not include the author in the quote. Just a single sentence.')
+                    ->required(),
+                Schema::string('author')
+                    ->required(),
+            ],
+        ));
 
         Cortex::registerAgent(new Agent(
             name: 'comedian',
@@ -63,10 +64,8 @@ class CortexServiceProvider extends ServiceProvider
                     new UserMessage('Tell me a joke about {topic}.'),
                 ])
                 ->metadata(
-                    // provider: 'lmstudio',
-                    // model: 'gpt-oss:20b',
                     provider: 'anthropic',
-                    model: 'claude-haiku-4-5-20251001',
+                    model: 'claude-haiku-4-5',
                     parameters: [
                         'max_tokens' => 100,
                     ],

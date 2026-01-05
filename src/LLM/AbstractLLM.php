@@ -16,6 +16,7 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ToolConfig;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
@@ -529,10 +530,8 @@ abstract class AbstractLLM implements LLM
     ): ChatGeneration|ChatGenerationChunk {
         if ($this->shouldParseOutput && $this->outputParser !== null) {
             try {
-                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserStart));
                 $this->dispatchEvent(new OutputParserStart($this->outputParser, $generationOrChunk));
                 $parsedOutput = $this->outputParser->parse($generationOrChunk);
-                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserEnd));
                 $this->dispatchEvent(new OutputParserEnd($this->outputParser, $parsedOutput));
 
                 $generationOrChunk = $generationOrChunk->cloneWithParsedOutput($parsedOutput);

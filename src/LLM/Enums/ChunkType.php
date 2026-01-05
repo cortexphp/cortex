@@ -68,10 +68,6 @@ enum ChunkType: string
 
     case Custom = 'custom';
 
-    case OutputParserStart = 'output_parser_start';
-
-    case OutputParserEnd = 'output_parser_end';
-
     case ChatModelStart = 'chat_model_start';
 
     case ChatModelEnd = 'chat_model_end';
@@ -93,6 +89,8 @@ enum ChunkType: string
             self::RunEnd,
             self::StepStart,
             self::StepEnd,
+            self::MessageStart,
+            self::MessageEnd,
         ], true);
     }
 
@@ -105,7 +103,6 @@ enum ChunkType: string
             self::ToolInputStart,
             self::RunStart,
             self::ChatModelStart,
-            self::OutputParserStart,
             self::StepStart => true,
             default => false,
         };
@@ -121,7 +118,6 @@ enum ChunkType: string
             self::ToolOutputEnd,
             self::RunEnd,
             self::ChatModelEnd,
-            self::OutputParserEnd,
             self::StepEnd => true,
             default => false,
         };

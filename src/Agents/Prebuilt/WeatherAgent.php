@@ -46,8 +46,8 @@ class WeatherAgent extends AbstractAgentBuilder
     {
         // return Cortex::llm('ollama', 'gpt-oss:20b')->ignoreFeatures();
         // return Cortex::llm('openai', 'gpt-4.1-mini')->ignoreFeatures();
-        return Cortex::llm('lmstudio', 'openai/gpt-oss-20b')->ignoreFeatures();
-        // return Cortex::llm('anthropic', 'claude-sonnet-4-5-20250929')->ignoreFeatures();
+        // return Cortex::llm('lmstudio', 'openai/gpt-oss-20b')->ignoreFeatures();
+        return Cortex::llm('anthropic', 'claude-haiku-4-5')->ignoreFeatures();
     }
 
     #[Override]
