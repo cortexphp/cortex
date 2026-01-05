@@ -73,9 +73,9 @@ trait MapStreamResponse
      *
      * @param \Cortex\SDK\Anthropic\Data\Messages\MessageStream<\Cortex\SDK\Anthropic\Contracts\StreamEvent> $response
      */
-    protected function mapStreamResponse(MessageStream $response): ChatStreamResult
+    protected function mapStreamResponse(MessageStream $response, bool $isCached = false): ChatStreamResult
     {
-        return new ChatStreamResult(function () use ($response): Generator {
+        return new ChatStreamResult(function () use ($response, $isCached): Generator {
             $this->resetStreamState();
 
             yield from $this->streamBuffer?->drain() ?? [];
@@ -96,7 +96,7 @@ trait MapStreamResponse
 
                 $this->processStreamEvent($event);
 
-                $chatGenerationChunk = $this->buildChunk($event, $chunkType, $messageId);
+                $chatGenerationChunk = $this->buildChunk($event, $chunkType, $messageId, $isCached);
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
 
                 $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
@@ -292,6 +292,7 @@ trait MapStreamResponse
         StreamEvent $event,
         ChunkType $chunkType,
         ?string $messageId,
+        bool $isCached = false,
     ): ChatGenerationChunk {
         $finishReason = $event instanceof MessageDelta
             ? $this->mapFinishReason($event->stopReason)
@@ -325,6 +326,9 @@ trait MapStreamResponse
             contentSoFar: $this->buildContentSnapshot(),
             isFinal: $usage !== null,
             rawChunk: $this->includeRaw ? $event->raw() : null,
+            metadata: [
+                'is_cached' => $isCached,
+            ],
         );
     }
 

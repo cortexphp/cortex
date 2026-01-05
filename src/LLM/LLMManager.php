@@ -71,6 +71,10 @@ class LLMManager extends Manager
             ? $driver->value
             : $driver;
 
+        if ($driver === 'cache') {
+            throw new InvalidArgumentException('Invalid driver - cache keyword is reserved for internal use.');
+        }
+
         if (isset($this->customCreators[$driver])) {
             return $this->callCustomCreator($config);
         }
@@ -131,26 +135,17 @@ class LLMManager extends Manager
      */
     public function createAnthropicDriver(array $config, string $name): AnthropicChat
     {
-        // $client = Anthropic::factory()
-        //     ->withApiKey(Arr::get($config, 'options.api_key') ?? '')
-        //     ->withHttpHeader('anthropic-version', Arr::get($config, 'options.version', '2023-06-01'));
-
-        // foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
-        //     $client->withHttpHeader($key, $value);
-        // }
-
-        // foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
-        //     $client->withQueryParam($key, $value);
-        // }
-
-        // if ($baseUri = Arr::get($config, 'options.base_uri')) {
-        //     $client->withBaseUri($baseUri);
-        // }
+        $cacheEnabled = $this->config->get('cortex.llm.cache.enabled', false);
+        $cacheStore = $cacheEnabled
+            ? $this->container->make('cache')->store($this->config->get('cortex.llm.cache.store'))
+            : null;
 
         $client = new Anthropic(
-            Arr::get($config, 'options.api_key') ?? '',
-            Arr::get($config, 'options.base_uri'),
-            Arr::get($config, 'options.version'),
+            apiKey: Arr::get($config, 'options.api_key') ?? '',
+            baseUri: Arr::get($config, 'options.base_uri'),
+            version: Arr::get($config, 'options.version'),
+            cacheStore: $cacheStore,
+            cacheExpiryInSeconds: $this->config->get('cortex.llm.cache.ttl'),
         );
 
         if (! isset($config['default_model'])) {
@@ -168,6 +163,8 @@ class LLMManager extends Manager
             array_filter(Arr::get($config, 'default_parameters', []), fn(mixed $value): bool => $value !== null),
         );
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
+
+        $driver->withCaching($cacheEnabled);
 
         return $driver;
     }

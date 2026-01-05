@@ -8,6 +8,7 @@ use SensitiveParameter;
 use Saloon\Http\Connector;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Auth\HeaderAuthenticator;
+use Illuminate\Contracts\Cache\Repository;
 use Cortex\SDK\Anthropic\Resources\Messages;
 
 class Anthropic extends Connector
@@ -17,11 +18,17 @@ class Anthropic extends Connector
         protected string $apiKey,
         protected ?string $baseUri = null,
         protected ?string $version = null,
+        protected ?Repository $cacheStore = null,
+        protected ?int $cacheExpiryInSeconds = null,
     ) {}
 
     public function messages(): Messages
     {
-        return new Messages($this);
+        return new Messages(
+            $this,
+            $this->cacheStore,
+            $this->cacheExpiryInSeconds,
+        );
     }
 
     public function resolveBaseUrl(): string

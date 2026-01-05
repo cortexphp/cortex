@@ -44,7 +44,7 @@ describe('Non-streaming messages', function (): void {
                     'content' => 'Hello, how are you?',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($message)->toBeInstanceOf(Message::class)
             ->and($message->content)->toHaveCount(1)
@@ -75,7 +75,7 @@ describe('Non-streaming messages', function (): void {
                     'content' => 'What is the weight of the moon?',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($message)->toBeInstanceOf(Message::class)
             ->and($message->content)->toHaveCount(2)
@@ -159,7 +159,7 @@ describe('Non-streaming messages', function (): void {
                     'content' => 'What is the weather in Manchester?',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($message)->toBeInstanceOf(Message::class)
             ->and($message->content)->toHaveCount(1)
@@ -194,7 +194,7 @@ describe('Non-streaming messages', function (): void {
                     'content' => 'What is a recent positive news story? Current date is ' . date('Y-m-d'),
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($response)->toBeInstanceOf(Message::class)
             ->and($response->content)->toHaveCount(12)
@@ -236,7 +236,7 @@ describe('Non-streaming messages', function (): void {
                     'content' => 'Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan and wants to schedule a demo for next Tuesday at 2pm.',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($message)->toBeInstanceOf(Message::class)
             ->and($message->content)->toHaveCount(1)
@@ -263,7 +263,7 @@ describe('Streaming messages', function (): void {
                     'content' => 'Hello, how are you?',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($response)->toBeInstanceOf(MessageStream::class)
             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
@@ -299,7 +299,7 @@ describe('Streaming messages', function (): void {
                     'content' => 'What is the weight of the moon?',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($response)->toBeInstanceOf(MessageStream::class)
             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
@@ -366,7 +366,7 @@ describe('Streaming messages', function (): void {
                     'content' => 'What is the weather in Manchester?',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($response)->toBeInstanceOf(MessageStream::class)
             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
@@ -405,7 +405,7 @@ describe('Streaming messages', function (): void {
                     'content' => 'What is a recent positive news story?',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($response)->toBeInstanceOf(MessageStream::class)
             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
@@ -501,7 +501,7 @@ describe('Streaming messages', function (): void {
                     'content' => 'Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan and wants to schedule a demo for next Tuesday at 2pm.',
                 ],
             ],
-        ]);
+        ])->dtoOrFail();
 
         expect($response)->toBeInstanceOf(MessageStream::class)
             ->and($response->getIterator())->toBeInstanceOf(Generator::class);

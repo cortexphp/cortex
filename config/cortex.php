@@ -23,6 +23,12 @@ return [
     'llm' => [
         'default' => env('CORTEX_DEFAULT_LLM', 'openai'),
 
+        'cache' => [
+            'enabled' => env('CORTEX_LLM_CACHE_ENABLED', false),
+            'store' => env('CORTEX_LLM_CACHE_STORE'),
+            'ttl' => env('CORTEX_LLM_CACHE_TTL', 3600),
+        ],
+
         'openai' => [
             'driver' => LLMDriver::OpenAIChat,
             'options' => [

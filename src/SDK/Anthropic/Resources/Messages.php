@@ -4,23 +4,44 @@ declare(strict_types=1);
 
 namespace Cortex\SDK\Anthropic\Resources;
 
+use Saloon\Http\Response;
+use Saloon\Http\Connector;
 use Saloon\Http\BaseResource;
-use Cortex\SDK\Anthropic\Data\Messages\Message;
+use Illuminate\Contracts\Cache\Repository;
 use Cortex\SDK\Anthropic\Requests\CreateMessage;
-use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
 
 class Messages extends BaseResource
 {
+    public function __construct(
+        Connector $connector,
+        protected ?Repository $cacheStore = null,
+        protected ?int $cacheExpiryInSeconds = null,
+    ) {
+        parent::__construct($connector);
+    }
+
     /**
      * Create a message or a streamed message.
      *
      * @param array<string, mixed> $parameters
      */
-    public function create(array $parameters): Message|MessageStream
+    public function create(array $parameters, bool $cacheEnabled = false): Response
     {
-        $response = $this->connector->send(new CreateMessage($parameters));
+        $request = new CreateMessage(
+            $parameters,
+            $this->cacheStore,
+            $this->cacheExpiryInSeconds,
+        );
 
-        return $response->throw()->dtoOrFail();
+        if ($cacheEnabled) {
+            $request->enableCaching();
+        } else {
+            $request->disableCaching();
+        }
+
+        $response = $this->connector->send($request);
+
+        return $response->throw();
     }
 
     /**
@@ -28,11 +49,11 @@ class Messages extends BaseResource
      *
      * @param array<string, mixed> $parameters
      */
-    public function stream(array $parameters): MessageStream
+    public function stream(array $parameters, bool $cacheEnabled = false): Response
     {
         return $this->create([
             ...$parameters,
             'stream' => true,
-        ]);
+        ], $cacheEnabled);
     }
 }

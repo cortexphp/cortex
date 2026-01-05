@@ -74,10 +74,21 @@ class AnthropicChat extends AbstractLLM
 
         $this->dispatchEvent(new ChatModelStart($this, $messages, $params));
 
+        if ($this->streaming) {
+            $params['stream'] = true;
+        }
+
         try {
+            $response = $this->client->messages()->create(
+                parameters: $params,
+                cacheEnabled: $this->useCache,
+            );
+
+            $isCached = $response->isCached();
+
             return $this->streaming
-                ? $this->mapStreamResponse($this->client->messages()->stream($params))
-                : $this->mapResponse($this->client->messages()->create($params));
+                ? $this->mapStreamResponse($response->dtoOrFail(), $isCached)
+                : $this->mapResponse($response->dtoOrFail(), $isCached);
         } catch (Throwable $e) {
             $this->dispatchEvent(new ChatModelError($this, $params, $e));
 

@@ -46,7 +46,13 @@ class AgentsController extends Controller
                 // dump($event->exception->getMessage());
                 // dump($event->exception->getTraceAsString());
             });
-            $result = $agent->invoke(input: $request->all());
+
+            $result = $agent->invoke(
+                messages: $request->has('message') ? [
+                    new UserMessage($request->input('message')),
+                ] : [],
+                input: $request->all(),
+            );
         } catch (Throwable $e) {
             return response()->json([
                 'error' => $e->getMessage(),

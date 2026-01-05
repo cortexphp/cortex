@@ -25,7 +25,7 @@ trait MapsResponse
     /**
      * Map a standard (non-streaming) response to a ChatResult.
      */
-    protected function mapResponse(MessageResponse $message): ChatResult
+    protected function mapResponse(MessageResponse $message, bool $isCached = false): ChatResult
     {
         $usage = $this->mapUsage($message->usage);
         $finishReason = $this->mapFinishReason($message->stopReason);
@@ -78,6 +78,9 @@ trait MapsResponse
             $generation,
             $usage,
             $rawResponse, // @phpstan-ignore argument.type
+            metadata: [
+                'is_cached' => $isCached,
+            ],
         );
     }
 
