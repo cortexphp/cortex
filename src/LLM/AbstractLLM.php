@@ -16,7 +16,6 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ToolConfig;
-use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;

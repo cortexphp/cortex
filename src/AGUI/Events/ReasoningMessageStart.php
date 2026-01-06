@@ -10,7 +10,7 @@ use Illuminate\Contracts\Support\Arrayable;
 /**
  * @implements Arrayable<string, mixed>
  */
-final class ReasoningMessageStart extends AbstractEvent
+final class ReasoningMessageStart extends AbstractEvent implements Arrayable
 {
     public EventType $type = EventType::ReasoningMessageStart;
 

@@ -26,7 +26,6 @@ use Cortex\SDK\Anthropic\Data\Messages\Streaming\TextDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\InputJsonDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\SignatureDelta;
-use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStart;
 use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\TextContentBlock;

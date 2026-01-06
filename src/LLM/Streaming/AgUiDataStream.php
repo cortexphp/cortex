@@ -26,9 +26,9 @@ use Cortex\AGUI\Events\ToolCallResult;
 use Cortex\AGUI\Events\TextMessageStart;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\AGUI\Events\TextMessageContent;
-use Cortex\LLM\Contracts\StreamingProtocolDriver;
 use Cortex\AGUI\Contracts\Event as AgUiEvent;
 use Cortex\AGUI\Events\ReasoningMessageContent;
+use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
 /**
  * AG-UI (Agent User Interaction Protocol) streaming implementation.
@@ -76,13 +76,13 @@ class AgUiDataStream implements StreamingProtocolDriver
 
         return match ($chunk->type) {
             ChunkType::RunStart => new RunStarted(
-                runId: $this->runId = $chunk->metadata['run_id'],
                 threadId: $this->threadId = $chunk->metadata['thread_id'],
+                runId: $this->runId = $chunk->metadata['run_id'],
             ),
 
             ChunkType::RunEnd => new RunFinished(
-                runId: $this->runId,
                 threadId: $this->threadId,
+                runId: $this->runId,
             ),
 
             ChunkType::TextStart => new TextMessageStart(
@@ -162,8 +162,6 @@ class AgUiDataStream implements StreamingProtocolDriver
 
     /**
      * Send a single event to the output stream.
-     *
-     * @param \Cortex\AGUI\Contracts\Event $event
      */
     protected function sendEvent(AgUiEvent $event): void
     {

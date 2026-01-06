@@ -72,6 +72,12 @@ enum ChunkType: string
 
     case ChatModelEnd = 'chat_model_end';
 
+    case OutputParserStart = 'output_parser_start';
+
+    case OutputParserEnd = 'output_parser_end';
+
+    case OutputParserError = 'output_parser_error';
+
     public function isText(): bool
     {
         return match ($this) {

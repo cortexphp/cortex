@@ -13,7 +13,7 @@ abstract class AbstractEvent implements Event
 {
     public protected(set) EventType $type;
 
-    public protected(set) ?DateTimeImmutable $timestamp;
+    public protected(set) ?DateTimeImmutable $timestamp = null;
 
     public protected(set) mixed $rawEvent;
 
@@ -36,6 +36,11 @@ abstract class AbstractEvent implements Event
         return $this->timestamp?->format(DateTimeInterface::ATOM);
     }
 
+    /**
+     * @param array<string, mixed> $additional
+     *
+     * @return array<string, mixed>
+     */
     protected function buildArray(array $additional = []): array
     {
         $payload = [
@@ -47,6 +52,6 @@ abstract class AbstractEvent implements Event
             $payload['timestamp'] = $this->formattedTimestamp();
         }
 
-        return $payload;
+        return array_filter($payload, fn(mixed $value): bool => $value !== null);
     }
 }

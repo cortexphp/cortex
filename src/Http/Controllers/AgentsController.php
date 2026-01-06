@@ -14,7 +14,9 @@ use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
+use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgentsController extends Controller
 {
@@ -77,7 +79,7 @@ class AgentsController extends Controller
         ]);
     }
 
-    public function stream(string $agent, Request $request)//: void// : StreamedResponse
+    public function stream(string $agent, Request $request): StreamedResponse
     {
         $agent = Cortex::agent($agent);
 
@@ -120,16 +122,16 @@ class AgentsController extends Controller
             //     // dump($chunk->toArray());
             // }
 
-            return $result->agUiStreamResponse();
+            return $result->streamResponse(StreamingProtocol::AGUI);
         } catch (Throwable $e) {
             dd($e);
         }
 
-        dd([
-            'total_usage' => $agent->getTotalUsage()->toArray(),
-            'steps' => $agent->getSteps()->toArray(),
-            'parsed_output' => $agent->getParsedOutput(),
-            'memory' => $agent->getMemory()->getMessages()->toArray(),
-        ]);
+        // dd([
+        //     'total_usage' => $agent->getTotalUsage()->toArray(),
+        //     'steps' => $agent->getSteps()->toArray(),
+        //     'parsed_output' => $agent->getParsedOutput(),
+        //     'memory' => $agent->getMemory()->getMessages()->toArray(),
+        // ]);
     }
 }

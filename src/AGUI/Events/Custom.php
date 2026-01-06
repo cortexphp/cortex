@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
 use Illuminate\Contracts\Support\Arrayable;
 
