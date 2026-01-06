@@ -24,7 +24,13 @@ class TrackAgentStart implements Pipeable
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $config->pushChunkWhenStreaming(
-            new ChatGenerationChunk(ChunkType::RunStart),
+            new ChatGenerationChunk(
+                ChunkType::RunStart,
+                metadata: [
+                    'run_id' => $config->runId,
+                    'thread_id' => $config->threadId,
+                ],
+            ),
             fn() => $this->agent->dispatchEvent(new AgentStart($this->agent, $config)),
         );
 

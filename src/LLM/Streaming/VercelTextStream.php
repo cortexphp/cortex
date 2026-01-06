@@ -8,7 +8,7 @@ use Closure;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\LLM\Contracts\StreamingProtocol;
+use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
 /**
  * Vercel AI SDK Text Stream implementation.
@@ -19,7 +19,7 @@ use Cortex\LLM\Contracts\StreamingProtocol;
  *
  * @see https://sdk.vercel.ai/docs/ai-sdk-core/generating-text
  */
-class VercelTextStream implements StreamingProtocol
+class VercelTextStream implements StreamingProtocolDriver
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {

@@ -4,17 +4,27 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
+use Illuminate\Contracts\Support\Arrayable;
 
-final class StateSnapshot extends AbstractEvent
+/**
+ * @implements Arrayable<string, mixed>
+ */
+final class StateSnapshot extends AbstractEvent implements Arrayable
 {
+    public EventType $type = EventType::StateSnapshot;
+
     public function __construct(
-        ?DateTimeImmutable $timestamp = null,
-        mixed $rawEvent = null,
         public mixed $snapshot = null,
-    ) {
-        parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::StateSnapshot;
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->buildArray([
+            'snapshot' => $this->snapshot,
+        ]);
     }
 }

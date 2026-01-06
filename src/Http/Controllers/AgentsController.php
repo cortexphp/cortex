@@ -77,7 +77,7 @@ class AgentsController extends Controller
         ]);
     }
 
-    public function stream(string $agent, Request $request): void// : StreamedResponse
+    public function stream(string $agent, Request $request)//: void// : StreamedResponse
     {
         $agent = Cortex::agent($agent);
 
@@ -115,12 +115,12 @@ class AgentsController extends Controller
         );
 
         try {
-            foreach ($result as $chunk) {
-                dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content()));
-                // dump($chunk->toArray());
-            }
+            // foreach ($result as $chunk) {
+            //     dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content()));
+            //     // dump($chunk->toArray());
+            // }
 
-            // return $result->streamResponse();
+            return $result->agUiStreamResponse();
         } catch (Throwable $e) {
             dd($e);
         }

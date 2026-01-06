@@ -8,9 +8,9 @@ use Closure;
 use Illuminate\Support\Js;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\LLM\Contracts\StreamingProtocol;
+use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
-class DefaultDataStream implements StreamingProtocol
+class DefaultDataStream implements StreamingProtocolDriver
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {

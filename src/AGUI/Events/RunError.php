@@ -4,18 +4,29 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
+use Illuminate\Contracts\Support\Arrayable;
 
-final class RunError extends AbstractEvent
+/**
+ * @implements Arrayable<string, mixed>
+ */
+final class RunError extends AbstractEvent implements Arrayable
 {
+    public EventType $type = EventType::RunError;
+
     public function __construct(
-        ?DateTimeImmutable $timestamp = null,
-        mixed $rawEvent = null,
         public string $message = '',
         public ?string $code = null,
-    ) {
-        parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::RunError;
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->buildArray([
+            'message' => $this->message,
+            'code' => $this->code,
+        ]);
     }
 }

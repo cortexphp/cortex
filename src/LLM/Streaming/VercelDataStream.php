@@ -9,9 +9,9 @@ use Illuminate\Support\Js;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\LLM\Contracts\StreamingProtocol;
+use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
-class VercelDataStream implements StreamingProtocol
+class VercelDataStream implements StreamingProtocolDriver
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {
