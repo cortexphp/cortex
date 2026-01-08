@@ -21,6 +21,7 @@ readonly class UserMessage implements Message
      */
     public function __construct(
         public string|array $content,
+        public ?string $id = null,
         public ?string $name = null,
     ) {
         $this->role = MessageRole::User;
@@ -61,6 +62,10 @@ readonly class UserMessage implements Message
             'content' => $this->content,
         ];
 
+        if ($this->id !== null) {
+            $data['id'] = $this->id;
+        }
+
         if ($this->name !== null) {
             $data['name'] = $this->name;
         }
@@ -70,7 +75,7 @@ readonly class UserMessage implements Message
 
     public function cloneWithContent(mixed $content): self
     {
-        return new self($content, $this->name);
+        return new self($content, $this->id, $this->name);
     }
 
     /**

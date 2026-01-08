@@ -139,12 +139,13 @@ trait MapStreamResponse
         match (true) {
             $event->contentBlock instanceof TextContentBlock => $this->pendingTextContent = new TextContent($event->contentBlock->text),
             $event->contentBlock instanceof ThinkingContentBlock => $this->pendingReasoningContent = new ReasoningContent(
-                $event->contentBlock->signature,
-                $event->contentBlock->thinking,
+                reasoning: $event->contentBlock->thinking,
+                metadata: [
+                    'signature' => $event->contentBlock->signature,
+                ],
             ),
             $event->contentBlock instanceof RedactedThinkingContentBlock => $this->pendingReasoningContent = new ReasoningContent(
                 $event->contentBlock->data,
-                $event->contentBlock->text,
             ),
             $event->contentBlock instanceof ToolUseContentBlock => $this->startToolCall($event),
             default => null,
@@ -170,8 +171,10 @@ trait MapStreamResponse
             $event->delta instanceof TextDelta && $this->pendingTextContent !== null => $this->pendingTextContent = $this->pendingTextContent->append($event->delta->text),
             $event->delta instanceof ThinkingDelta && $this->pendingReasoningContent !== null => $this->pendingReasoningContent = $this->pendingReasoningContent->append($event->delta->thinking),
             $event->delta instanceof SignatureDelta && $this->pendingReasoningContent !== null => $this->pendingReasoningContent = new ReasoningContent(
-                $event->delta->signature,
-                $this->pendingReasoningContent->reasoning,
+                reasoning: $this->pendingReasoningContent->reasoning,
+                metadata: [
+                    'signature' => $event->delta->signature,
+                ],
             ),
             $event->delta instanceof InputJsonDelta && $this->pendingToolCall !== null => $this->pendingToolCall['partialJson'] .= $event->delta->partialJson,
             default => null,
@@ -210,6 +213,7 @@ trait MapStreamResponse
             new FunctionCall(
                 $this->pendingToolCall['name'],
                 $this->parseJsonSafely($this->pendingToolCall['partialJson']),
+                $this->pendingToolCall['partialJson'],
             ),
         );
 
@@ -251,8 +255,8 @@ trait MapStreamResponse
             $snapshot[] = new TextContent($this->pendingTextContent->text);
         } elseif ($this->pendingReasoningContent !== null) {
             $snapshot[] = new ReasoningContent(
-                $this->pendingReasoningContent->id,
-                $this->pendingReasoningContent->reasoning,
+                reasoning: $this->pendingReasoningContent->reasoning,
+                metadata: $this->pendingReasoningContent->metadata,
             );
         }
 
@@ -269,6 +273,7 @@ trait MapStreamResponse
                 new FunctionCall(
                     $this->pendingToolCall['name'],
                     $this->parseJsonSafely($this->pendingToolCall['partialJson']),
+                    $this->pendingToolCall['partialJson'],
                 ),
             );
         }
@@ -276,15 +281,17 @@ trait MapStreamResponse
         return $toolCalls !== [] ? new ToolCallCollection($toolCalls) : null;
     }
 
-    private function extractTextDelta(StreamEvent $event): ?string
+    private function extractContentDelta(StreamEvent $event): TextContent|ReasoningContent|null
     {
         if (! $event instanceof ContentBlockDelta) {
             return null;
         }
 
-        return $event->delta instanceof TextDelta
-            ? $event->delta->text
-            : null;
+        return match (true) {
+            $event->delta instanceof TextDelta => new TextContent($event->delta->text),
+            $event->delta instanceof ThinkingDelta => new ReasoningContent($event->delta->thinking),
+            default => null,
+        };
     }
 
     private function buildChunk(
@@ -307,7 +314,7 @@ trait MapStreamResponse
             type: $chunkType,
             id: $messageId,
             message: new AssistantMessage(
-                content: $this->extractTextDelta($event),
+                content: [$this->extractContentDelta($event)],
                 toolCalls: $this->buildToolCallCollection(),
                 metadata: new ResponseMetadata(
                     id: $messageId,
@@ -318,6 +325,7 @@ trait MapStreamResponse
                     processingTime: $meta?->processingTime,
                     providerMetadata: $meta->raw ?? [],
                 ),
+                id: $messageId,
             ),
             createdAt: $meta->createdAt ?? new DateTimeImmutable(),
             finishReason: $finishReason,

@@ -52,6 +52,21 @@ readonly class ChatGenerationChunk implements Arrayable
         return $this->message->text();
     }
 
+    public function reasoning(): ?string
+    {
+        return $this->message->reasoning();
+    }
+
+    public function isTextEmpty(): bool
+    {
+        return $this->message->isTextEmpty();
+    }
+
+    public function isReasoningEmpty(): bool
+    {
+        return $this->message->isReasoningEmpty();
+    }
+
     /**
      * Get the text content that has been streamed so far.
      */

@@ -85,6 +85,14 @@ class OpenAIChat extends AbstractLLM
             'model' => $this->model,
         ];
 
+        if ($this->maxTokens !== null) {
+            $params['max_tokens'] = $this->maxTokens;
+        }
+
+        if ($this->temperature !== null) {
+            $params['temperature'] = $this->temperature;
+        }
+
         if ($this->structuredOutputConfig !== null) {
             $this->supportsFeatureOrFail(ModelFeature::StructuredOutput);
 

@@ -81,9 +81,15 @@ enum ChunkType: string
     public function isText(): bool
     {
         return match ($this) {
-            self::TextStart,
-            self::TextDelta => true,
-            self::TextEnd => true,
+            self::TextStart, self::TextDelta, self::TextEnd => true,
+            default => false,
+        };
+    }
+
+    public function isReasoning(): bool
+    {
+        return match ($this) {
+            self::ReasoningStart, self::ReasoningDelta, self::ReasoningEnd => true,
             default => false,
         };
     }
@@ -98,6 +104,17 @@ enum ChunkType: string
             self::MessageStart,
             self::MessageEnd,
         ], true);
+    }
+
+    public function isToolCall(): bool
+    {
+        return match ($this) {
+            self::ToolInputStart,
+            self::ToolInputDelta,
+            self::ToolInputEnd,
+            self::ToolOutputEnd => true,
+            default => false,
+        };
     }
 
     public function isStart(): bool

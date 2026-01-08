@@ -67,8 +67,14 @@ trait MapsResponse
         $reasoningContent = $output
             ->filter(fn(ResponseContract $item): bool => $item instanceof OutputReasoning)
             ->map(fn(OutputReasoning $reasoning): ReasoningContent => new ReasoningContent(
-                $reasoning->id,
-                Arr::first($reasoning->summary)->text ?? '',
+                reasoning: Arr::first($reasoning->summary)->text ?? '',
+                metadata: [
+                    'id' => $reasoning->id,
+                    'status' => $reasoning->status,
+                    'type' => $reasoning->type,
+                    'encrypted_content' => $reasoning->encryptedContent,
+                    'summary' => $reasoning->summary,
+                ],
             ))
             ->all();
 

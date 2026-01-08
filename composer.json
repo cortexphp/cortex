@@ -32,6 +32,7 @@
         "spatie/laravel-package-tools": "^1.17"
     },
     "require-dev": {
+        "beyondcode/laravel-dump-server": "^2.1",
         "guzzlehttp/guzzle": "^7.9",
         "hkulekci/qdrant": "^0.5.8",
         "league/event": "^3.0",

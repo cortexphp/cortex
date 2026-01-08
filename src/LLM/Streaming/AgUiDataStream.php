@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cortex\LLM\Streaming;
 
 use Closure;
-use DateTimeImmutable;
 use Illuminate\Support\Js;
 use Cortex\AGUI\Events\Custom;
 use Cortex\LLM\Enums\ChunkType;
@@ -26,7 +25,9 @@ use Cortex\AGUI\Events\ToolCallResult;
 use Cortex\AGUI\Events\TextMessageStart;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\AGUI\Events\TextMessageContent;
+use Cortex\AGUI\Events\ReasoningMessageEnd;
 use Cortex\AGUI\Contracts\Event as AgUiEvent;
+use Cortex\AGUI\Events\ReasoningMessageStart;
 use Cortex\AGUI\Events\ReasoningMessageContent;
 use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
@@ -52,11 +53,24 @@ class AgUiDataStream implements StreamingProtocolDriver
                 }
 
                 $event = $this->mapChunkToEvent($chunk);
-                $timestamp = DateTimeImmutable::createFromInterface($chunk->createdAt);
 
-                $this->sendEvent(
-                    $event->withTimestamp($timestamp)->withRawEvent($chunk->toArray()),
-                );
+                if ($event === null) {
+                    continue;
+                }
+
+                // $timestamp = DateTimeImmutable::createFromInterface($chunk->createdAt);
+
+                if (is_array($event)) {
+                    foreach ($event as $e) {
+                        $this->sendEvent(
+                            $e->withRawEvent($chunk->toArray()),
+                        );
+                    }
+                } else {
+                    $this->sendEvent(
+                        $event->withRawEvent($chunk->toArray()),
+                    );
+                }
             }
 
             if (ob_get_level() > 0) {
@@ -67,10 +81,15 @@ class AgUiDataStream implements StreamingProtocolDriver
         };
     }
 
+    public function headers(): array
+    {
+        return [];
+    }
+
     /**
      * Map a ChatGenerationChunk to an AG-UI event.
      */
-    protected function mapChunkToEvent(ChatGenerationChunk $chunk): AgUiEvent
+    protected function mapChunkToEvent(ChatGenerationChunk $chunk): AgUiEvent|array|null
     {
         $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id ?? '';
 
@@ -89,29 +108,41 @@ class AgUiDataStream implements StreamingProtocolDriver
                 messageId: $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id ?? '',
             ),
 
-            ChunkType::TextDelta => new TextMessageContent(
-                messageId: $this->currentMessageId,
-                delta: $chunk->message->text() ?? '',
-            ),
+            ChunkType::TextDelta => ! empty($chunk->message->text())
+                ? new TextMessageContent(
+                    messageId: $this->currentMessageId,
+                    delta: $chunk->message->text(),
+                )
+                : null,
 
             ChunkType::TextEnd => new TextMessageEnd(
                 messageId: $this->currentMessageId,
             ),
 
-            ChunkType::ReasoningStart => new ReasoningStart(
-                messageId: $this->currentMessageId,
-            ),
+            ChunkType::ReasoningStart => [
+                new ReasoningStart(
+                    messageId: $this->currentMessageId,
+                ),
+                new ReasoningMessageStart(
+                    messageId: $this->currentMessageId,
+                ),
+            ],
 
-            ChunkType::ReasoningDelta => ($chunk->message->content !== null && $chunk->message->content !== '')
+            ChunkType::ReasoningDelta => ! empty($chunk->message->reasoning())
                 ? new ReasoningMessageContent(
                     messageId: $this->currentMessageId,
-                    delta: $chunk->message->text() ?? '',
+                    delta: $chunk->message->reasoning(),
                 )
                 : null,
 
-            ChunkType::ReasoningEnd => new ReasoningEnd(
-                messageId: $this->currentMessageId,
-            ),
+            ChunkType::ReasoningEnd => [
+                new ReasoningMessageEnd(
+                    messageId: $this->currentMessageId,
+                ),
+                new ReasoningEnd(
+                    messageId: $this->currentMessageId,
+                ),
+            ],
 
             ChunkType::ToolInputStart => $chunk->message->toolCalls !== null
                 ? new ToolCallStart(
@@ -169,5 +200,11 @@ class AgUiDataStream implements StreamingProtocolDriver
 
         echo 'event: message' . "\n";
         echo 'data: ' . $payload . "\n\n";
+
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+
+        flush();
     }
 }

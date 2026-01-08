@@ -83,6 +83,19 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
+            name: 'generic_thinking',
+            prompt: 'You are a helpful assistant.',
+            llm: Cortex::llm('anthropic/claude-3-7-sonnet-20250219')
+                ->withMaxTokens(2048)
+                ->withParameters([
+                    'thinking' => [
+                        'type' => 'enabled',
+                        'budget_tokens' => 1024,
+                    ],
+                ])
+        ));
+
+        Cortex::registerAgent(new Agent(
             name: 'generic_anthropic',
             prompt: 'You are a helpful assistant.',
             llm: 'anthropic/claude-3-7-sonnet-20250219'

@@ -13,4 +13,9 @@ interface StreamingProtocolDriver
      * Stream the response from the LLM.
      */
     public function streamResponse(ChatStreamResult $result): Closure;
+
+    /**
+     * Get any additional headers for the streaming response.
+     */
+    public function headers(): array;
 }

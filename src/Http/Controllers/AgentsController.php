@@ -7,6 +7,7 @@ namespace Cortex\Http\Controllers;
 use Throwable;
 use Cortex\Cortex;
 use Cortex\Events\AgentEnd;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Cortex\Events\AgentStart;
 use Cortex\Events\AgentStepEnd;
@@ -109,20 +110,31 @@ class AgentsController extends Controller
         // }
         // });
 
-        $result = $agent->stream(
-            messages: $request->has('message') ? [
+        if ($request->isMethod('post')) {
+            $messages = [$request->collect('messages')
+                ->map(function ($message) {
+                    return new UserMessage(
+                        content: Arr::get($message, 'parts.0.text', ''),
+                        // id: $message['id'] ?? null,
+                    );
+                })
+                ->last()
+            ];
+        } else {
+            $messages = $request->has('message') ? [
                 new UserMessage($request->input('message')),
-            ] : [],
-            input: $request->all(),
-        );
+            ] : [];
+        }
 
         try {
-            // foreach ($result as $chunk) {
-            //     dump(sprintf('%s: %s', $chunk->type->value, $chunk->message->content()));
-            //     // dump($chunk->toArray());
-            // }
+            $result = $agent->stream(
+                messages: $messages,
+                input: $request->input('input', []),
+            );
 
-            return $result->streamResponse(StreamingProtocol::AGUI);
+            return $result->streamResponse(
+                $request->enum('protocol', StreamingProtocol::class, StreamingProtocol::Vercel)
+            );
         } catch (Throwable $e) {
             dd($e);
         }

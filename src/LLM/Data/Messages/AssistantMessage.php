@@ -57,9 +57,12 @@ readonly class AssistantMessage implements Message
 
     public function isTextEmpty(): bool
     {
-        $text = $this->text();
+        return empty($this->text());
+    }
 
-        return $text === null || $text === '';
+    public function isReasoningEmpty(): bool
+    {
+        return empty($this->reasoning());
     }
 
     /**

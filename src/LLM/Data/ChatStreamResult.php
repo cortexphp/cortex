@@ -32,11 +32,26 @@ class ChatStreamResult extends LazyCollection
     /**
      * Stream only chunks where message content is not empty.
      */
-    public function withoutEmpty(): self
+    public function withoutEmptyTextOrReasoningDeltas(): self
     {
-        return $this->reject(fn(ChatGenerationChunk $chunk): bool => $chunk->type->isText() && empty($chunk->content()));
+        return $this->reject(fn(ChatGenerationChunk $chunk): bool => match (true) {
+            $chunk->type === ChunkType::TextDelta => $chunk->isTextEmpty(),
+            $chunk->type === ChunkType::ReasoningDelta => $chunk->isReasoningEmpty(),
+            default => false,
+        });
     }
 
+    /**
+     * Stream without reasoning chunks.
+     */
+    public function withoutReasoning(): self
+    {
+        return $this->reject(fn(ChatGenerationChunk $chunk): bool => $chunk->type->isReasoning());
+    }
+
+    /**
+     * Append the stream buffer to the result.
+     */
     public function appendStreamBuffer(RuntimeConfig $config): self
     {
         return new self(function () use ($config): Generator {

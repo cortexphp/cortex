@@ -96,7 +96,9 @@ trait MapsResponse
             ->map(function (object $content): mixed {
                 return match (true) {
                     $content instanceof TextContentBlock => new TextContent($content->text),
-                    $content instanceof ThinkingContentBlock => new ReasoningContent($content->signature, $content->thinking),
+                    $content instanceof ThinkingContentBlock => new ReasoningContent($content->thinking, metadata: [
+                        'signature' => $content->signature,
+                    ]),
                     // 'redacted_thinking' => new RedactedThinkingContent($content['redacted_thinking']),
                     default => null,
                 };

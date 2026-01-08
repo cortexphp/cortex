@@ -134,7 +134,7 @@ trait MapsStreamResponse
 
                         // Initialize ReasoningContent object
                         if (! isset($currentReasoningContent[$item->id])) {
-                            $currentReasoningContent[$item->id] = new ReasoningContent($item->id, '');
+                            $currentReasoningContent[$item->id] = new ReasoningContent('');
                         }
                     }
                 }
@@ -183,7 +183,12 @@ trait MapsStreamResponse
                     // Update or create ReasoningContent object
                     if (! isset($currentReasoningContent[$itemId])) {
                         $reasoningId = $reasoningSoFar[$itemId]['id'] ?? $itemId;
-                        $currentReasoningContent[$itemId] = new ReasoningContent($reasoningId, $reasoningTextSoFar[$itemId]);
+                        $currentReasoningContent[$itemId] = new ReasoningContent(
+                            reasoning: $reasoningTextSoFar[$itemId],
+                            metadata: [
+                                'id' => $reasoningId,
+                            ],
+                        );
                     } else {
                         $currentReasoningContent[$itemId] = $currentReasoningContent[$itemId]->append($data->delta);
                     }
@@ -232,7 +237,10 @@ trait MapsStreamResponse
                 }
 
                 foreach ($currentReasoningContent as $reasoningContent) {
-                    $currentContentSoFar[] = new ReasoningContent($reasoningContent->id, $reasoningContent->reasoning);
+                    $currentContentSoFar[] = new ReasoningContent(
+                        reasoning: $reasoningContent->reasoning,
+                        metadata: $reasoningContent->metadata,
+                    );
                 }
 
                 // Finalize content when response is complete

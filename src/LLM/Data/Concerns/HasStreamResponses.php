@@ -22,15 +22,16 @@ trait HasStreamResponses
     /**
      * Create a streaming response using a custom streaming protocol.
      */
-    public function toStreamedResponse(StreamingProtocolDriver $protocol): StreamedResponse
+    public function toStreamedResponse(StreamingProtocolDriver $driver): StreamedResponse
     {
         /** @var \Illuminate\Routing\ResponseFactory $responseFactory */
         $responseFactory = response();
 
-        return $responseFactory->stream($protocol->streamResponse($this), headers: [
+        return $responseFactory->stream($driver->streamResponse($this), headers: [
             'Content-Type' => 'text/event-stream',
             'Cache-Control' => 'no-cache',
             'X-Accel-Buffering' => 'no',
+            ...$driver->headers(),
         ]);
     }
 }

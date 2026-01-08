@@ -31,9 +31,9 @@ abstract class AbstractEvent implements Event
         return $this;
     }
 
-    protected function formattedTimestamp(): ?string
+    protected function formattedTimestamp(): ?int
     {
-        return $this->timestamp?->format(DateTimeInterface::ATOM);
+        return $this->timestamp?->getTimestamp();
     }
 
     /**

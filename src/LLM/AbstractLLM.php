@@ -62,6 +62,10 @@ abstract class AbstractLLM implements LLM
      */
     protected array $parameters = [];
 
+    protected ?int $maxTokens = null;
+
+    protected ?float $temperature = null;
+
     protected ?ToolConfig $toolConfig = null;
 
     protected ?StructuredOutputConfig $structuredOutputConfig = null;
@@ -310,14 +314,14 @@ abstract class AbstractLLM implements LLM
 
     public function withTemperature(?float $temperature): static
     {
-        $this->parameters['temperature'] = $temperature;
+        $this->temperature = $temperature;
 
         return $this;
     }
 
     public function withMaxTokens(?int $maxTokens): static
     {
-        $this->parameters['max_tokens'] = $maxTokens;
+        $this->maxTokens = $maxTokens;
 
         return $this;
     }

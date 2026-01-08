@@ -7,8 +7,8 @@ namespace Cortex\LLM\Data\Messages\Content;
 final class ReasoningContent extends AbstractContent
 {
     public function __construct(
-        public string $id,
         public string $reasoning,
+        public array $metadata = [],
     ) {}
 
     public function append(string $reasoning): self
