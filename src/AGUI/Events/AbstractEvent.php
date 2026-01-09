@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use DateTimeInterface;
 use Cortex\AGUI\Contracts\Event;
 use Cortex\AGUI\Enums\EventType;
@@ -13,11 +12,11 @@ abstract class AbstractEvent implements Event
 {
     public protected(set) EventType $type;
 
-    public protected(set) ?DateTimeImmutable $timestamp = null;
+    public protected(set) ?DateTimeInterface $timestamp = null;
 
     public protected(set) mixed $rawEvent;
 
-    public function withTimestamp(DateTimeImmutable $timestamp): static
+    public function withTimestamp(DateTimeInterface $timestamp): static
     {
         $this->timestamp = $timestamp;
 
@@ -49,7 +48,7 @@ abstract class AbstractEvent implements Event
         ];
 
         if ($this->timestamp !== null) {
-            $payload['timestamp'] = $this->formattedTimestamp();
+            $payload['timestamp'] = $this->timestamp->getTimestamp();
         }
 
         return array_filter($payload, fn(mixed $value): bool => $value !== null);

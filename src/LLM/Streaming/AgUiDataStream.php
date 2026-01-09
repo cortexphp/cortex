@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Cortex\LLM\Streaming;
 
 use Closure;
-use Illuminate\Support\Js;
+use Generator;
+use DateTimeImmutable;
 use Cortex\AGUI\Events\Custom;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\AGUI\Events\RunError;
@@ -46,7 +47,7 @@ class AgUiDataStream implements StreamingProtocolDriver
 
     public function streamResponse(ChatStreamResult $result): Closure
     {
-        return function () use ($result): void {
+        return function () use ($result): Generator {
             foreach ($result as $chunk) {
                 if (connection_aborted() !== 0) {
                     break;
@@ -54,30 +55,16 @@ class AgUiDataStream implements StreamingProtocolDriver
 
                 $event = $this->mapChunkToEvent($chunk);
 
-                if ($event === null) {
-                    continue;
-                }
-
-                // $timestamp = DateTimeImmutable::createFromInterface($chunk->createdAt);
-
-                if (is_array($event)) {
-                    foreach ($event as $e) {
-                        $this->sendEvent(
-                            $e->withRawEvent($chunk->toArray()),
-                        );
+                if ($event !== null) {
+                    if (is_array($event)) {
+                        foreach ($event as $e) {
+                            yield $this->getEventLine($e, $chunk);
+                        }
+                    } else {
+                        yield $this->getEventLine($event, $chunk);
                     }
-                } else {
-                    $this->sendEvent(
-                        $event->withRawEvent($chunk->toArray()),
-                    );
                 }
             }
-
-            if (ob_get_level() > 0) {
-                ob_flush();
-            }
-
-            flush();
         };
     }
 
@@ -108,12 +95,12 @@ class AgUiDataStream implements StreamingProtocolDriver
                 messageId: $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id ?? '',
             ),
 
-            ChunkType::TextDelta => ! empty($chunk->message->text())
-                ? new TextMessageContent(
+            ChunkType::TextDelta => in_array($chunk->message->text(), [null, ''], true)
+                ? null
+                : new TextMessageContent(
                     messageId: $this->currentMessageId,
                     delta: $chunk->message->text(),
-                )
-                : null,
+                ),
 
             ChunkType::TextEnd => new TextMessageEnd(
                 messageId: $this->currentMessageId,
@@ -128,12 +115,12 @@ class AgUiDataStream implements StreamingProtocolDriver
                 ),
             ],
 
-            ChunkType::ReasoningDelta => ! empty($chunk->message->reasoning())
-                ? new ReasoningMessageContent(
+            ChunkType::ReasoningDelta => in_array($chunk->message->reasoning(), [null, ''], true)
+                ? null
+                : new ReasoningMessageContent(
                     messageId: $this->currentMessageId,
                     delta: $chunk->message->reasoning(),
-                )
-                : null,
+                ),
 
             ChunkType::ReasoningEnd => [
                 new ReasoningMessageEnd(
@@ -191,20 +178,12 @@ class AgUiDataStream implements StreamingProtocolDriver
         };
     }
 
-    /**
-     * Send a single event to the output stream.
-     */
-    protected function sendEvent(AgUiEvent $event): void
+    protected function getEventLine(AgUiEvent $event, ChatGenerationChunk $chunk): string
     {
-        $payload = Js::encode($event->toArray());
+        $payload = $event->withRawEvent($chunk->toArray())
+            ->withTimestamp($chunk->createdAt)
+            ->toArray();
 
-        echo 'event: message' . "\n";
-        echo 'data: ' . $payload . "\n\n";
-
-        if (ob_get_level() > 0) {
-            ob_flush();
-        }
-
-        flush();
+        return 'event: message' . "\n" . 'data: ' . json_encode($payload, JSON_THROW_ON_ERROR) . "\n\n";
     }
 }

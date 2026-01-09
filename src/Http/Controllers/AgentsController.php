@@ -118,7 +118,7 @@ class AgentsController extends Controller
                         // id: $message['id'] ?? null,
                     );
                 })
-                ->last()
+                ->last(),
             ];
         } else {
             $messages = $request->has('message') ? [
@@ -133,7 +133,7 @@ class AgentsController extends Controller
             );
 
             return $result->streamResponse(
-                $request->enum('protocol', StreamingProtocol::class, StreamingProtocol::Vercel)
+                $request->enum('protocol', StreamingProtocol::class, StreamingProtocol::Vercel),
             );
         } catch (Throwable $e) {
             dd($e);

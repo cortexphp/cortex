@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Cortex\Http\Controllers;
 
+use Throwable;
 use Cortex\Cortex;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
 use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Routing\Controller;
-use Cortex\Events\AgentStreamChunk;
 use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -21,7 +20,7 @@ class AGUIController extends Controller
         // dump('AGUI request', $request->all());
 
         $messages = $request->collect('messages')
-            ->map(function ($message) {
+            ->map(function (array $message): UserMessage {
                 return new UserMessage($message['content']);
             });
 
@@ -41,7 +40,7 @@ class AGUIController extends Controller
                 )
                 ->withoutReasoning()
                 ->streamResponse(StreamingProtocol::AGUI);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             dd($e);
         }
     }

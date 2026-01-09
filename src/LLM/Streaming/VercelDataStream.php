@@ -28,7 +28,7 @@ class VercelDataStream implements StreamingProtocolDriver
                 $event = $this->mapChunkToEvent($chunk);
 
                 if ($event !== null) {
-                    yield 'data: ' . json_encode($event) . "\n\n";
+                    yield 'data: ' . json_encode($event, JSON_THROW_ON_ERROR) . "\n\n";
                 }
             }
 

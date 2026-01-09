@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Contracts;
 
-use DateTimeImmutable;
+use DateTimeInterface;
 use Cortex\AGUI\Enums\EventType;
 
 interface Event
@@ -17,7 +17,7 @@ interface Event
     /**
      * The timestamp of the event.
      */
-    public ?DateTimeImmutable $timestamp { get; }
+    public ?DateTimeInterface $timestamp { get; }
 
     /**
      * The raw event data.
@@ -27,7 +27,7 @@ interface Event
     /**
      * Set the timestamp for the event.
      */
-    public function withTimestamp(DateTimeImmutable $timestamp): static;
+    public function withTimestamp(DateTimeInterface $timestamp): static;
 
     /**
      * Set the raw event for the event.
