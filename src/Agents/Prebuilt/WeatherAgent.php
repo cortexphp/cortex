@@ -37,6 +37,8 @@ class WeatherAgent extends AbstractAgentBuilder
                     - If the user asks for activities, respond in the format they request.
 
                     Use the get_weather tool to fetch current weather data.
+
+                    Only answer in sentences, you don't need to show the weather data, since it's handled with the tool output.
                     INSTRUCTIONS,
             ),
         ]);

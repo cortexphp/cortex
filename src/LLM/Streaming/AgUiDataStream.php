@@ -6,7 +6,6 @@ namespace Cortex\LLM\Streaming;
 
 use Closure;
 use Generator;
-use DateTimeImmutable;
 use Cortex\AGUI\Events\Custom;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\AGUI\Events\RunError;

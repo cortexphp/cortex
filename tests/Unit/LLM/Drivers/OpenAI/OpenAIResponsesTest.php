@@ -527,7 +527,7 @@ test('LLM instance-specific stream listeners work correctly', function (): void 
     // Verify chunk types are correctly mapped
     expect($chunkTypes)->toContain(ChunkType::MessageStart)
         ->and($chunkTypes)->toContain(ChunkType::TextDelta)
-        ->and($chunkTypes)->toContain(ChunkType::Done);
+        ->and($chunkTypes)->toContain(ChunkType::MessageEnd);
 
     // Verify that stream end event is the final event
     expect($eventOrder)->not->toBeEmpty()
@@ -716,7 +716,7 @@ test('it correctly maps chunk types for streaming with tool calls', function ():
     expect($chunkTypes)->toContain(ChunkType::ToolInputStart)  // When output_item.added with function_call
         ->and($chunkTypes)->toContain(ChunkType::ToolInputDelta)  // function_call_arguments.delta
         ->and($chunkTypes)->toContain(ChunkType::ToolInputEnd)  // function_call_arguments.done
-        ->and($chunkTypes)->toContain(ChunkType::Done);  // response.completed
+        ->and($chunkTypes)->toContain(ChunkType::MessageEnd);  // response.completed
 });
 
 test('it correctly maps chunk types for streaming with reasoning', function (): void {
@@ -740,5 +740,5 @@ test('it correctly maps chunk types for streaming with reasoning', function (): 
         ->and($chunkTypes)->toContain(ChunkType::ReasoningDelta)  // reasoning_summary_text.delta
         ->and($chunkTypes)->toContain(ChunkType::ReasoningEnd)  // reasoning_summary_text.done
         ->and($chunkTypes)->toContain(ChunkType::TextDelta)  // output_text.delta
-        ->and($chunkTypes)->toContain(ChunkType::Done);  // response.completed
+        ->and($chunkTypes)->toContain(ChunkType::MessageEnd);  // response.completed
 });

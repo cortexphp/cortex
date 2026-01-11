@@ -133,6 +133,7 @@ trait MapsStreamResponse
                                     new FunctionCall(
                                         $toolCall['function']['name'],
                                         $arguments,
+                                        $toolCall['function']['arguments'],
                                     ),
                                 );
                             })

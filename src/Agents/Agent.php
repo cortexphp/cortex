@@ -405,6 +405,10 @@ class Agent implements Pipeable
         $config ??= $this->runtimeConfig ?? new RuntimeConfig();
         $this->withRuntimeConfig($config);
 
+        foreach ($config->tools as $tool) {
+            $this->llm->addTool($tool);
+        }
+
         if ($streaming) {
             $config->onStreamChunk(function (RuntimeConfigStreamChunk $event): void {
                 $this->withRuntimeConfig($event->config);

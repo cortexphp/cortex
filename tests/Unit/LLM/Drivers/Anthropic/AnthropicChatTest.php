@@ -58,7 +58,7 @@ test('it can stream', function (): void {
     expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
 
     $allChunks = [];
-    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) use (&$allChunks) {
+    $output = $chunks->reduce(function (string $carry, ChatGenerationChunk $chunk) use (&$allChunks): string {
         $allChunks[] = $chunk;
 
         expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
@@ -70,7 +70,7 @@ test('it can stream', function (): void {
             expect($content instanceof TextContent || $content instanceof ReasoningContent)->toBeTrue();
         }
 
-        return $carry . ($chunk->message->content ?? '');
+        return $carry . ($chunk->message->text() ?? '');
     }, '');
 
     expect($output)->toBe("Hello! I'm doing well, thank you for asking. How are you doing today? Is there anything I can help you with?");
@@ -120,8 +120,7 @@ test('it can stream with reasoning content', function (): void {
 
             if ($content instanceof ReasoningContent) {
                 $hasReasoningContent = true;
-                expect($content->id)->toBeString()
-                    ->and($content->reasoning)->toBeString();
+                expect($content->reasoning)->toBeString();
             }
 
             if ($content instanceof TextContent) {

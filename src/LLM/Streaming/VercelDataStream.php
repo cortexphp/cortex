@@ -7,6 +7,7 @@ namespace Cortex\LLM\Streaming;
 use Closure;
 use Generator;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\LLM\Enums\FinishReason;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Contracts\StreamingProtocolDriver;
@@ -20,7 +21,7 @@ class VercelDataStream implements StreamingProtocolDriver
     public function streamResponse(ChatStreamResult $result): Closure
     {
         return function () use ($result): Generator {
-            foreach ($result->withoutEmptyTextOrReasoningDeltas() as $chunk) {
+            foreach ($result->withoutEmptyDeltas() as $chunk) {
                 if (connection_aborted() !== 0) {
                     break;
                 }
@@ -51,7 +52,7 @@ class VercelDataStream implements StreamingProtocolDriver
         $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id ?? '';
 
         if ($chunk->finishReason !== null) {
-            $this->finishReason = $chunk->finishReason->value;
+            $this->finishReason = $this->mapFinishReason($chunk->finishReason);
         }
 
         return match ($chunk->type) {
@@ -135,6 +136,14 @@ class VercelDataStream implements StreamingProtocolDriver
             ],
 
             default => null,
+        };
+    }
+
+    protected function mapFinishReason(FinishReason $finishReason): string
+    {
+        return match ($finishReason) {
+            FinishReason::ToolCalls => 'tool-calls',
+            default => $finishReason->value,
         };
     }
 }

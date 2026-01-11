@@ -55,16 +55,6 @@ readonly class AssistantMessage implements Message
             : null;
     }
 
-    public function isTextEmpty(): bool
-    {
-        return in_array($this->text(), [null, ''], true);
-    }
-
-    public function isReasoningEmpty(): bool
-    {
-        return in_array($this->reasoning(), [null, ''], true);
-    }
-
     /**
      * Get the reasoning content of the message.
      */
@@ -79,6 +69,23 @@ readonly class AssistantMessage implements Message
         }
 
         return null;
+    }
+
+    public function isTextEmpty(): bool
+    {
+        return in_array($this->text(), [null, ''], true);
+    }
+
+    public function isReasoningEmpty(): bool
+    {
+        return in_array($this->reasoning(), [null, ''], true);
+    }
+
+    public function isToolInputEmpty(): bool
+    {
+        $toolCall = $this->toolCalls?->first();
+
+        return in_array($toolCall->function->arguments ?? null, [null, ''], true);
     }
 
     /**

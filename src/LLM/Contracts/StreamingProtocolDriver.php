@@ -16,6 +16,8 @@ interface StreamingProtocolDriver
 
     /**
      * Get any additional headers for the streaming response.
+     *
+     * @return array<string, string>
      */
     public function headers(): array;
 }

@@ -6,6 +6,7 @@ namespace Cortex\Http\Controllers;
 
 use Throwable;
 use Cortex\Cortex;
+use Cortex\Pipeline\State;
 use Illuminate\Http\Request;
 use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Routing\Controller;
@@ -21,7 +22,10 @@ class AGUIController extends Controller
 
         $messages = $request->collect('messages')
             ->map(function (array $message): UserMessage {
-                return new UserMessage($message['content']);
+                return new UserMessage(
+                    content: $message['content'],
+                    id: $message['id'] ?? null,
+                );
             });
 
         try {
@@ -34,11 +38,11 @@ class AGUIController extends Controller
                     messages: $messages->all(),
                     input: $request->all(),
                     config: new RuntimeConfig(
+                        state: new State($request->input('state', [])),
                         threadId: $request->input('thread_id'),
                         runId: $request->input('run_id'),
                     ),
                 )
-                ->withoutReasoning()
                 ->streamResponse(StreamingProtocol::AGUI);
         } catch (Throwable $e) {
             dd($e);

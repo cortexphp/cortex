@@ -10,10 +10,12 @@ use Cortex\Events\AgentEnd;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Cortex\Events\AgentStart;
+use Cortex\Tools\FrontendTool;
 use Cortex\Events\AgentStepEnd;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
+use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Routing\Controller;
 use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\LLM\Data\Messages\UserMessage;
@@ -84,32 +86,6 @@ class AgentsController extends Controller
     {
         $agent = Cortex::agent($agent);
 
-        // $agent->onStart(function (AgentStart $event): void {
-        //     dump('---- AGENT START ----');
-        // });
-        // $agent->onEnd(function (AgentEnd $event): void {
-        //     dump('---- AGENT END ----');
-        // });
-        // $agent->onStepStart(function (AgentStepStart $event): void {
-        //     dump('-- STEP START --');
-        // });
-        // $agent->onStepEnd(function (AgentStepEnd $event): void {
-        //     dump('-- STEP END --');
-        // });
-        // $agent->onStepError(function (AgentStepError $event): void {
-        //     dump('-- STEP ERROR --');
-        // });
-        // $agent->onChunk(function (AgentStreamChunk $event): void {
-        // dump($event->chunk->type->value);
-        // $toolCalls = $event->chunk->message->toolCalls;
-
-        // if ($toolCalls !== null) {
-        //     dump(sprintf('chunk: %s', $event->chunk->message->toolCalls?->toJson()));
-        // } else {
-        //     dump(sprintf('chunk: %s', $event->chunk->message->content));
-        // }
-        // });
-
         if ($request->isMethod('post')) {
             $messages = [$request->collect('messages')
                 ->map(function ($message) {
@@ -126,10 +102,28 @@ class AgentsController extends Controller
             ] : [];
         }
 
+        /** @var array<string, array<string, mixed>> $toolsInput */
+        $toolsInput = $request->input('tools', []);
+        $tools = collect($toolsInput)
+            ->filter(function ($tool): bool {
+                return $tool !== [];
+            })
+            ->map(function (array $tool, $toolName): FrontendTool {
+                return new FrontendTool(
+                    $toolName,
+                    $tool['description'] ?? null,
+                    $tool['parameters'] ?? [],
+                );
+            })
+            ->values();
+
         try {
             $result = $agent->stream(
                 messages: $messages,
                 input: $request->input('input', []),
+                config: new RuntimeConfig(
+                    tools: $tools->all(),
+                ),
             );
 
             return $result->streamResponse(

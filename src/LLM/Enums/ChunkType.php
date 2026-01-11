@@ -60,9 +60,6 @@ enum ChunkType: string
     /** A part indicating that a step (i.e., one LLM API call) has been completed. */
     case StepEnd = 'step_end';
 
-    /** Indicates that the streaming has completed. */
-    case Done = 'done';
-
     /** Indicates that an error occurred during streaming. */
     case Error = 'error';
 

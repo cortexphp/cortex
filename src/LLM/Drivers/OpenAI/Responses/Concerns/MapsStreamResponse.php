@@ -212,6 +212,7 @@ trait MapsStreamResponse
                                     new FunctionCall(
                                         $toolCall['function']['name'],
                                         $arguments,
+                                        $toolCall['function']['arguments'],
                                     ),
                                 );
                             })
@@ -341,7 +342,7 @@ trait MapsStreamResponse
         if ($finishReason !== null) {
             return match ($finishReason) {
                 FinishReason::ToolCalls => ChunkType::ToolInputEnd,
-                default => ChunkType::Done,
+                default => ChunkType::MessageEnd,
             };
         }
 
@@ -350,7 +351,7 @@ trait MapsStreamResponse
             // Response lifecycle events
             'response.created' => ChunkType::MessageStart,
             'response.in_progress' => ChunkType::MessageStart,
-            'response.completed', 'response.failed', 'response.incomplete' => ChunkType::Done,
+            'response.completed', 'response.failed', 'response.incomplete' => ChunkType::MessageEnd,
 
             // Output item events
             // When a function call is added, it's the start of tool input
@@ -382,7 +383,7 @@ trait MapsStreamResponse
 
             // Refusal events
             'response.refusal.delta' => ChunkType::TextDelta,
-            'response.refusal.done' => ChunkType::Done,
+            'response.refusal.done' => ChunkType::MessageEnd,
 
             // Tool-specific events (file search, web search, code interpreter, etc.)
             // These are treated as tool calls, map to appropriate chunk types

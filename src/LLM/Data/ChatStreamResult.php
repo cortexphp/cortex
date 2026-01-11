@@ -30,13 +30,14 @@ class ChatStreamResult extends LazyCollection
     }
 
     /**
-     * Stream only chunks where message content is not empty.
+     * Stream only chunks where delta content is not empty.
      */
-    public function withoutEmptyTextOrReasoningDeltas(): self
+    public function withoutEmptyDeltas(): self
     {
-        return $this->reject(fn(ChatGenerationChunk $chunk): bool => match (true) {
-            $chunk->type === ChunkType::TextDelta => $chunk->isTextEmpty(),
-            $chunk->type === ChunkType::ReasoningDelta => $chunk->isReasoningEmpty(),
+        return $this->reject(fn(ChatGenerationChunk $chunk): bool => match ($chunk->type) {
+            ChunkType::TextDelta => $chunk->isTextEmpty(),
+            ChunkType::ReasoningDelta => $chunk->isReasoningEmpty(),
+            ChunkType::ToolInputDelta => $chunk->isToolInputEmpty(),
             default => false,
         });
     }

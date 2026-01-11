@@ -135,6 +135,9 @@ trait MapsMessages
             $formattedMessage['content'] = $this->mapMessageContent($formattedMessage['content']);
         }
 
+        // Anthropic does not support message IDs, so we remove it.
+        unset($formattedMessage['id']);
+
         return $formattedMessage;
     }
 

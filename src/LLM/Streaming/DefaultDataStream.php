@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cortex\LLM\Streaming;
 
 use Closure;
-use Illuminate\Support\Js;
+use Generator;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Contracts\StreamingProtocolDriver;
@@ -14,42 +14,40 @@ class DefaultDataStream implements StreamingProtocolDriver
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {
-        return function () use ($result): void {
-            foreach ($result as $chunk) {
+        return function () use ($result): Generator {
+            foreach ($result->withoutEmptyDeltas() as $chunk) {
                 if (connection_aborted() !== 0) {
                     break;
                 }
 
-                $payload = Js::encode($this->mapChunkToPayload($chunk));
+                $event = $this->mapChunkToEvent($chunk);
 
-                echo 'data: ' . $payload;
-                echo "\n\n";
-
-                if (ob_get_level() > 0) {
-                    ob_flush();
-                }
-
-                flush();
+                yield 'data: ' . json_encode($event, JSON_THROW_ON_ERROR) . "\n\n";
             }
 
-            echo '[DONE]';
-
-            if (ob_get_level() > 0) {
-                ob_flush();
-            }
-
-            flush();
+            yield 'data: [DONE]' . "\n\n";
         };
     }
 
-    public function mapChunkToPayload(ChatGenerationChunk $chunk): array
+    public function headers(): array
     {
-        return [
-            'id' => $chunk->id,
+        return [];
+    }
+
+    public function mapChunkToEvent(ChatGenerationChunk $chunk): array
+    {
+        $event = [
             'type' => $chunk->type->value,
-            'content' => $chunk->message->content,
-            'finish_reason' => $chunk->finishReason?->value,
-            'created_at' => $chunk->createdAt->getTimestamp(),
         ];
+
+        if ($chunk->id !== null) {
+            $event['id'] = $chunk->id;
+        }
+
+        if ($chunk->message->content() !== null) {
+            $event['content'] = $chunk->message->content();
+        }
+
+        return $event;
     }
 }
