@@ -8,6 +8,7 @@ use Cortex\Cortex;
 use Cortex\Agents\Agent;
 use Cortex\LLM\Data\Usage;
 use Cortex\Events\AgentEnd;
+use Illuminate\Support\Str;
 use Cortex\Agents\Data\Step;
 use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
@@ -16,6 +17,7 @@ use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\Events\AgentStepStart;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -1067,4 +1069,144 @@ test('agent memory is initialized with prompt messages and avoids duplication in
     expect($messageHistory)->toHaveCount(3, 'Message history should contain all messages')
         ->and($messageHistory[2]->role()->value)->toBe('assistant')
         ->and($messageHistory[2]->content())->toBe('Hello there!');
+});
+
+test('thread id from RuntimeConfig is passed through to memory instance', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    // Create a RuntimeConfig with a specific thread ID
+    $customThreadId = 'test-thread-' . Str::uuid7()->toString();
+    $runtimeConfig = new RuntimeConfig(threadId: $customThreadId);
+
+    // Invoke the agent with the custom RuntimeConfig
+    $agent->invoke(
+        input: [
+            'query' => 'Hello',
+        ],
+        config: $runtimeConfig,
+    );
+
+    // Verify the memory instance has the correct thread ID
+    $memory = $agent->getMemory();
+    expect($memory->getThreadId())->toBe($customThreadId, 'Memory should have the thread ID from RuntimeConfig');
+
+    // Verify the RuntimeConfig also maintains the same thread ID
+    expect($agent->getRuntimeConfig()->threadId)->toBe($customThreadId, 'RuntimeConfig should maintain the thread ID');
+});
+
+test('thread id is generated when not provided in RuntimeConfig', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    // Invoke without providing a RuntimeConfig (or with one without a threadId)
+    $agent->invoke(input: [
+        'query' => 'Hello',
+    ]);
+
+    // Verify the memory instance has a thread ID (should be auto-generated)
+    $memory = $agent->getMemory();
+    $threadId = $memory->getThreadId();
+
+    expect($threadId)->not->toBeEmpty('Memory should have a generated thread ID')
+        ->and($threadId)->toBeString();
+
+    // Verify the RuntimeConfig has the same thread ID
+    $runtimeConfig = $agent->getRuntimeConfig();
+    expect($runtimeConfig->threadId)->toBe($threadId, 'RuntimeConfig should have the same thread ID as memory');
+});
+
+test('thread id persists across multiple invocations with same RuntimeConfig', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'First response',
+                    ],
+                ],
+            ],
+        ]),
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Second response',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        name: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    // Create a RuntimeConfig with a specific thread ID
+    $customThreadId = 'persistent-thread-' . Str::uuid7()->toString();
+    $runtimeConfig = new RuntimeConfig(threadId: $customThreadId);
+
+    // First invocation
+    $agent->invoke(
+        input: [
+            'query' => 'First message',
+        ],
+        config: $runtimeConfig,
+    );
+
+    $threadIdAfterFirst = $agent->getMemory()->getThreadId();
+    expect($threadIdAfterFirst)->toBe($customThreadId, 'Thread ID should match after first invocation');
+
+    // Second invocation with the same RuntimeConfig
+    $agent->invoke(
+        input: [
+            'query' => 'Second message',
+        ],
+        config: $runtimeConfig,
+    );
+
+    $threadIdAfterSecond = $agent->getMemory()->getThreadId();
+    expect($threadIdAfterSecond)->toBe($customThreadId, 'Thread ID should persist across invocations')
+        ->and($threadIdAfterSecond)->toBe($threadIdAfterFirst, 'Thread ID should remain the same')
+        ->and($runtimeConfig->threadId)->toBe($customThreadId, 'RuntimeConfig thread ID should remain unchanged');
 });

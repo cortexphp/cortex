@@ -40,4 +40,9 @@ interface Store
      * Get the thread ID for this store.
      */
     public function getThreadId(): string;
+
+    /**
+     * Set the thread ID for this store.
+     */
+    public function setThreadId(string $threadId): void;
 }

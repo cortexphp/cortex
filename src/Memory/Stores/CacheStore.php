@@ -70,4 +70,9 @@ class CacheStore implements Store
     {
         return $this->threadId;
     }
+
+    public function setThreadId(string $threadId): void
+    {
+        $this->threadId = $threadId;
+    }
 }

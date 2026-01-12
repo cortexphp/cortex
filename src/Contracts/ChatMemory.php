@@ -50,4 +50,9 @@ interface ChatMemory
      * Delegates to the underlying store - the store is the source of truth for threadId.
      */
     public function getThreadId(): string;
+
+    /**
+     * Set the thread ID for this memory instance.
+     */
+    public function setThreadId(string $threadId): static;
 }

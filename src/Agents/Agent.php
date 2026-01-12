@@ -101,7 +101,7 @@ class Agent implements Pipeable
         protected array $middleware = [],
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
-        $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
+        $this->memory = self::buildMemory($this->prompt, $runtimeConfig?->threadId, $this->memoryStore);
         $this->middleware = [...$this->defaultMiddleware(), ...$this->middleware];
 
         // Reset the prompt to only the message placeholders, since the initial
@@ -432,6 +432,7 @@ class Agent implements Pipeable
         $messages = Utils::toMessageCollection($messages);
 
         $this->memory
+            ->setThreadId($config->threadId)
             ->setMessages($this->memory->getMessages()->merge($messages))
             ->setVariables([
                 ...$this->initialPromptVariables,
@@ -502,9 +503,12 @@ class Agent implements Pipeable
     /**
      * Build the memory instance for the agent.
      */
-    protected static function buildMemory(ChatPromptTemplate $prompt, ?Store $memoryStore = null): ChatMemoryContract
-    {
-        $memoryStore ??= new InMemoryStore(Str::uuid7()->toString());
+    protected static function buildMemory(
+        ChatPromptTemplate $prompt,
+        ?string $threadId = null,
+        ?Store $memoryStore = null,
+    ): ChatMemoryContract {
+        $memoryStore ??= new InMemoryStore($threadId ?? Str::uuid7()->toString());
         $memoryStore->setMessages($prompt->messages->withoutPlaceholders());
 
         return new ChatMemory($memoryStore);
