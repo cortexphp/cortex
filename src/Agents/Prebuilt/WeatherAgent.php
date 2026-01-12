@@ -11,8 +11,8 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\Agents\AbstractAgentBuilder;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
-use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
+use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 
 class WeatherAgent extends AbstractAgentBuilder
 {
@@ -35,10 +35,9 @@ class WeatherAgent extends AbstractAgentBuilder
                     - Keep responses concise but informative
                     - If the user asks for activities and provides the weather forecast, suggest activities based on the weather forecast.
                     - If the user asks for activities, respond in the format they request.
+                    - Respond in sentences, you don't need to show the weather data, since it's handled with the tool output.
 
-                    Use the get_weather tool to fetch current weather data.
-
-                    Only answer in sentences, you don't need to show the weather data, since it's handled with the tool output.
+                    Use the `get_weather` tool to fetch current weather data.
                     INSTRUCTIONS,
             ),
         ]);
@@ -46,8 +45,6 @@ class WeatherAgent extends AbstractAgentBuilder
 
     public function llm(): LLM|string|null
     {
-        // return Cortex::llm('ollama', 'gpt-oss:20b')->ignoreFeatures();
-        // return Cortex::llm('openai', 'gpt-4.1-mini')->ignoreFeatures();
         return Cortex::llm('lmstudio', 'openai/gpt-oss-20b')->ignoreFeatures();
         // return Cortex::llm('anthropic', 'claude-haiku-4-5')->ignoreFeatures();
     }
@@ -56,7 +53,7 @@ class WeatherAgent extends AbstractAgentBuilder
     public function tools(): array|ToolKit
     {
         return [
-            OpenMeteoWeatherTool::class,
+            GetCurrentWeatherTool::class,
         ];
     }
 }

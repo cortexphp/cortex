@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Cortex\JsonSchema\Types\ObjectSchema;
 
-class OpenMeteoWeatherTool extends AbstractTool
+class GetCurrentWeatherTool extends AbstractTool
 {
     public function name(): string
     {

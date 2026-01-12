@@ -29,11 +29,7 @@ class AGUIController extends Controller
             });
 
         try {
-            return Cortex::agent('generic_thinking')
-                // ->onChunk(function (AgentStreamChunk $event): void {
-                //     dump($event->chunk->toArray());
-                //     // dump($event->chunk->type->value . ': ' . $event->chunk->content());
-                // })
+            return Cortex::agent('weather')
                 ->stream(
                     messages: $messages->all(),
                     input: $request->all(),

@@ -70,6 +70,31 @@ trait MapsStreamResponse
                         $usage,
                     );
 
+                    // Hack to push the delta from TextStart to TextDelta
+                    if ($chunkType === ChunkType::TextStart) {
+                        $this->streamBuffer?->push(new ChatGenerationChunk(
+                            type: ChunkType::TextDelta,
+                            id: $chunk->id,
+                            message: new AssistantMessage(
+                                content: $choice->delta->content,
+                                metadata: new ResponseMetadata(
+                                    id: $chunk->id,
+                                    model: $this->model,
+                                    provider: $this->modelProvider,
+                                    finishReason: $finishReason,
+                                    usage: $usage,
+                                ),
+                                id: $chunk->id,
+                            ),
+                            createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
+                            finishReason: $finishReason,
+                            usage: $usage,
+                            contentSoFar: [],
+                            isFinal: false,
+                            rawChunk: $this->includeRaw ? $chunk->toArray() : null,
+                        ));
+                    }
+
                     // Handle text content - initialize or append
                     if ($choice->delta->content !== null) {
                         if ($currentTextContent === null) {

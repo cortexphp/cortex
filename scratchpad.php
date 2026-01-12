@@ -10,7 +10,7 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
-use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
+use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 
 $prompt = Cortex::prompt([
     new SystemMessage('You are an expert at geography.'),
@@ -121,7 +121,7 @@ $agent = Cortex::agent()
     ->withPrompt('You are a weather agent. You tell the weather in {location}.')
     ->withLLM('lmstudio/openai/gpt-oss-20b')
     ->withTools([
-        OpenMeteoWeatherTool::class,
+        GetCurrentWeatherTool::class,
     ])
     ->withOutput([
         Schema::string('location')->required(),

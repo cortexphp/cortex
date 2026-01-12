@@ -10,7 +10,7 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
-class DefaultDataStream implements StreamingProtocolDriver
+class RawDataStream implements StreamingProtocolDriver
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {
@@ -41,7 +41,7 @@ class DefaultDataStream implements StreamingProtocolDriver
         ];
 
         if ($chunk->id !== null) {
-            $event['id'] = $chunk->id;
+            $event['id'] = $chunk->id ?? $chunk->message->id;
         }
 
         if ($chunk->message->content() !== null) {

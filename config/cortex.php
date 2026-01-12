@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Cortex\LLM\Enums\LLMDriver;
+use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
@@ -371,4 +372,16 @@ return [
     'agents' => [
         WeatherAgent::class,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Default Streaming Protocol
+    |--------------------------------------------------------------------------
+    |
+    | The default streaming protocol to use for streaming responses.
+    |
+    | Supported protocols: "raw", "agui", "vercel", "text"
+    |
+    */
+    'default_streaming_protocol' => StreamingProtocol::Vercel,
 ];

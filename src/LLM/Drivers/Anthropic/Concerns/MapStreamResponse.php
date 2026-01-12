@@ -95,8 +95,9 @@ trait MapStreamResponse
 
                 $this->processStreamEvent($event);
 
-                $chatGenerationChunk = $this->buildChunk($event, $chunkType, $messageId, $isCached);
-                $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
+                $chatGenerationChunk = $this->applyOutputParserIfApplicable(
+                    $this->buildChunk($event, $chunkType, $messageId, $isCached),
+                );
 
                 $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
 

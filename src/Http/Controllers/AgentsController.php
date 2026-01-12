@@ -6,14 +6,10 @@ namespace Cortex\Http\Controllers;
 
 use Throwable;
 use Cortex\Cortex;
-use Cortex\Events\AgentEnd;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
-use Cortex\Events\AgentStart;
+use Cortex\Pipeline\Metadata;
 use Cortex\Tools\FrontendTool;
-use Cortex\Events\AgentStepEnd;
-use Cortex\Events\AgentStepError;
-use Cortex\Events\AgentStepStart;
 use Illuminate\Http\JsonResponse;
 use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Routing\Controller;
@@ -27,36 +23,17 @@ class AgentsController extends Controller
     {
         try {
             $agent = Cortex::agent($agent);
-            $agent->onStart(function (AgentStart $event): void {
-                // dump('-- agent start');
-            });
-            $agent->onEnd(function (AgentEnd $event): void {
-                // dump('-- agent end');
-            });
-
-            $agent->onStepStart(function (AgentStepStart $event): void {
-                // dump(
-                //     sprintf('---- step %d start', $event->config?->context?->getCurrentStepNumber()),
-                //     // $event->config?->context->toArray(),
-                // );
-            });
-            $agent->onStepEnd(function (AgentStepEnd $event): void {
-                // dump(
-                //     sprintf('---- step %d end', $event->config?->context?->getCurrentStepNumber()),
-                //     // $event->config?->toArray(),
-                // );
-            });
-            $agent->onStepError(function (AgentStepError $event): void {
-                // dump(sprintf('step error: %d', $event->config?->context?->getCurrentStepNumber()));
-                // dump($event->exception->getMessage());
-                // dump($event->exception->getTraceAsString());
-            });
 
             $result = $agent->invoke(
                 messages: $request->has('message') ? [
                     new UserMessage($request->input('message')),
                 ] : [],
                 input: $request->all(),
+                config: new RuntimeConfig(
+                    metadata: new Metadata($request->input('metadata', [])),
+                    threadId: $request->input('id'),
+                    runId: $request->input('run_id'),
+                ),
             );
         } catch (Throwable $e) {
             return response()->json([
@@ -88,10 +65,10 @@ class AgentsController extends Controller
 
         if ($request->isMethod('post')) {
             $messages = [$request->collect('messages')
-                ->map(function ($message) {
+                ->map(function (array $message) {
                     return new UserMessage(
                         content: Arr::get($message, 'parts.0.text', ''),
-                        // id: $message['id'] ?? null,
+                        id: $message['id'] ?? null,
                     );
                 })
                 ->last(),
@@ -105,10 +82,10 @@ class AgentsController extends Controller
         /** @var array<string, array<string, mixed>> $toolsInput */
         $toolsInput = $request->input('tools', []);
         $tools = collect($toolsInput)
-            ->filter(function ($tool): bool {
+            ->filter(function (array $tool): bool {
                 return $tool !== [];
             })
-            ->map(function (array $tool, $toolName): FrontendTool {
+            ->map(function (array $tool, string $toolName): FrontendTool {
                 return new FrontendTool(
                     $toolName,
                     $tool['description'] ?? null,
@@ -127,7 +104,7 @@ class AgentsController extends Controller
             );
 
             return $result->streamResponse(
-                $request->enum('protocol', StreamingProtocol::class, StreamingProtocol::Vercel),
+                $request->enum('protocol', StreamingProtocol::class, config('cortex.default_streaming_protocol')),
             );
         } catch (Throwable $e) {
             dd($e);

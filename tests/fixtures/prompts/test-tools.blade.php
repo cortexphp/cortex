@@ -2,7 +2,7 @@
 
 use Cortex\Attributes\Tool;
 use Cortex\JsonSchema\Schema;
-use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
+use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 
 use function Cortex\Prompts\llm;
 use function Cortex\Prompts\tools;
@@ -15,7 +15,7 @@ inputSchema([
 llm('openai', 'gpt-4');
 
 tools([
-    OpenMeteoWeatherTool::class,
+    GetCurrentWeatherTool::class,
     #[Tool(name: 'get_weather', description: 'Get the weather for a given location')]
     fn(string $query): string => 'The weather in ' . $query . ' is sunny.',
 ]);

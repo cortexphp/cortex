@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Event;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\OutputParsers\JsonOutputParser;
 use Cortex\LLM\Data\Messages\SystemMessage;
-use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
+use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 
 use function Cortex\Support\llm;
 use function Cortex\Support\tool;
@@ -177,7 +177,7 @@ test('it can pipe agents', function (): void {
         // llm: 'lmstudio/gpt-oss:20b',
         llm: 'openai/gpt-4.1-mini',
         tools: [
-            OpenMeteoWeatherTool::class,
+            GetCurrentWeatherTool::class,
         ],
         output: [
             Schema::string('summary')->required(),

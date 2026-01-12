@@ -9,7 +9,7 @@ use Generator;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
-class VercelTextStream implements StreamingProtocolDriver
+class TextStream implements StreamingProtocolDriver
 {
     public function streamResponse(ChatStreamResult $result): Closure
     {
