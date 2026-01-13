@@ -23,7 +23,7 @@ export default defineConfig({
         }),
         tailwindcss(),
         wayfinder({
-            command: `${testbenchCommand} wayfinder:generate --with-form`
+            command: `${testbenchCommand} wayfinder:generate`,
         }),
     ],
     esbuild: {

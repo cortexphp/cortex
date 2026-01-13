@@ -18,8 +18,7 @@ workbench:
     commands: false
     components: false
     views: true
-  build:
-    - asset-publish
+  build: []
   assets: []
   sync:
     - from: public/build
