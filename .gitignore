@@ -4,3 +4,5 @@ composer.lock
 .env
 .DS_Store
 .phpstan-cache
+node_modules
+public

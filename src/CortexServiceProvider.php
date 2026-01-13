@@ -26,7 +26,8 @@ class CortexServiceProvider extends PackageServiceProvider
     {
         $package->name('cortex')
             ->hasConfigFile()
-            ->hasRoutes('api')
+            ->hasRoutes('api', 'web')
+            ->hasViews('cortex')
             ->hasCommand(AgentChat::class);
     }
 

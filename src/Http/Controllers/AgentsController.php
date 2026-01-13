@@ -99,6 +99,8 @@ class AgentsController extends Controller
                 messages: $messages,
                 input: $request->input('input', []),
                 config: new RuntimeConfig(
+                    // temporary hack to get a unique thread id for the session
+                    threadId: $request->input('id') . '-' . Arr::get($request->collect('messages')->first(), 'id', ''),
                     tools: $tools->all(),
                 ),
             );

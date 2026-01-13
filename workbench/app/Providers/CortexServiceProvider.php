@@ -5,11 +5,12 @@ namespace Workbench\App\Providers;
 use Cortex\Cortex;
 use Cortex\Agents\Agent;
 use Cortex\JsonSchema\Schema;
+use function Cortex\Support\tool;
+use Cortex\Memory\Stores\CacheStore;
 use Illuminate\Support\ServiceProvider;
+
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
-
-use function Cortex\Support\tool;
 use function Orchestra\Testbench\package_path;
 
 class CortexServiceProvider extends ServiceProvider
@@ -79,7 +80,8 @@ class CortexServiceProvider extends ServiceProvider
         Cortex::registerAgent(new Agent(
             name: 'generic',
             prompt: 'You are a helpful assistant.',
-            llm: 'lmstudio/openai/gpt-oss-20b'
+            llm: 'lmstudio/openai/gpt-oss-20b',
+            memoryStore: new CacheStore(cache: cache()->store('file'), threadId: 'generic'),
         ));
 
         Cortex::registerAgent(new Agent(

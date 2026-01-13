@@ -15,7 +15,7 @@ enum StreamingProtocol: string
     case Raw = 'raw';
     case AGUI = 'agui';
     case Vercel = 'vercel';
-    case Text = 'vercel_text';
+    case Text = 'text';
 
     public function driver(): StreamingProtocolDriver
     {
