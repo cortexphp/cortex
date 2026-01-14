@@ -31,7 +31,7 @@ test('it can build an agent with default values', function (): void {
     $agent = $builder->build();
 
     expect($agent)->toBeInstanceOf(Agent::class)
-        ->and($agent->getName())->toBe('generic_agent')
+        ->and($agent->getId())->toBe('generic_agent')
         ->and($agent->getPrompt())->toBeInstanceOf(ChatPromptTemplate::class);
 });
 
@@ -491,11 +491,11 @@ test('it can stream from the built agent', function (): void {
 test('it can use withName to change the agent name', function (): void {
     $builder = new GenericAgentBuilder();
     $agent = $builder
-        ->withName('custom_agent')
+        ->withId('custom_agent')
         ->withPrompt('Say hello')
         ->build();
 
-    expect($agent->getName())->toBe('custom_agent');
+    expect($agent->getId())->toBe('custom_agent');
 });
 
 test('it can use withTools with tool choice', function (): void {

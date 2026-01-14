@@ -85,9 +85,10 @@ class Agent implements Pipeable
      * @param array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware> $middleware
      */
     public function __construct(
-        protected string $name,
+        protected string $id,
         ChatPromptTemplate|ChatPromptBuilder|string|null $prompt = null,
         LLMContract|string|null $llm = null,
+        protected ?string $name = null,
         protected ?string $description = null,
         protected array|ToolKit $tools = [],
         protected ToolChoice|string $toolChoice = ToolChoice::Auto,
@@ -111,7 +112,7 @@ class Agent implements Pipeable
         $this->output = self::buildOutput($output);
         $this->llm = self::buildLLM(
             $this->prompt,
-            $this->name,
+            $this->id,
             $llm,
             $this->tools,
             $this->toolChoice,
@@ -198,7 +199,12 @@ class Agent implements Pipeable
         return $next($this->invoke($messages, $input, $config), $config);
     }
 
-    public function getName(): string
+    public function getId(): string
+    {
+        return $this->id;
+    }
+
+    public function getName(): ?string
     {
         return $this->name;
     }
@@ -320,7 +326,7 @@ class Agent implements Pipeable
     {
         $this->llm = self::buildLLM(
             $this->prompt,
-            $this->name,
+            $this->id,
             $llm,
             $this->tools,
             $this->toolChoice,

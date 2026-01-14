@@ -50,7 +50,7 @@ test('it can invoke an agent with input', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Comedian',
+        id: 'Comedian',
         prompt: 'You are a comedian. Tell me a joke about {topic}.',
         llm: $llm,
         output: [
@@ -103,7 +103,7 @@ test('it can invoke and stream with string or UserMessage', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -185,7 +185,7 @@ test('it can invoke an agent with tool calls', function (): void {
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -263,7 +263,7 @@ test('it tracks agent steps in RuntimeConfig', function (): void {
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -346,7 +346,7 @@ test('it tracks steps correctly when agent completes without tool calls', functi
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
         maxSteps: 3,
@@ -393,7 +393,7 @@ test('it dispatches AgentStart event when agent is invoked', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -434,7 +434,7 @@ test('it dispatches AgentEnd event when agent completes', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -476,7 +476,7 @@ test('it dispatches both AgentStart and AgentEnd events in correct order', funct
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -550,7 +550,7 @@ test('it dispatches AgentStart and AgentEnd events with tool calls', function ()
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -586,7 +586,7 @@ test('it interleaves step start and end chunks with LLM stream chunks', function
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -655,7 +655,7 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming', fu
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -710,7 +710,7 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -770,7 +770,7 @@ test('it dispatches AgentStart, AgentEnd, AgentStepStart, and AgentStepEnd event
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -838,7 +838,7 @@ test('it dispatches step events in correct order relative to chunks when streami
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -908,7 +908,7 @@ test('it emits tool_output_end chunk after tool_input_end but before step_end wh
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -980,7 +980,7 @@ test('agent memory is initialized with prompt messages and avoids duplication in
     ], 'gpt-4o-mini');
 
     $agent = new Agent(
-        name: 'Test Agent',
+        id: 'Test Agent',
         prompt: Cortex::prompt([
             new SystemMessage('You are a helpful assistant.'),
             new UserMessage('What is the weather in {location}?'),
@@ -1087,7 +1087,7 @@ test('thread id from RuntimeConfig is passed through to memory instance', functi
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -1128,7 +1128,7 @@ test('thread id is generated when not provided in RuntimeConfig', function (): v
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -1177,7 +1177,7 @@ test('thread id persists across multiple invocations with same RuntimeConfig', f
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );

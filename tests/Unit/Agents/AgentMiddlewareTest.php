@@ -48,7 +48,7 @@ test('beforeModel middleware runs before LLM call', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -84,7 +84,7 @@ test('afterModel middleware runs after LLM call', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$afterMiddleware],
@@ -125,7 +125,7 @@ test('beforeModel middleware runs before afterModel middleware', function (): vo
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware, $afterMiddleware],
@@ -167,7 +167,7 @@ test('class-based beforeModel middleware works', function (): void {
     };
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$middleware],
@@ -206,7 +206,7 @@ test('class-based afterModel middleware works', function (): void {
     };
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$middleware],
@@ -243,7 +243,7 @@ test('beforeModel middleware receives RuntimeConfig', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -288,7 +288,7 @@ test('beforeModel middleware can modify payload', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -330,7 +330,7 @@ test('multiple beforeModel middleware execute in order', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$before1, $before2],
@@ -376,7 +376,7 @@ test('multiple afterModel middleware execute in order', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$after1, $after2],
@@ -406,7 +406,7 @@ test('beforeModel middleware works with agent streaming', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -473,7 +473,7 @@ test('beforeModel middleware works with tools', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Calculate 3 * 4',
         llm: $llm,
         tools: [$multiplyTool],
@@ -532,7 +532,7 @@ test('beforeModel middleware can set context values that propagate to subsequent
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware, $afterMiddleware, $finalAfterMiddleware],
@@ -576,7 +576,7 @@ test('afterModel middleware can set context values that propagate to subsequent 
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$afterMiddleware],
@@ -636,7 +636,7 @@ test('multiple middleware can read and modify context values in sequence', funct
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$before1, $before2, $after1, $after2],
@@ -706,7 +706,7 @@ test('context modifications persist across tool call iterations', function (): v
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Calculate 3 * 4',
         llm: $llm,
         tools: [$multiplyTool],
@@ -750,7 +750,7 @@ test('beforePrompt middleware runs before prompt processing', function (): void 
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforePromptMiddleware, $beforeModelMiddleware],
@@ -796,7 +796,7 @@ test('beforePrompt middleware can modify input variables', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforePromptMiddleware],
@@ -840,7 +840,7 @@ test('beforePrompt middleware can set context values', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforePromptMiddleware, $beforeModelMiddleware],
@@ -886,7 +886,7 @@ test('class-based beforePrompt middleware works', function (): void {
     };
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$middleware],
@@ -923,7 +923,7 @@ test('beforePrompt middleware receives RuntimeConfig', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforePromptMiddleware],
@@ -969,7 +969,7 @@ test('beforeModel middleware can configure LLM parameters', function (): void {
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1027,7 +1027,7 @@ test('beforeModel middleware can configure LLM with multiple parameters', functi
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1101,7 +1101,7 @@ test('beforeModel middleware LLM configurator applies to each step', function ()
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Calculate 3 * 4',
         llm: $llm,
         tools: [$multiplyTool],
@@ -1144,7 +1144,7 @@ test('beforeModel middleware LLM configurator clones LLM instance', function ():
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1192,7 +1192,7 @@ test('beforeModel middleware can configure LLM without affecting subsequent invo
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1223,7 +1223,7 @@ test('beforeModel middleware LLM configurator works with streaming', function ()
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1267,7 +1267,7 @@ test('multiple beforeModel middleware can chain LLM configurations', function ()
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$before1, $before2],
@@ -1308,7 +1308,7 @@ test('beforeModel middleware LLM configurator actually applies parameters during
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1356,7 +1356,7 @@ test('beforeModel middleware LLM configurator preserves original LLM parameters 
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1438,7 +1438,7 @@ test('beforeModel middleware LLM configurator applies parameters for each step e
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Calculate 3 * 4',
         llm: $llm,
         tools: [$multiplyTool],
@@ -1499,7 +1499,7 @@ test('beforeModel middleware LLM configurator clones LLM instance preserving ori
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Say hello',
         llm: $llm,
         middleware: [$beforeMiddleware],
@@ -1593,7 +1593,7 @@ test('beforeModel middleware LLM configurator with once flag applies only to fir
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Calculate 3 * 4',
         llm: $llm,
         tools: [$multiplyTool],
@@ -1684,7 +1684,7 @@ test('beforeModel middleware LLM configurator without once flag applies to all L
     });
 
     $agent = new Agent(
-        name: 'TestAgent',
+        id: 'TestAgent',
         prompt: 'Calculate 3 * 4',
         llm: $llm,
         tools: [$multiplyTool],

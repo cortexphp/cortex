@@ -40,9 +40,9 @@ final class Registry
                 );
             }
 
-            $name = $agent::name();
+            $name = $agent::id();
         } else {
-            $name = $agent->getName();
+            $name = $agent->getId();
         }
 
         $this->agents[$nameOverride ?? $name] = $agent;

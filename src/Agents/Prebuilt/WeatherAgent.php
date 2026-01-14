@@ -16,9 +16,19 @@ use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 
 class WeatherAgent extends AbstractAgentBuilder
 {
-    public static function name(): string
+    public static function id(): string
     {
         return 'weather';
+    }
+
+    public function name(): ?string
+    {
+        return 'Weather Assistant';
+    }
+
+    public function description(): ?string
+    {
+        return 'A helpful weather assistant that provides accurate weather information and can help planning activities based on the weather.';
     }
 
     public function prompt(): ChatPromptTemplate|ChatPromptBuilder|string

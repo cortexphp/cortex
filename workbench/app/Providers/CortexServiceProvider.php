@@ -34,7 +34,7 @@ class CortexServiceProvider extends ServiceProvider
         );
 
         Cortex::registerAgent(new Agent(
-            name: 'holiday_generator',
+            id: 'holiday_generator',
             prompt: 'Invent a new holiday and describe its traditions. Max 3 sentences.',
             llm: Cortex::llm('lmstudio/openai/gpt-oss-20b')->withTemperature(1.5),
             output: [
@@ -44,7 +44,7 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'quote_of_the_day',
+            id: 'quote_of_the_day',
             prompt: 'Generate a quote of the day about {topic}.',
             llm: 'lmstudio/openai/gpt-oss-20b',
             output: [
@@ -57,7 +57,7 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'comedian',
+            id: 'comedian',
             prompt: Cortex::prompt()
                 ->builder()
                 ->messages([
@@ -78,14 +78,14 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'generic',
+            id: 'generic',
             prompt: 'You are a helpful assistant.',
             llm: 'lmstudio/openai/gpt-oss-20b',
             memoryStore: new CacheStore(cache: cache()->store('file'), threadId: 'generic'),
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'generic_thinking',
+            id: 'generic_thinking',
             prompt: 'You are a helpful assistant.',
             llm: Cortex::llm('anthropic/claude-3-7-sonnet-20250219')
                 ->withMaxTokens(2048)
@@ -98,13 +98,13 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'generic_anthropic',
+            id: 'generic_anthropic',
             prompt: 'You are a helpful assistant.',
             llm: 'anthropic/claude-3-7-sonnet-20250219'
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'function_gemma',
+            id: 'function_gemma',
             llm: 'lmstudio/functiongemma-270m-it',
             prompt: 'You are a helpful assistant.',
             tools: [
@@ -117,7 +117,7 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
-            name: 'code_generator',
+            id: 'code_generator',
             prompt: Cortex::prompt()->factory('blade')->make('example'),
         ));
     }

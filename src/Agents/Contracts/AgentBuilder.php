@@ -16,9 +16,19 @@ use Cortex\Prompts\Templates\ChatPromptTemplate;
 interface AgentBuilder
 {
     /**
+     * Specify the id of the agent.
+     */
+    public static function id(): string;
+
+    /**
      * Specify the name of the agent.
      */
-    public static function name(): string;
+    public function name(): ?string;
+
+    /**
+     * Specify the description of the agent.
+     */
+    public function description(): ?string;
 
     /**
      * Specify the prompt for the agent.

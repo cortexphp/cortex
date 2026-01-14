@@ -124,7 +124,7 @@ describe('Cortex', function (): void {
         test('it can get an agent from registry by name', function (): void {
             // Register a test agent first
             $testAgent = new Agent(
-                name: 'test-agent',
+                id: 'test-agent',
                 prompt: 'You are a test agent.',
             );
 
@@ -133,14 +133,14 @@ describe('Cortex', function (): void {
             $agent = Cortex::agent('test-agent');
 
             expect($agent)->toBeInstanceOf(Agent::class);
-            expect($agent->getName())->toBe('test-agent');
+            expect($agent->getId())->toBe('test-agent');
         });
     });
 
     describe('registerAgent()', function (): void {
         test('it can register an agent instance', function (): void {
             $agent = new Agent(
-                name: 'registered-agent',
+                id: 'registered-agent',
                 prompt: 'You are a registered agent.',
             );
 
@@ -151,14 +151,14 @@ describe('Cortex', function (): void {
 
         test('it can register an agent with a name override', function (): void {
             $agent = new Agent(
-                name: 'original-name',
+                id: 'original-name',
                 prompt: 'You are an agent.',
             );
 
             Cortex::registerAgent($agent, 'override-name');
 
             expect(Cortex::agent('override-name'))->toBeInstanceOf(Agent::class);
-            expect(Cortex::agent('override-name')->getName())->toBe('original-name');
+            expect(Cortex::agent('override-name')->getId())->toBe('original-name');
         });
     });
 });

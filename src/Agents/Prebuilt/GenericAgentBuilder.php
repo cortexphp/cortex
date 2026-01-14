@@ -18,11 +18,11 @@ class GenericAgentBuilder extends AbstractAgentBuilder
 {
     use SetsAgentProperties;
 
-    protected static string $name = 'generic_agent';
+    protected static string $id = 'generic_agent';
 
-    public static function name(): string
+    public static function id(): string
     {
-        return static::$name;
+        return static::$id;
     }
 
     public function prompt(): ChatPromptTemplate|ChatPromptBuilder|string
@@ -82,9 +82,9 @@ class GenericAgentBuilder extends AbstractAgentBuilder
         return $this->middleware;
     }
 
-    public function withName(string $name): self
+    public function withId(string $id): self
     {
-        static::$name = $name;
+        static::$id = $id;
 
         return $this;
     }

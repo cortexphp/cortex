@@ -22,6 +22,16 @@ use Cortex\Agents\Contracts\BeforePromptMiddleware;
 
 abstract class AbstractAgentBuilder implements AgentBuilder
 {
+    public function name(): ?string
+    {
+        return null;
+    }
+
+    public function description(): ?string
+    {
+        return null;
+    }
+
     public function llm(): LLM|string|null
     {
         return null;
@@ -84,9 +94,11 @@ abstract class AbstractAgentBuilder implements AgentBuilder
     public function build(): Agent
     {
         return new Agent(
-            name: $this->name(),
+            id: $this->id(),
             prompt: $this->prompt(),
             llm: $this->llm(),
+            name: $this->name(),
+            description: $this->description(),
             tools: $this->tools(),
             toolChoice: $this->toolChoice(),
             output: $this->output(),
