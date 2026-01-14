@@ -14,15 +14,6 @@ import { Thread } from "./assistant-ui/thread";
 // import { ThreadListSidebar } from "@/components/assistant-ui/threadlist-sidebar";
 import { WeatherCard } from "./assistant-ui/weather-card";
 // import { Separator } from "@/components/ui/separator";
-// import {
-//   Breadcrumb,
-//   BreadcrumbItem,
-//   BreadcrumbLink,
-//   BreadcrumbList,
-//   BreadcrumbPage,
-//   BreadcrumbSeparator,
-// } from "@/components/ui/breadcrumb";
-// import { z } from "zod";
 
 export const Assistant = () => {
   const runtime = useChatRuntime({
