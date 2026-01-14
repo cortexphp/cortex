@@ -6,11 +6,11 @@ import {
 // import { useAgUiRuntime } from "@assistant-ui/react-ag-ui";
 // import { HttpAgent } from "@ag-ui/client";
 import { Thread } from "./assistant-ui/thread";
-import {
-  SidebarInset,
-  SidebarProvider,
+// import {
+//   SidebarInset,
+//   SidebarProvider,
 //   SidebarTrigger,
-} from "@/components/ui/sidebar";
+// } from "@/components/ui/sidebar";
 // import { ThreadListSidebar } from "@/components/assistant-ui/threadlist-sidebar";
 import { WeatherCard } from "./assistant-ui/weather-card";
 // import { Separator } from "@/components/ui/separator";
@@ -27,7 +27,7 @@ import { WeatherCard } from "./assistant-ui/weather-card";
 export const Assistant = () => {
   const runtime = useChatRuntime({
     transport: new AssistantChatTransport({
-      api: "http://127.0.0.1:8000/cortex/agents/generic/stream?protocol=vercel",
+      api: "http://127.0.0.1:8000/cortex/agents/weather/stream?protocol=vercel",
     }),
     id: crypto.randomUUID(),
   });
@@ -58,10 +58,10 @@ export const Assistant = () => {
         );
       }
 
-      let weatherResult: Record<string, any> | undefined = undefined;
+      let weatherResult: Record<string, unknown> | undefined = undefined;
 
       if (typeof result === "string") {
-        weatherResult = JSON.parse(result) as Record<string, any>;
+        weatherResult = JSON.parse(result) as Record<string, unknown>;
       }
 
       return (
@@ -85,37 +85,9 @@ export const Assistant = () => {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <WeatherToolUI />
-      <SidebarProvider>
-        <div className="flex h-dvh w-full pr-0.5">
-          {/* <ThreadListSidebar /> */}
-          <SidebarInset>
-            {/* <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-              <SidebarTrigger />
-              <Separator orientation="vertical" className="mr-2 h-4" />
-              <Breadcrumb>
-                <BreadcrumbList>
-                  <BreadcrumbItem className="hidden md:block">
-                    <BreadcrumbLink
-                      href="https://www.assistant-ui.com/docs/getting-started"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Build Your Own ChatGPT UX
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator className="hidden md:block" />
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>Starter Template</BreadcrumbPage>
-                  </BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
-            </header> */}
-            <div className="flex-1 overflow-hidden">
-              <Thread />
-            </div>
-          </SidebarInset>
-        </div>
-      </SidebarProvider>
+      <div className="flex h-full w-full flex-col overflow-hidden">
+        <Thread />
+      </div>
     </AssistantRuntimeProvider>
   );
 };
