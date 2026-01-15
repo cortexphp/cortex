@@ -91,7 +91,10 @@
             "@build",
             "@php vendor/bin/testbench serve --ansi"
         ],
-        "dev": "npx concurrently -c \"#93c5fd,#fdba74\" \"composer serve\" \"npm run dev\" --names=server,vite --kill-others"
+        "dev": [
+            "Composer\\Config::disableProcessTimeout",
+            "npx concurrently 'composer serve' 'npm run dev' -c '#a78bfa,#34d399' --names=server,vite --kill-others"
+        ]
     },
     "config": {
         "sort-packages": true,

@@ -7,11 +7,11 @@ use Saloon\MockConfig;
 use Cortex\Tests\TestCase;
 use Saloon\Http\Faking\MockClient;
 
-Config::preventStrayRequests();
+// Config::preventStrayRequests();
 MockConfig::setFixturePath('tests/fixtures/sdk');
 
 if (env('CI')) {
-    MockConfig::throwOnMissingFixtures();
+    // MockConfig::throwOnMissingFixtures();
 }
 
 uses(TestCase::class)

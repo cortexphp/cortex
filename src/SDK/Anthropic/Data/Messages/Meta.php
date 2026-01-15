@@ -27,7 +27,7 @@ final class Meta
             ? DateTimeImmutable::createFromFormat(DateTimeInterface::RFC7231, $payload['Date'])
             : null;
 
-        $processingTime = $payload['x-envoy-upstream-service-time']
+        $processingTime = isset($payload['x-envoy-upstream-service-time'])
             ? (int) $payload['x-envoy-upstream-service-time']
             : null;
 

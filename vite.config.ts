@@ -24,7 +24,8 @@ export default defineConfig({
         }),
         tailwindcss(),
         wayfinder({
-            command: `${testbenchCommand} wayfinder:generate --path=${resourcesDir}/js`,
+            path: resourcesDir + '/js',
+            command: `${testbenchCommand} wayfinder:generate`,
         }),
     ],
     esbuild: {

@@ -84,7 +84,7 @@ class OpenAIResponses extends AbstractLLM
         ];
 
         if ($this->maxTokens !== null) {
-            $params['max_tokens'] = $this->maxTokens;
+            $params['max_output_tokens'] = $this->maxTokens;
         }
 
         if ($this->temperature !== null) {
@@ -126,6 +126,7 @@ class OpenAIResponses extends AbstractLLM
             $params['parallel_tool_calls'] = $this->toolConfig->allowParallelToolCalls;
             $params['tools'] = collect($this->toolConfig->tools)
                 ->map(fn(Tool $tool): array => [
+                    'name' => $tool->name(),
                     'type' => 'function',
                     'function' => $tool->format(),
                 ])
@@ -139,12 +140,6 @@ class OpenAIResponses extends AbstractLLM
         ];
 
         if ($this->modelProvider === ModelProvider::OpenAI) {
-            if (array_key_exists('max_tokens', $allParams)) {
-                // Backwards compatibility for `max_tokens`
-                $allParams['max_output_tokens'] = $allParams['max_tokens'];
-                unset($allParams['max_tokens']);
-            }
-
             if (array_key_exists('temperature', $allParams) && $allParams['temperature'] === null) {
                 unset($allParams['temperature']);
             }
