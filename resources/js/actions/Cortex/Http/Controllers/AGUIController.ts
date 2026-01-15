@@ -2,7 +2,7 @@ import { queryParams, type RouteQueryOptions, type RouteDefinition } from './../
 /**
 * @see \Cortex\Http\Controllers\AGUIController::__invoke
 * @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AGUIController.php:19
-* @route '/cortex/agui'
+* @route '/api/agui'
 */
 const AGUIController = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: AGUIController.url(options),
@@ -11,13 +11,13 @@ const AGUIController = (options?: RouteQueryOptions): RouteDefinition<'post'> =>
 
 AGUIController.definition = {
     methods: ["post"],
-    url: '/cortex/agui',
+    url: '/api/agui',
 } satisfies RouteDefinition<["post"]>
 
 /**
 * @see \Cortex\Http\Controllers\AGUIController::__invoke
 * @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AGUIController.php:19
-* @route '/cortex/agui'
+* @route '/api/agui'
 */
 AGUIController.url = (options?: RouteQueryOptions) => {
     return AGUIController.definition.url + queryParams(options)
@@ -26,7 +26,7 @@ AGUIController.url = (options?: RouteQueryOptions) => {
 /**
 * @see \Cortex\Http\Controllers\AGUIController::__invoke
 * @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AGUIController.php:19
-* @route '/cortex/agui'
+* @route '/api/agui'
 */
 AGUIController.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: AGUIController.url(options),

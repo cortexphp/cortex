@@ -1,27 +1,69 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, applyUrlDefaults } from './../../../wayfinder'
 /**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:13
+* @route '/cortex/agents'
 */
-export const invoke = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: invoke.url(args, options),
+export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: index.url(options),
     method: 'get',
 })
 
-invoke.definition = {
-    methods: ["get","head","post","put","patch","delete","options"],
-    url: '/cortex/agents/{agent}/invoke',
-} satisfies RouteDefinition<["get","head","post","put","patch","delete","options"]>
+index.definition = {
+    methods: ["get","head"],
+    url: '/cortex/agents',
+} satisfies RouteDefinition<["get","head"]>
 
 /**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:13
+* @route '/cortex/agents'
 */
-invoke.url = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions) => {
+index.url = (options?: RouteQueryOptions) => {
+    return index.definition.url + queryParams(options)
+}
+
+/**
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:13
+* @route '/cortex/agents'
+*/
+index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: index.url(options),
+    method: 'get',
+})
+
+/**
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:13
+* @route '/cortex/agents'
+*/
+index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+    url: index.url(options),
+    method: 'head',
+})
+
+/**
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:20
+* @route '/cortex/agents/{agent}'
+*/
+export const show = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: show.url(args, options),
+    method: 'get',
+})
+
+show.definition = {
+    methods: ["get","head"],
+    url: '/cortex/agents/{agent}',
+} satisfies RouteDefinition<["get","head"]>
+
+/**
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:20
+* @route '/cortex/agents/{agent}'
+*/
+show.url = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions) => {
     if (typeof args === 'string' || typeof args === 'number') {
         args = { agent: args }
+    }
+
+    if (typeof args === 'object' && !Array.isArray(args) && 'string' in args) {
+        args = { agent: args.string }
     }
 
     if (Array.isArray(args)) {
@@ -33,199 +75,37 @@ invoke.url = (args: { agent: string | number } | [agent: string | number ] | str
     args = applyUrlDefaults(args)
 
     const parsedArgs = {
-        agent: args.agent,
+        agent: typeof args.agent === 'object'
+        ? args.agent.string
+        : args.agent,
     }
 
-    return invoke.definition.url
+    return show.definition.url
             .replace('{agent}', parsedArgs.agent.toString())
             .replace(/\/+$/, '') + queryParams(options)
 }
 
 /**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:20
+* @route '/cortex/agents/{agent}'
 */
-invoke.get = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: invoke.url(args, options),
+show.get = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: show.url(args, options),
     method: 'get',
 })
 
 /**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:20
+* @route '/cortex/agents/{agent}'
 */
-invoke.head = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
-    url: invoke.url(args, options),
+show.head = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+    url: show.url(args, options),
     method: 'head',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
-*/
-invoke.post = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: invoke.url(args, options),
-    method: 'post',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
-*/
-invoke.put = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
-    url: invoke.url(args, options),
-    method: 'put',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
-*/
-invoke.patch = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
-    url: invoke.url(args, options),
-    method: 'patch',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
-*/
-invoke.delete = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
-    url: invoke.url(args, options),
-    method: 'delete',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
-* @route '/cortex/agents/{agent}/invoke'
-*/
-invoke.options = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'options'> => ({
-    url: invoke.url(args, options),
-    method: 'options',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-export const stream = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: stream.url(args, options),
-    method: 'get',
-})
-
-stream.definition = {
-    methods: ["get","head","post","put","patch","delete","options"],
-    url: '/cortex/agents/{agent}/stream',
-} satisfies RouteDefinition<["get","head","post","put","patch","delete","options"]>
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.url = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions) => {
-    if (typeof args === 'string' || typeof args === 'number') {
-        args = { agent: args }
-    }
-
-    if (Array.isArray(args)) {
-        args = {
-            agent: args[0],
-        }
-    }
-
-    args = applyUrlDefaults(args)
-
-    const parsedArgs = {
-        agent: args.agent,
-    }
-
-    return stream.definition.url
-            .replace('{agent}', parsedArgs.agent.toString())
-            .replace(/\/+$/, '') + queryParams(options)
-}
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.get = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: stream.url(args, options),
-    method: 'get',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.head = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
-    url: stream.url(args, options),
-    method: 'head',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.post = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: stream.url(args, options),
-    method: 'post',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.put = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
-    url: stream.url(args, options),
-    method: 'put',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.patch = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
-    url: stream.url(args, options),
-    method: 'patch',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.delete = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
-    url: stream.url(args, options),
-    method: 'delete',
-})
-
-/**
-* @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
-* @route '/cortex/agents/{agent}/stream'
-*/
-stream.options = (args: { agent: string | number } | [agent: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'options'> => ({
-    url: stream.url(args, options),
-    method: 'options',
 })
 
 const agents = {
-    invoke: Object.assign(invoke, invoke),
-    stream: Object.assign(stream, stream),
+    index: Object.assign(index, index),
+    show: Object.assign(show, show),
 }
 
 export default agents

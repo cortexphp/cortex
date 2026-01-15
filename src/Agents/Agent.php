@@ -358,6 +358,22 @@ class Agent implements Pipeable
         return $this;
     }
 
+    /**
+     * Check if the agent has structured output.
+     */
+    public function hasStructuredOutput(): bool
+    {
+        return $this->output !== null;
+    }
+
+    /**
+     * Check if the agent has prompt variables.
+     */
+    public function hasPromptVariables(): bool
+    {
+        return $this->prompt->variables()->isNotEmpty();
+    }
+
     protected function buildPipeline(): Pipeline
     {
         $tools = Utils::toToolCollection($this->getTools());

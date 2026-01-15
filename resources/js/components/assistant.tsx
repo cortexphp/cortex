@@ -1,34 +1,17 @@
 import { AssistantRuntimeProvider, makeAssistantTool } from "@assistant-ui/react";
-import {
-  useChatRuntime,
-  AssistantChatTransport,
-} from "@assistant-ui/react-ai-sdk";
-// import { useAgUiRuntime } from "@assistant-ui/react-ag-ui";
-// import { HttpAgent } from "@ag-ui/client";
-import { Thread } from "./assistant-ui/thread";
-// import {
-//   SidebarInset,
-//   SidebarProvider,
-//   SidebarTrigger,
-// } from "@/components/ui/sidebar";
-// import { ThreadListSidebar } from "@/components/assistant-ui/threadlist-sidebar";
-import { WeatherCard } from "./assistant-ui/weather-card";
-// import { Separator } from "@/components/ui/separator";
+import { useChatRuntime, AssistantChatTransport } from "@assistant-ui/react-ai-sdk";
+import { Thread } from "@/components/assistant-ui/thread";
+// import { ThreadList } from "@/components/assistant-ui/thread-list";
+import { WeatherCard } from "@/components/assistant-ui/weather-card";
+import api from "@/routes/cortex/api";
 
-export const Assistant = () => {
+export const Assistant = ({ agent }: { agent: string }) => {
   const runtime = useChatRuntime({
-    transport: new AssistantChatTransport({
-      api: "http://127.0.0.1:8000/cortex/agents/weather/stream?protocol=vercel",
-    }),
     id: crypto.randomUUID(),
+    transport: new AssistantChatTransport({
+      api: api.agents.stream.url({ agent }, { mergeQuery: { protocol: "vercel" } }),
+    }),
   });
-
-  // const runtime = useAgUiRuntime({
-  //   agent: new HttpAgent({
-  //     url: "http://127.0.0.1:8000/cortex/agui",
-  //   }),
-  //   showThinking: true,
-  // });
 
   const WeatherToolUI = makeAssistantTool({
     toolName: "get_weather",
@@ -76,9 +59,14 @@ export const Assistant = () => {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <WeatherToolUI />
-      <div className="flex h-full w-full flex-col overflow-hidden">
-        <Thread />
-      </div>
+      {/* <div className="flex h-svh flex-row items-start"> */}
+        {/* <div className="w-64 m-4">
+            <ThreadList />
+        </div> */}
+        <div className="flex h-full w-full flex-col overflow-hidden">
+          <Thread />
+        </div>
+      {/* </div> */}
     </AssistantRuntimeProvider>
   );
 };

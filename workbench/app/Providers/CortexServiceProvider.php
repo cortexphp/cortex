@@ -79,6 +79,8 @@ class CortexServiceProvider extends ServiceProvider
 
         Cortex::registerAgent(new Agent(
             id: 'generic',
+            name: 'Generic Assistant',
+            description: 'A helpful assistant that can answer questions.',
             prompt: 'You are a helpful assistant.',
             llm: 'lmstudio/openai/gpt-oss-20b',
             memoryStore: new CacheStore(cache: cache()->store('file'), threadId: 'generic'),
@@ -86,6 +88,8 @@ class CortexServiceProvider extends ServiceProvider
 
         Cortex::registerAgent(new Agent(
             id: 'generic_thinking',
+            name: 'Thinking Assistant',
+            description: 'A helpful assistant that can think and reason about the user\'s question.',
             prompt: 'You are a helpful assistant.',
             llm: Cortex::llm('anthropic/claude-3-7-sonnet-20250219')
                 ->withMaxTokens(2048)
@@ -104,21 +108,15 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
-            id: 'function_gemma',
-            llm: 'lmstudio/functiongemma-270m-it',
-            prompt: 'You are a helpful assistant.',
-            tools: [
-                tool(
-                    'toggle_light',
-                    'Toggle the light in the room',
-                    fn(bool $onOrOff): string => 'Light toggled ' . ($onOrOff ? 'on' : 'off') . '.',
-                ),
-            ],
+            id: 'code_generator',
+            prompt: Cortex::prompt()->factory('blade')->make('example'),
         ));
 
         Cortex::registerAgent(new Agent(
-            id: 'code_generator',
-            prompt: Cortex::prompt()->factory('blade')->make('example'),
+            id: 'medical_assistant',
+            name: 'Medical Assistant',
+            description: 'Answer medical questions.',
+            llm: 'lmstudio/medgemma-27b-text-it-mlx',
         ));
     }
 }

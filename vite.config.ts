@@ -7,6 +7,7 @@ import path from "node:path";
 
 const testbenchCommand = path.join(__dirname, 'vendor', 'bin', 'testbench');
 const testbenchPublicDir = path.join(__dirname, 'vendor', 'orchestra', 'testbench-core', 'laravel', 'public');
+const resourcesDir = path.join(__dirname, 'resources');
 
 export default defineConfig({
     plugins: [
@@ -23,7 +24,7 @@ export default defineConfig({
         }),
         tailwindcss(),
         wayfinder({
-            command: `${testbenchCommand} wayfinder:generate`,
+            command: `${testbenchCommand} wayfinder:generate --path=${resourcesDir}/js`,
         }),
     ],
     esbuild: {

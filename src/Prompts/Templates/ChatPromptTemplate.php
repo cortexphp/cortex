@@ -34,16 +34,15 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         public bool $strict = true,
     ) {
         $this->messages = Utils::toMessageCollection($messages);
-
-        if ($this->messages->isEmpty()) {
-            throw new PromptException('Messages cannot be empty.');
-        }
-
         $this->inputSchema ??= $this->defaultInputSchema();
     }
 
     public function format(?array $variables = null): MessageCollection
     {
+        if ($this->messages->isEmpty()) {
+            throw new PromptException('Messages cannot be empty.');
+        }
+
         $variables = array_merge($this->initialVariables, $variables ?? []);
 
         if ($this->strict && $variables !== []) {

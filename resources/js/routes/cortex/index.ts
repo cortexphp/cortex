@@ -1,8 +1,8 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition } from './../../wayfinder'
+import api from './api'
 import agents from './agents'
-import agui from './agui'
 /**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:6
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:8
 * @route '/cortex'
 */
 export const dashboard = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ dashboard.definition = {
 } satisfies RouteDefinition<["get","head"]>
 
 /**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:6
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:8
 * @route '/cortex'
 */
 dashboard.url = (options?: RouteQueryOptions) => {
@@ -24,7 +24,7 @@ dashboard.url = (options?: RouteQueryOptions) => {
 }
 
 /**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:6
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:8
 * @route '/cortex'
 */
 dashboard.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -33,7 +33,7 @@ dashboard.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 
 /**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:6
+* @see Users/sean/Code/cortexphp/cortex/routes/web.php:8
 * @route '/cortex'
 */
 dashboard.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -41,51 +41,10 @@ dashboard.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     method: 'head',
 })
 
-/**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:10
-* @route '/cortex/playground'
-*/
-export const playground = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: playground.url(options),
-    method: 'get',
-})
-
-playground.definition = {
-    methods: ["get","head"],
-    url: '/cortex/playground',
-} satisfies RouteDefinition<["get","head"]>
-
-/**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:10
-* @route '/cortex/playground'
-*/
-playground.url = (options?: RouteQueryOptions) => {
-    return playground.definition.url + queryParams(options)
-}
-
-/**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:10
-* @route '/cortex/playground'
-*/
-playground.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: playground.url(options),
-    method: 'get',
-})
-
-/**
-* @see Users/sean/Code/cortexphp/cortex/routes/web.php:10
-* @route '/cortex/playground'
-*/
-playground.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
-    url: playground.url(options),
-    method: 'head',
-})
-
 const cortex = {
-    agents: Object.assign(agents, agents),
-    agui: Object.assign(agui, agui),
+    api: Object.assign(api, api),
     dashboard: Object.assign(dashboard, dashboard),
-    playground: Object.assign(playground, playground),
+    agents: Object.assign(agents, agents),
 }
 
 export default cortex
