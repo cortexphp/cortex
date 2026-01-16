@@ -65,10 +65,10 @@ class OpenAI extends Connector
     /**
      * @param array<array-key, \Saloon\Http\Faking\MockResponse> $responses
      */
-    public static function fake(array $responses, ?string $apiKey = null): self
+    public static function fake(array $responses, ?string $apiKey = null, ?string $baseUri = null): self
     {
         MockClient::global($responses);
 
-        return new self($apiKey ?? 'test-api-key');
+        return new self($apiKey ?? 'test-api-key', $baseUri);
     }
 }

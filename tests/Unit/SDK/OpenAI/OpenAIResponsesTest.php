@@ -4,24 +4,45 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\SDK\OpenAI;
 
+use Generator;
 use Cortex\SDK\OpenAI\OpenAI;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 use Cortex\SDK\OpenAI\Data\Responses\Meta;
 use Cortex\SDK\OpenAI\Data\Responses\Response;
 use Cortex\SDK\OpenAI\Requests\CreateResponse;
+use Cortex\SDK\OpenAI\Data\Responses\ResponseStream;
 use Cortex\SDK\OpenAI\Data\Responses\Message\OutputText;
 use Cortex\SDK\OpenAI\Data\Responses\OutputItems\MessageOutputItem;
+use Cortex\SDK\OpenAI\Data\Responses\OutputItems\ReasoningOutputItem;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCreated;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\OutputItems\FunctionToolCallOutputItem;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryTextDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryPartAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryTextDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDelta;
 
 describe('Non-streaming', function (): void {
     test('it can create a response', function (): void {
-        $openai = OpenAI::fake([
-            CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
-        ]);
+        $openai = OpenAI::fake(
+            responses: [
+                CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
+            ],
+            baseUri: 'http://localhost:1234/v1',
+        );
 
         /** @var \Cortex\SDK\OpenAI\Data\Responses\Response $response */
         $response = $openai->responses()->create([
-            'model' => 'gpt-4o-mini',
+            'model' => 'lmstudio/openai/gpt-oss-20b',
             'max_output_tokens' => 1024,
             'input' => 'Hello, how are you?',
         ])->dtoOrFail();
@@ -37,466 +58,53 @@ describe('Non-streaming', function (): void {
 
         MockClient::getGlobal()->assertSentCount(1, CreateResponse::class);
     });
-
-//     test('it can create a message with thinking', function (): void {
-//         $mockClient = MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/thinking'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $message = $anthropic->messages()->create([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 2048,
-//             'thinking' => [
-//                 'type' => 'enabled',
-//                 'budget_tokens' => 1024,
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'What is the weight of the moon?',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($message)->toBeInstanceOf(Message::class)
-//             ->and($message->content)->toHaveCount(2)
-//             ->and($message->content[0])->toBeInstanceOf(ThinkingContentBlock::class)
-//             ->and($message->content[0]->thinking)->toBeString()
-//             ->and($message->content[0]->signature)->toBeString()
-//             ->and($message->content[1])->toBeInstanceOf(TextContentBlock::class)
-//             ->and($message->content[1]->text)->toBeString()
-//             ->and($message->usage)->toBeInstanceOf(Usage::class);
-
-//         $mockClient->assertSentCount(1, CreateMessage::class);
-//     });
-
-//     test('it can create a message with redacted thinking', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/redacted-thinking'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $message = $anthropic->messages()->create([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 2048,
-//             'betas' => ['interleaved-thinking-2025-05-14'],
-//             'thinking' => [
-//                 'type' => 'enabled',
-//                 'budget_tokens' => 1024,
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'ANTHROPIC_MAGIC_STRING_TRIGGER_REDACTED_THINKING_46C9A13E193C177646C7398A98432ECCCE4C1253D5E2D82641AC0E52CC2876CB',
-//                 ],
-//             ],
-//         ]);
-
-//         dd($message);
-
-//         // $response = $message->getResponse();
-
-//         // expect($response->json())->toBeArray();
-//         // expect($response->status())->toBe(200);
-
-//         // dump($message);
-//     })->todo('Does not trigger redacted thinking for some reason');
-
-//     test('it can create a message with tool use', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $message = $anthropic->messages()->create([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 1024,
-//             'tools' => [
-//                 [
-//                     'name' => 'get_weather',
-//                     'description' => 'Get the current weather in a given location',
-//                     'input_schema' => [
-//                         'type' => 'object',
-//                         'properties' => [
-//                             'location' => [
-//                                 'type' => 'string',
-//                                 'description' => 'The city and country, e.g. Manchester, UK',
-//                             ],
-//                             'unit' => [
-//                                 'type' => 'string',
-//                                 'enum' => ['celsius', 'fahrenheit'],
-//                                 'description' => 'The unit of temperature, either "celsius" or "fahrenheit"',
-//                             ],
-//                         ],
-//                         'required' => ['location'],
-//                     ],
-//                 ],
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'What is the weather in Manchester?',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($message)->toBeInstanceOf(Message::class)
-//             ->and($message->content)->toHaveCount(1)
-//             ->and($message->content[0])->toBeInstanceOf(ToolUseContentBlock::class)
-//             ->and($message->content[0]->name)->toBe('get_weather')
-//             ->and($message->content[0]->input)->toBe([
-//                 'location' => 'Manchester, UK',
-//             ])
-//             ->and($message->usage)->toBeInstanceOf(Usage::class);
-//     });
-
-//     test('it can create a message with server tool use (web search)', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use-web-search'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $response = $anthropic->messages()->create([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 1024,
-//             'tools' => [
-//                 [
-//                     'type' => 'web_search_20250305',
-//                     'name' => 'web_search',
-//                     'max_uses' => 1,
-//                 ],
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'What is a recent positive news story? Current date is ' . date('Y-m-d'),
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($response)->toBeInstanceOf(Message::class)
-//             ->and($response->content)->toHaveCount(12)
-//             ->and($response->content[0])->toBeInstanceOf(ServerToolUseContentBlock::class)
-//             ->and($response->content[0]->name)->toBe('web_search')
-//             ->and($response->content[0]->input)->toBeArray()
-//             ->and($response->content[1])->toBeInstanceOf(WebSearchToolResultContentBlock::class)
-//             ->and($response->content[1]->toolUseId)->toBeString()
-//             ->and($response->content[1]->content)->toBeArray()
-//             ->and($response->usage)->toBeInstanceOf(Usage::class);
-//     });
-
-//     test('it can create a message with structured output', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/structured-output'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $message = $anthropic->messages()->create([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 1024,
-//             'betas' => ['structured-outputs-2025-11-13'],
-//             'output_format' => [
-//                 'type' => 'json_schema',
-//                 'schema' => Schema::object()
-//                     ->properties(
-//                         Schema::string('name')->required(),
-//                         Schema::string('email')->required(),
-//                         Schema::string('plan_interest')->required(),
-//                         Schema::boolean('demo_requested')->required(),
-//                     )
-//                     ->additionalProperties(false)
-//                     ->toArray(),
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan and wants to schedule a demo for next Tuesday at 2pm.',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($message)->toBeInstanceOf(Message::class)
-//             ->and($message->content)->toHaveCount(1)
-//             ->and($message->content[0])->toBeInstanceOf(TextContentBlock::class)
-//             ->and($message->content[0]->text)->toBe('{"name":"John Smith","email":"john@example.com","plan_interest":"Enterprise","demo_requested":true}')
-//             ->and($message->usage)->toBeInstanceOf(Usage::class);
-//     });
-// });
-
-// describe('Streaming messages', function (): void {
-//     test('it can create a streamed message', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/simple-streamed'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $response = $anthropic->messages()->stream([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 1024,
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'Hello, how are you?',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($response)->toBeInstanceOf(MessageStream::class)
-//             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
-
-//         $events = iterator_to_array($response->getIterator());
-
-//         expect($events)->toHaveCount(10)
-//             ->and($events[0])->toBeInstanceOf(MessageStart::class)
-//             ->and($events[1])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[2])->toBeInstanceOf(ContentBlockDelta::class)
-//             ->and($events[7])->toBeInstanceOf(ContentBlockStop::class)
-//             ->and($events[8])->toBeInstanceOf(MessageDelta::class)
-//             ->and($events[9])->toBeInstanceOf(MessageStop::class);
-//     });
-
-//     test('it can create a streamed message with thinking', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/thinking-streamed'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $response = $anthropic->messages()->stream([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 2048,
-//             'thinking' => [
-//                 'type' => 'enabled',
-//                 'budget_tokens' => 1024,
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'What is the weight of the moon?',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($response)->toBeInstanceOf(MessageStream::class)
-//             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
-
-//         $events = iterator_to_array($response->getIterator());
-
-//         expect($events)->toHaveCount(112)
-//             ->and($events[0])->toBeInstanceOf(MessageStart::class)
-//             ->and($events[1])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[1]->contentBlock)->toBeInstanceOf(ThinkingContentBlock::class)
-
-//             ->and($events[2])->toBeInstanceOf(ContentBlockDelta::class)
-//             ->and($events[2]->delta)->toBeInstanceOf(ThinkingDelta::class)
-
-//             ->and($events[60])->toBeInstanceOf(ContentBlockDelta::class)
-//             ->and($events[60]->delta)->toBeInstanceOf(SignatureDelta::class)
-//             ->and($events[60]->delta->signature)->toBeString()
-
-//             ->and($events[62])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[62]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
-//             ->and($events[62]->contentBlock->text)->toBeString()
-
-//             ->and($events[110])->toBeInstanceOf(MessageDelta::class)
-//             ->and($events[110]->stopReason)->toBe('end_turn')
-//             ->and($events[110]->cumulativeUsage)->toBeInstanceOf(Usage::class)
-
-//             ->and($events[111])->toBeInstanceOf(MessageStop::class);
-//     });
-
-//     test('it can create a streamed message with tool use', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use-streamed'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $response = $anthropic->messages()->stream([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 1024,
-//             'tools' => [
-//                 [
-//                     'name' => 'get_weather',
-//                     'description' => 'Get the current weather in a given location',
-//                     'input_schema' => [
-//                         'type' => 'object',
-//                         'properties' => [
-//                             'location' => [
-//                                 'type' => 'string',
-//                                 'description' => 'The city and country, e.g. Manchester, UK',
-//                             ],
-//                             'unit' => [
-//                                 'type' => 'string',
-//                                 'enum' => ['celsius', 'fahrenheit'],
-//                                 'description' => 'The unit of temperature, either "celsius" or "fahrenheit"',
-//                             ],
-//                         ],
-//                         'required' => ['location'],
-//                     ],
-//                 ],
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'What is the weather in Manchester?',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($response)->toBeInstanceOf(MessageStream::class)
-//             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
-
-//         $events = iterator_to_array($response->getIterator());
-
-//         expect($events)->toHaveCount(10)
-//             ->and($events[0])->toBeInstanceOf(MessageStart::class)
-//             ->and($events[1])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[2])->toBeInstanceOf(ContentBlockDelta::class)
-//             ->and($events[7])->toBeInstanceOf(ContentBlockStop::class)
-//             ->and($events[8])->toBeInstanceOf(MessageDelta::class)
-//             ->and($events[9])->toBeInstanceOf(MessageStop::class);
-//     });
-
-//     test('it can create a streamed message with server tool use (web search)', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/tool-use-web-search-streamed'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $response = $anthropic->messages()->stream([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 1024,
-//             'tools' => [
-//                 [
-//                     'type' => 'web_search_20250305',
-//                     'name' => 'web_search',
-//                     'max_uses' => 3,
-//                 ],
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'What is a recent positive news story?',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($response)->toBeInstanceOf(MessageStream::class)
-//             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
-
-//         $events = iterator_to_array($response->getIterator());
-
-//         expect($events)->toHaveCount(144)
-//             ->and($events[0])->toBeInstanceOf(MessageStart::class)
-
-//             // First search
-//             ->and($events[1])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[1]->index)->toBe(0)
-//             ->and($events[1]->contentBlock)->toBeInstanceOf(ServerToolUseContentBlock::class)
-//             ->and($events[1]->contentBlock->name)->toBe('web_search')
-//             ->and($events[1]->contentBlock->input)->toBeArray()
-
-//             // First search result
-//             ->and($events[9])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[9]->index)->toBe(1)
-//             ->and($events[9]->contentBlock)->toBeInstanceOf(WebSearchToolResultContentBlock::class)
-//             ->and($events[9]->contentBlock->toolUseId)->toBeString()
-//             ->and($events[9]->contentBlock->content)->toBeArray()
-
-//             // Second search
-//             ->and($events[11])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[11]->index)->toBe(2)
-//             ->and($events[11]->contentBlock)->toBeInstanceOf(ServerToolUseContentBlock::class)
-//             ->and($events[11]->contentBlock->name)->toBe('web_search')
-//             ->and($events[11]->contentBlock->input)->toBeArray()
-
-//             // Second search result
-//             ->and($events[18])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[18]->index)->toBe(3)
-//             ->and($events[18]->contentBlock)->toBeInstanceOf(WebSearchToolResultContentBlock::class)
-//             ->and($events[18]->contentBlock->toolUseId)->toBeString()
-//             ->and($events[18]->contentBlock->content)->toBeArray()
-
-//             // First text block
-//             ->and($events[20])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[20]->index)->toBe(4)
-//             ->and($events[20]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
-
-//             // Second text block
-//             ->and($events[29])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[29]->index)->toBe(5)
-//             ->and($events[29]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
-
-//             // Third text block
-//             ->and($events[44])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[44]->index)->toBe(6)
-//             ->and($events[44]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
-
-//             // Final text block
-//             ->and($events[135])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[135]->index)->toBe(13)
-//             ->and($events[135]->contentBlock)->toBeInstanceOf(TextContentBlock::class)
-
-//             // Usage
-//             ->and($events[142])->toBeInstanceOf(MessageDelta::class)
-//             ->and($events[142]->cumulativeUsage)->toBeInstanceOf(Usage::class)
-//             ->and($events[142]->cumulativeUsage->serverToolUse)->toBeArray()
-//             ->and($events[142]->cumulativeUsage->serverToolUse['web_search_requests'])->toBe(2)
-
-//             ->and($events[143])->toBeInstanceOf(MessageStop::class);
-//     });
-
-//     test('it can create a streamed message with structured output', function (): void {
-//         MockClient::global([
-//             CreateMessage::class => MockResponse::fixture('anthropic/messages/structured-output-streamed'),
-//         ]);
-
-//         $anthropic = new Anthropic('test-api-key');
-
-//         $response = $anthropic->messages()->stream([
-//             'model' => 'claude-sonnet-4-5-20250929',
-//             'max_tokens' => 1024,
-//             'betas' => ['structured-outputs-2025-11-13'],
-//             'output_format' => [
-//                 'type' => 'json_schema',
-//                 'schema' => Schema::object()
-//                     ->properties(
-//                         Schema::string('name')->required(),
-//                         Schema::string('email')->required(),
-//                         Schema::string('plan_interest')->required(),
-//                         Schema::boolean('demo_requested')->required(),
-//                     )
-//                     ->additionalProperties(false)
-//                     ->toArray(),
-//             ],
-//             'messages' => [
-//                 [
-//                     'role' => 'user',
-//                     'content' => 'Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan and wants to schedule a demo for next Tuesday at 2pm.',
-//                 ],
-//             ],
-//         ])->dtoOrFail();
-
-//         expect($response)->toBeInstanceOf(MessageStream::class)
-//             ->and($response->getIterator())->toBeInstanceOf(Generator::class);
-
-//         $events = iterator_to_array($response->getIterator());
-
-//         expect($events)->toHaveCount(11)
-//             ->and($events[0])->toBeInstanceOf(MessageStart::class)
-//             ->and($events[1])->toBeInstanceOf(ContentBlockStart::class)
-//             ->and($events[2])->toBeInstanceOf(ContentBlockDelta::class)
-//             ->and($events[8])->toBeInstanceOf(ContentBlockStop::class)
-//             ->and($events[9])->toBeInstanceOf(MessageDelta::class)
-//             ->and($events[10])->toBeInstanceOf(MessageStop::class);
-//     });
+});
+
+describe('Streaming responses', function (): void {
+    test('it can create a streamed response', function (): void {
+        $openai = OpenAI::fake(
+            responses: [
+                CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
+            ],
+        );
+
+        /** @var \Cortex\SDK\OpenAI\Data\Responses\ResponseStream $response */
+        $response = $openai->responses()->stream([
+            'model' => 'gpt-5-nano',
+            'max_output_tokens' => 1024,
+            'input' => 'Hello, how are you?',
+        ])->dtoOrFail();
+
+        dump($response->getResponse()->body());
+
+        expect($response)->toBeInstanceOf(ResponseStream::class)
+            ->and($response->getIterator())->toBeInstanceOf(Generator::class);
+
+        $events = iterator_to_array($response->getIterator());
+
+        expect($events)->toHaveCount(48)
+            ->and($events[0])->toBeInstanceOf(ResponseCreated::class)
+            ->and($events[1])->toBeInstanceOf(ResponseInProgress::class)
+
+            // Reasoning (none)
+            ->and($events[2])->toBeInstanceOf(ResponseOutputItemAdded::class)
+            ->and($events[2]->item)->toBeInstanceOf(ReasoningOutputItem::class)
+            ->and($events[3])->toBeInstanceOf(ResponseOutputItemDone::class)
+
+            // Text
+            ->and($events[4])->toBeInstanceOf(ResponseOutputItemAdded::class)
+            ->and($events[4]->item)->toBeInstanceOf(MessageOutputItem::class)
+            ->and($events[5])->toBeInstanceOf(ResponseContentPartAdded::class)
+            ->and($events[5]->part)->toBeInstanceOf(OutputText::class)
+            ->and($events[6])->toBeInstanceOf(ResponseOutputTextDelta::class)
+            ->and($events[44])->toBeInstanceOf(ResponseOutputTextDone::class)
+            ->and($events[45])->toBeInstanceOf(ResponseContentPartDone::class)
+            ->and($events[46])->toBeInstanceOf(ResponseOutputItemDone::class)
+            ->and($events[46]->item)->toBeInstanceOf(MessageOutputItem::class)
+            ->and($events[46]->item->content)->toHaveCount(1)
+            ->and($events[46]->item->content[0])->toBeInstanceOf(OutputText::class)
+            ->and($events[46]->item->content[0]->text)->toBe("Hello! I’m here and ready to help. How can I assist you today? If you’re not sure, tell me what you’re working on or what you’d like to do.")
+
+            ->and($events[47])->toBeInstanceOf(ResponseCompleted::class);
+    });
 });

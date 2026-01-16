@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Cortex\SDK\OpenAI\Contracts\OutputItem;
 use Cortex\SDK\OpenAI\Data\Responses\Message\Refusal;
 use Cortex\SDK\OpenAI\Data\Responses\Message\OutputText;
+use Cortex\SDK\OpenAI\Data\Responses\Reasoning\ReasoningText;
 
 final class MessageOutputItem implements OutputItem
 {
@@ -33,11 +34,12 @@ final class MessageOutputItem implements OutputItem
         );
     }
 
-    protected static function mapContent(array $content): OutputText|Refusal
+    public static function mapContent(array $content): OutputText|Refusal
     {
         return match ($content['type']) {
             'output_text' => OutputText::from($content),
             'refusal' => Refusal::from($content),
+            'reasoning_text' => ReasoningText::from($content),
             default => throw new InvalidArgumentException('Invalid content type: ' . $content['type']),
         };
     }

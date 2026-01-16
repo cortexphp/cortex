@@ -16,6 +16,7 @@ use Illuminate\Contracts\Cache\Repository;
 use Saloon\CachePlugin\Contracts\Cacheable;
 use Saloon\Http\Response as SaloonResponse;
 use Cortex\SDK\OpenAI\Data\Responses\Response;
+use Cortex\SDK\OpenAI\Data\Responses\ResponseStream;
 use Saloon\CachePlugin\Drivers\LaravelCacheDriver;
 
 class CreateResponse extends Request implements HasBody, Cacheable
@@ -47,12 +48,11 @@ class CreateResponse extends Request implements HasBody, Cacheable
         return $this->parameters;
     }
 
-    public function createDtoFromResponse(SaloonResponse $response): Response
+    public function createDtoFromResponse(SaloonResponse $response): Response|ResponseStream
     {
-        return Response::fromResponse($response);
-        // return $this->parameters['stream'] ?? false
-        //     ? MessageStream::fromResponse($response)
-        //     : Message::fromResponse($response);
+        return $this->parameters['stream'] ?? false
+            ? ResponseStream::fromResponse($response)
+            : Response::fromResponse($response);
     }
 
     public function resolveCacheDriver(): Driver
