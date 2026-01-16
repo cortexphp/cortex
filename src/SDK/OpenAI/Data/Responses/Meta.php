@@ -25,7 +25,7 @@ final class Meta
 
         $filteredMetadata = array_filter(
             $payload,
-            static fn (mixed $value, string $key): bool =>
+            static fn(mixed $value, string $key): bool =>
                 str_starts_with($key, 'openai-') || str_starts_with($key, 'x-'),
             ARRAY_FILTER_USE_BOTH,
         );

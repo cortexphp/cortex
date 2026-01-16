@@ -21,12 +21,12 @@ final class ResponseImageGenerationCallPartialImage extends AbstractStreamEvent 
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             partialImageB64: $payload['partial_image_b64'],
             partialImageIndex: $payload['partial_image_index'],
             sequenceNumber: $payload['sequence_number'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

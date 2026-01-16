@@ -19,10 +19,10 @@ final class ResponseMcpCallCompleted extends AbstractStreamEvent implements Stre
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             result: $payload['result'] ?? [],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

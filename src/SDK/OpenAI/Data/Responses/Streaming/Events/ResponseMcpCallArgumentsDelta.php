@@ -19,10 +19,10 @@ final class ResponseMcpCallArgumentsDelta extends AbstractStreamEvent implements
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             delta: $payload['delta'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

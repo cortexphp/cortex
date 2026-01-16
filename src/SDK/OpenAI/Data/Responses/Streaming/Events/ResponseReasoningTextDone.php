@@ -20,11 +20,11 @@ final class ResponseReasoningTextDone extends AbstractStreamEvent implements Str
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             contentIndex: $payload['content_index'],
             text: $payload['text'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

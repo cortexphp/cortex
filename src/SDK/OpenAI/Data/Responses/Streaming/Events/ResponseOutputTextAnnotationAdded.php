@@ -21,12 +21,12 @@ final class ResponseOutputTextAnnotationAdded extends AbstractStreamEvent implem
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             contentIndex: $payload['content_index'],
             annotationIndex: $payload['annotation_index'],
             annotation: $payload['annotation'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

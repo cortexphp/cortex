@@ -19,10 +19,10 @@ final class ResponseMcpCallArgumentsDone extends AbstractStreamEvent implements 
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             arguments: $payload['arguments'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

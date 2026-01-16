@@ -18,9 +18,9 @@ final class ResponseImageGenerationCallInProgress extends AbstractStreamEvent im
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

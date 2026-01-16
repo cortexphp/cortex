@@ -97,7 +97,7 @@ final class Registry
             ->map(function (string|Agent $agent) {
                 return $agent instanceof Agent ? $agent : $agent::make();
             })
-            ->map(function (Agent $agent) {
+            ->map(function (Agent $agent): array {
                 return [
                     'id' => $agent->getId(),
                     'name' => $agent->getName(),

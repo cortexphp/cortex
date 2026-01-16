@@ -18,9 +18,9 @@ final class ResponseFileSearchCallInProgress extends AbstractStreamEvent impleme
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

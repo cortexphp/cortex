@@ -18,18 +18,12 @@ use Cortex\SDK\OpenAI\Data\Responses\OutputItems\ReasoningOutputItem;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCreated;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCompleted;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseInProgress;
-use Cortex\SDK\OpenAI\Data\Responses\OutputItems\FunctionToolCallOutputItem;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemDone;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDone;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartDone;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemAdded;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDelta;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartAdded;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryTextDone;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDone;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryPartAdded;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryTextDelta;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDelta;
 
 describe('Non-streaming', function (): void {
     test('it can create a response', function (): void {
@@ -54,7 +48,7 @@ describe('Non-streaming', function (): void {
             ->and($response->output[0]->content[0])->toBeInstanceOf(OutputText::class)
             ->and($response->output[0]->content[0]->text)->toBe("Hello! I'm doing well, thank you. How about you?")
             ->and($response->getMeta())->toBeInstanceOf(Meta::class);
-            // ->and($response->usage)->toBeInstanceOf(Usage::class);
+        // ->and($response->usage)->toBeInstanceOf(Usage::class);
 
         MockClient::getGlobal()->assertSentCount(1, CreateResponse::class);
     });
@@ -103,7 +97,7 @@ describe('Streaming responses', function (): void {
             ->and($events[46]->item)->toBeInstanceOf(MessageOutputItem::class)
             ->and($events[46]->item->content)->toHaveCount(1)
             ->and($events[46]->item->content[0])->toBeInstanceOf(OutputText::class)
-            ->and($events[46]->item->content[0]->text)->toBe("Hello! I’m here and ready to help. How can I assist you today? If you’re not sure, tell me what you’re working on or what you’d like to do.")
+            ->and($events[46]->item->content[0]->text)->toBe('Hello! I’m here and ready to help. How can I assist you today? If you’re not sure, tell me what you’re working on or what you’d like to do.')
 
             ->and($events[47])->toBeInstanceOf(ResponseCompleted::class);
     });

@@ -16,8 +16,8 @@ use Illuminate\Contracts\Cache\Repository;
 use Saloon\CachePlugin\Contracts\Cacheable;
 use Saloon\Http\Response as SaloonResponse;
 use Cortex\SDK\OpenAI\Data\Responses\Response;
-use Cortex\SDK\OpenAI\Data\Responses\ResponseStream;
 use Saloon\CachePlugin\Drivers\LaravelCacheDriver;
+use Cortex\SDK\OpenAI\Data\Responses\ResponseStream;
 
 class CreateResponse extends Request implements HasBody, Cacheable
 {

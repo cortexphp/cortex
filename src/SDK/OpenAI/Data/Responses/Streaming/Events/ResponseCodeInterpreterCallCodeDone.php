@@ -19,10 +19,10 @@ final class ResponseCodeInterpreterCallCodeDone extends AbstractStreamEvent impl
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             code: $payload['code'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

@@ -21,12 +21,12 @@ final class ResponseOutputTextDone extends AbstractStreamEvent implements Stream
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             contentIndex: $payload['content_index'],
             text: $payload['text'],
             sequenceNumber: $payload['sequence_number'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

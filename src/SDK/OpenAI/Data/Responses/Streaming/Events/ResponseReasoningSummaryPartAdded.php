@@ -20,11 +20,11 @@ final class ResponseReasoningSummaryPartAdded extends AbstractStreamEvent implem
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             itemId: $payload['item_id'],
             outputIndex: $payload['output_index'],
             summaryIndex: $payload['summary_index'],
             part: $payload['part'],
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

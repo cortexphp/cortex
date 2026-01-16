@@ -18,8 +18,8 @@ final class ResponseQueued extends AbstractStreamEvent implements StreamEvent
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             response: Response::from($payload['response']),
-        ))->setRaw($payload);
+        )->setRaw($payload);
     }
 }

@@ -99,7 +99,7 @@ final class Response
         return $this;
     }
 
-    public function getResponse(): ?Response
+    public function getResponse(): ?self
     {
         return $this->response;
     }

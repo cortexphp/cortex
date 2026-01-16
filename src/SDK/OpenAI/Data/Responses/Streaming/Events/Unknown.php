@@ -13,6 +13,6 @@ final class Unknown extends AbstractStreamEvent implements StreamEvent
      */
     public static function from(array $payload): self
     {
-        return (new self())->setRaw($payload);
+        return new self()->setRaw($payload);
     }
 }

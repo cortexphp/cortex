@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\SDK\OpenAI\Data\Responses\Streaming\Events;
 
-use Cortex\SDK\OpenAI\Contracts\StreamEvent;
 use Cortex\SDK\OpenAI\Contracts\OutputItem;
+use Cortex\SDK\OpenAI\Contracts\StreamEvent;
+use Cortex\SDK\OpenAI\Data\Responses\Response;
 
 final class ResponseOutputItemDone extends AbstractStreamEvent implements StreamEvent
 {
@@ -19,9 +20,9 @@ final class ResponseOutputItemDone extends AbstractStreamEvent implements Stream
      */
     public static function from(array $payload): self
     {
-        return (new self(
+        return new self(
             outputIndex: $payload['output_index'],
-            item: \Cortex\SDK\OpenAI\Data\Responses\Response::mapOutputItem($payload['item']),
-        ))->setRaw($payload);
+            item: Response::mapOutputItem($payload['item']),
+        )->setRaw($payload);
     }
 }
