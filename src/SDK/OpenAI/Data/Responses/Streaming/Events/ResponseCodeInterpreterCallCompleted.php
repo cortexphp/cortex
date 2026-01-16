@@ -8,6 +8,9 @@ use Cortex\SDK\OpenAI\Contracts\StreamEvent;
 
 final class ResponseCodeInterpreterCallCompleted extends AbstractStreamEvent implements StreamEvent
 {
+    /**
+     * @param array<int|string, mixed> $outputs
+     */
     public function __construct(
         public string $itemId,
         public int $outputIndex,

@@ -21,6 +21,15 @@ final class Response
 
     /**
      * @param array<OutputItem> $output
+     * @param array<string, mixed>|null $error
+     * @param array<string, mixed>|null $incompleteDetails
+     * @param string|array<string, mixed> $instructions
+     * @param array<string, mixed>|null $reasoning
+     * @param array<string, mixed>|null $text
+     * @param string|array<string, mixed>|null $toolChoice
+     * @param array<string, mixed>|null $usage
+     * @param array<string, mixed>|null $metadata
+     * @param array<int|string, mixed> $tools
      */
     public function __construct(
         public string $id,
@@ -99,7 +108,7 @@ final class Response
         return $this;
     }
 
-    public function getResponse(): ?self
+    public function getResponse(): ?SaloonResponse
     {
         return $this->response;
     }

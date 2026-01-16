@@ -8,6 +8,9 @@ use Cortex\SDK\OpenAI\Contracts\StreamEvent;
 
 final class ResponseReasoningSummaryPartAdded extends AbstractStreamEvent implements StreamEvent
 {
+    /**
+     * @param array<string, mixed> $part
+     */
     public function __construct(
         public string $itemId,
         public int $outputIndex,

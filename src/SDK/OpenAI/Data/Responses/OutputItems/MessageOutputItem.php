@@ -16,6 +16,7 @@ final class MessageOutputItem implements OutputItem
 
     /**
      * @param 'in_progress'|'completed'|'incomplete' $status
+     * @param array<int, OutputText|Refusal|ReasoningText> $content
      */
     public function __construct(
         public string $id,
@@ -34,6 +35,9 @@ final class MessageOutputItem implements OutputItem
         );
     }
 
+    /**
+     * @param array<string, mixed> $content
+     */
     public static function mapContent(array $content): OutputText|Refusal
     {
         return match ($content['type']) {

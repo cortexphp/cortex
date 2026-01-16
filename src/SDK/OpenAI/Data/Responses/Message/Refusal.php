@@ -12,6 +12,9 @@ final class Refusal
         public string $reason,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

@@ -12,6 +12,7 @@ final class FunctionToolCallOutputItem implements OutputItem
 
     /**
      * @param 'in_progress'|'completed'|'incomplete' $status
+     * @param array<string, mixed> $arguments
      */
     public function __construct(
         public string $id,

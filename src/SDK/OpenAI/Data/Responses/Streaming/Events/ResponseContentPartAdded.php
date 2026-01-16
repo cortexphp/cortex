@@ -29,6 +29,9 @@ final class ResponseContentPartAdded extends AbstractStreamEvent implements Stre
         )->setRaw($payload);
     }
 
+    /**
+     * @param array<string, mixed> $part
+     */
     protected static function mapPart(array $part): object
     {
         return MessageOutputItem::mapContent($part);

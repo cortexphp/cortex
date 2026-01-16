@@ -27,16 +27,13 @@ use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartAdded;
 
 describe('Non-streaming', function (): void {
     test('it can create a response', function (): void {
-        $openai = OpenAI::fake(
-            responses: [
-                CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
-            ],
-            baseUri: 'http://localhost:1234/v1',
-        );
+        $openai = OpenAI::fake([
+            CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
+        ]);
 
         /** @var \Cortex\SDK\OpenAI\Data\Responses\Response $response */
         $response = $openai->responses()->create([
-            'model' => 'lmstudio/openai/gpt-oss-20b',
+            'model' => 'gpt-4o-mini',
             'max_output_tokens' => 1024,
             'input' => 'Hello, how are you?',
         ])->dtoOrFail();

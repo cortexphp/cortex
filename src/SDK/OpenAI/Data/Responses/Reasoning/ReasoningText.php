@@ -12,6 +12,9 @@ final class ReasoningText
         public string $text,
     ) {}
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function from(array $payload): self
     {
         return new self(

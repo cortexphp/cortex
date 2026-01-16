@@ -91,6 +91,9 @@ final class Registry
         return array_keys($this->agents);
     }
 
+    /**
+     * @return array<int, array{id: string, name: string, description: string}>
+     */
     public function toArray(): array
     {
         return collect($this->agents)
