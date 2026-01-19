@@ -1,14 +1,14 @@
-import { Head } from '@inertiajs/react';
-import { Assistant } from '@/components/assistant';
-import AppLayout from '@/layouts/app-layout';
-import agents from '@/routes/cortex/agents';
-import { type BreadcrumbItem } from '@/types';
-import { type Agent } from '@/types/agents';
+import { Head } from "@inertiajs/react";
+import { Assistant } from "@/components/assistant";
+import AppLayout from "@/layouts/app-layout";
+import agents from "@/routes/cortex/agents";
+import { type BreadcrumbItem } from "@/types";
+import { type Agent } from "@/types/agents";
 
 export default function AgentsShow({ agent }: { agent: Agent }) {
     const breadcrumbs: BreadcrumbItem[] = [
         {
-            title: 'Agents',
+            title: "Agents",
             href: agents.index.url(),
         },
         {

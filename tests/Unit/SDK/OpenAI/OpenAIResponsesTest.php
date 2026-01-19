@@ -9,6 +9,7 @@ use Cortex\SDK\OpenAI\OpenAI;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 use Cortex\SDK\OpenAI\Data\Responses\Meta;
+use Cortex\SDK\OpenAI\Data\Responses\Usage;
 use Cortex\SDK\OpenAI\Data\Responses\Response;
 use Cortex\SDK\OpenAI\Requests\CreateResponse;
 use Cortex\SDK\OpenAI\Data\Responses\ResponseStream;
@@ -44,8 +45,11 @@ describe('Non-streaming', function (): void {
             ->and($response->output[0]->content)->toHaveCount(1)
             ->and($response->output[0]->content[0])->toBeInstanceOf(OutputText::class)
             ->and($response->output[0]->content[0]->text)->toBe("Hello! I'm doing well, thank you. How about you?")
-            ->and($response->getMeta())->toBeInstanceOf(Meta::class);
-        // ->and($response->usage)->toBeInstanceOf(Usage::class);
+            ->and($response->getMeta())->toBeInstanceOf(Meta::class)
+            ->and($response->usage)->toBeInstanceOf(Usage::class)
+            ->and($response->usage->inputTokens)->toBe(13)
+            ->and($response->usage->outputTokens)->toBe(14)
+            ->and($response->usage->totalTokens)->toBe(27);
 
         MockClient::getGlobal()->assertSentCount(1, CreateResponse::class);
     });
@@ -65,8 +69,6 @@ describe('Streaming responses', function (): void {
             'max_output_tokens' => 1024,
             'input' => 'Hello, how are you?',
         ])->dtoOrFail();
-
-        dump($response->getResponse()->body());
 
         expect($response)->toBeInstanceOf(ResponseStream::class)
             ->and($response->getIterator())->toBeInstanceOf(Generator::class);

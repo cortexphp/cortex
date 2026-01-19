@@ -135,7 +135,7 @@ class LLMManager extends Manager
      */
     public function createAnthropicDriver(array $config, string $name): AnthropicChat
     {
-        $cacheEnabled = $this->config->get('cortex.llm.cache.enabled', false);
+        $cacheEnabled = (bool) Arr::get($config, 'options.cache_enabled', false);
         $cacheStore = $cacheEnabled
             ? $this->container->make('cache')->store($this->config->get('cortex.llm.cache.store'))
             : null;
@@ -145,7 +145,9 @@ class LLMManager extends Manager
             baseUri: Arr::get($config, 'options.base_uri'),
             version: Arr::get($config, 'options.version'),
             cacheStore: $cacheStore,
-            cacheExpiryInSeconds: $this->config->get('cortex.llm.cache.ttl'),
+            cacheExpiryInSeconds: Arr::get($config, 'options.cache_ttl', 3600),
+            connectTimeout: Arr::get($config, 'options.connect_timeout', 10),
+            requestTimeout: Arr::get($config, 'options.request_timeout', 300),
         );
 
         if (! isset($config['default_model'])) {

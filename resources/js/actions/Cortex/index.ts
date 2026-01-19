@@ -1,7 +1,7 @@
-import Http from './Http'
+import Http from "./Http";
 
 const Cortex = {
     Http: Object.assign(Http, Http),
-}
+};
 
-export default Cortex
+export default Cortex;

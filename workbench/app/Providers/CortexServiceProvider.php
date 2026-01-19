@@ -83,7 +83,22 @@ class CortexServiceProvider extends ServiceProvider
             description: 'A helpful assistant that can answer questions.',
             prompt: 'You are a helpful assistant.',
             llm: 'lmstudio/openai/gpt-oss-20b',
-            memoryStore: new CacheStore(cache: cache()->store('file'), threadId: 'generic'),
+            // memoryStore: new CacheStore(cache: cache()->store('file'), threadId: 'generic'),
+        ));
+
+        Cortex::registerAgent(new Agent(
+            id: 'ollama_anthropic',
+            name: 'Ollama Anthropic Assistant',
+            description: 'A helpful assistant that can answer questions.',
+            prompt: 'You are a helpful assistant.',
+            llm: Cortex::llm('ollama/gpt-oss:20b')
+                ->withMaxTokens(2048)
+                ->withParameters([
+                    'thinking' => [
+                        'type' => 'enabled',
+                        'budget_tokens' => 1024,
+                    ],
+                ]),
         ));
 
         Cortex::registerAgent(new Agent(

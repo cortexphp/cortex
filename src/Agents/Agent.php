@@ -100,6 +100,7 @@ class Agent implements Pipeable
         protected bool $strict = true,
         protected ?RuntimeConfig $runtimeConfig = null,
         protected array $middleware = [],
+        protected array $metadata = [],
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
         $this->memory = self::buildMemory($this->prompt, $runtimeConfig?->threadId, $this->memoryStore);

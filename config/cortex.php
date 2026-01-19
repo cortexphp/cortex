@@ -95,10 +95,10 @@ return [
                 'api_key' => 'ollama',
                 'base_uri' => env('OLLAMA_BASE_URI', 'http://localhost:11434/v1'),
             ],
-            'default_model' => 'gemma3:12b',
+            'default_model' => 'gpt-oss:20b',
             'default_parameters' => [
                 'temperature' => null,
-                'max_tokens' => null,
+                'max_tokens' => 1024,
                 'top_p' => null,
             ],
         ],

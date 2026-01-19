@@ -10,6 +10,7 @@ use Saloon\Http\Faking\MockClient;
 use Cortex\SDK\Anthropic\Anthropic;
 use Saloon\Http\Faking\MockResponse;
 use Cortex\SDK\Anthropic\Data\Messages\Usage;
+use Cortex\SDK\Anthropic\Requests\CountTokens;
 use Cortex\SDK\Anthropic\Data\Messages\Message;
 use Cortex\SDK\Anthropic\Requests\CreateMessage;
 use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
@@ -515,5 +516,27 @@ describe('Streaming messages', function (): void {
             ->and($events[8])->toBeInstanceOf(ContentBlockStop::class)
             ->and($events[9])->toBeInstanceOf(MessageDelta::class)
             ->and($events[10])->toBeInstanceOf(MessageStop::class);
+    });
+});
+
+describe('Counting tokens', function (): void {
+    test('it can count tokens', function (): void {
+        MockClient::global([
+            CountTokens::class => MockResponse::fixture('anthropic/messages/count-tokens'),
+        ]);
+
+        $anthropic = new Anthropic('test-api-key');
+
+        $tokens = $anthropic->messages()->countTokens([
+            'model' => 'claude-sonnet-4-5-20250929',
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => 'Hello, how are you?',
+                ],
+            ],
+        ]);
+
+        expect($tokens)->toBe(13);
     });
 });

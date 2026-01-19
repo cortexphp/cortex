@@ -7,12 +7,15 @@ namespace Cortex\SDK\OpenAI;
 use SensitiveParameter;
 use Saloon\Http\Connector;
 use Saloon\Http\Faking\MockClient;
+use Saloon\Traits\Plugins\HasTimeout;
 use Saloon\Http\Auth\TokenAuthenticator;
 use Cortex\SDK\OpenAI\Resources\Responses;
 use Illuminate\Contracts\Cache\Repository;
 
 class OpenAI extends Connector
 {
+    use HasTimeout;
+
     public function __construct(
         #[SensitiveParameter]
         protected string $apiKey,
@@ -21,6 +24,8 @@ class OpenAI extends Connector
         protected ?string $project = null,
         protected ?Repository $cacheStore = null,
         protected ?int $cacheExpiryInSeconds = null,
+        protected ?int $connectTimeout = 10,
+        protected ?int $requestTimeout = 300,
     ) {}
 
     public function responses(): Responses

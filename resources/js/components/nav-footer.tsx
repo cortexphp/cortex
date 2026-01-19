@@ -1,14 +1,14 @@
-import { Icon } from '@/components/icon';
+import { Icon } from "@/components/icon";
 import {
     SidebarGroup,
     SidebarGroupContent,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-} from '@/components/ui/sidebar';
-import { toUrl } from '@/lib/utils';
-import { type NavItem } from '@/types';
-import { type ComponentPropsWithoutRef } from 'react';
+} from "@/components/ui/sidebar";
+import { toUrl } from "@/lib/utils";
+import { type NavItem } from "@/types";
+import { type ComponentPropsWithoutRef } from "react";
 
 export function NavFooter({
     items,
@@ -20,7 +20,7 @@ export function NavFooter({
     return (
         <SidebarGroup
             {...props}
-            className={`group-data-[collapsible=icon]:p-0 ${className || ''}`}
+            className={`group-data-[collapsible=icon]:p-0 ${className || ""}`}
         >
             <SidebarGroupContent>
                 <SidebarMenu>

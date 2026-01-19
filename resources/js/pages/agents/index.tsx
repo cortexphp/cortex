@@ -1,14 +1,20 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import AppLayout from '@/layouts/app-layout';
-import cortex from '@/routes/cortex';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
-import { Bot } from 'lucide-react';
-import { type Agent } from '@/types/agents';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from "@/components/ui/card";
+import AppLayout from "@/layouts/app-layout";
+import cortex from "@/routes/cortex";
+import { type BreadcrumbItem } from "@/types";
+import { Head, Link } from "@inertiajs/react";
+import { Bot } from "lucide-react";
+import { type Agent } from "@/types/agents";
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
-        title: 'Agents',
+        title: "Agents",
         href: cortex.agents.index.url(),
     },
 ];
@@ -23,9 +29,12 @@ export default function AgentsIndex({ agents }: { agents: Agent[] }) {
                         <CardContent className="flex min-h-[400px] flex-col items-center justify-center gap-4">
                             <Bot className="text-muted-foreground size-16" />
                             <div className="text-center">
-                                <CardTitle className="mb-2">No agents found</CardTitle>
+                                <CardTitle className="mb-2">
+                                    No agents found
+                                </CardTitle>
                                 <CardDescription>
-                                    Register agents in your application to see them here.
+                                    Register agents in your application to see
+                                    them here.
                                 </CardDescription>
                             </div>
                         </CardContent>
@@ -35,7 +44,9 @@ export default function AgentsIndex({ agents }: { agents: Agent[] }) {
                         {agents.map((agent) => (
                             <Link
                                 key={agent.id}
-                                href={cortex.agents.show.url({ agent: agent.id })}
+                                href={cortex.agents.show.url({
+                                    agent: agent.id,
+                                })}
                                 className="group"
                             >
                                 <Card className="transition-all hover:shadow-md hover:border-primary/50">
@@ -49,8 +60,15 @@ export default function AgentsIndex({ agents }: { agents: Agent[] }) {
                                                     <CardTitle className="group-hover:text-primary transition-colors">
                                                         {agent.name || agent.id}
                                                     </CardTitle>
-                                                    <CardDescription className="mt-1 overflow-hidden line-clamp-1" title={agent.description || 'No description available'}>
-                                                        {agent.description || 'No description available'}
+                                                    <CardDescription
+                                                        className="mt-1 overflow-hidden line-clamp-1"
+                                                        title={
+                                                            agent.description ||
+                                                            "No description available"
+                                                        }
+                                                    >
+                                                        {agent.description ||
+                                                            "No description available"}
                                                     </CardDescription>
                                                 </div>
                                             </div>

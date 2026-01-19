@@ -26,8 +26,8 @@ final class Usage
     public static function from(array $payload): self
     {
         return new self(
-            inputTokens: $payload['input_tokens'],
-            outputTokens: $payload['output_tokens'],
+            inputTokens: $payload['input_tokens'] ?? 0,
+            outputTokens: $payload['output_tokens'] ?? 0,
             cacheCreationInputTokens: $payload['cache_creation_input_tokens'] ?? null,
             cacheReadInputTokens: $payload['cache_read_input_tokens'] ?? null,
             cacheCreation: $payload['cache_creation'] ?? null,

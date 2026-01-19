@@ -27,7 +27,6 @@ final class Response
      * @param array<string, mixed>|null $reasoning
      * @param array<string, mixed>|null $text
      * @param string|array<string, mixed>|null $toolChoice
-     * @param array<string, mixed>|null $usage
      * @param array<string, mixed>|null $metadata
      * @param array<int|string, mixed> $tools
      */
@@ -52,7 +51,7 @@ final class Response
         public array $tools,
         public ?float $topP,
         public string $truncation,
-        public ?array $usage,
+        public Usage $usage,
         public ?array $metadata,
     ) {}
 
@@ -82,7 +81,7 @@ final class Response
             tools: $payload['tools'] ?? [],
             topP: $payload['top_p'] ?? null,
             truncation: $payload['truncation'] ?? 'disabled',
-            usage: $payload['usage'] ?? null,
+            usage: Usage::from($payload['usage'] ?? []),
             metadata: $payload['metadata'] ?? null,
         );
     }

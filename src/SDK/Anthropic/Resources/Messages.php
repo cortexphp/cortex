@@ -8,6 +8,7 @@ use Saloon\Http\Response;
 use Saloon\Http\Connector;
 use Saloon\Http\BaseResource;
 use Illuminate\Contracts\Cache\Repository;
+use Cortex\SDK\Anthropic\Requests\CountTokens;
 use Cortex\SDK\Anthropic\Requests\CreateMessage;
 
 class Messages extends BaseResource
@@ -55,5 +56,24 @@ class Messages extends BaseResource
             ...$parameters,
             'stream' => true,
         ], $cacheEnabled);
+    }
+
+    public function countTokens(array $parameters, bool $cacheEnabled = false): int
+    {
+        $request = new CountTokens(
+            $parameters,
+            $this->cacheStore,
+            $this->cacheExpiryInSeconds,
+        );
+
+        if ($cacheEnabled) {
+            $request->enableCaching();
+        } else {
+            $request->disableCaching();
+        }
+
+        $response = $this->connector->send($request);
+
+        return $response->throw()->json('input_tokens');
     }
 }

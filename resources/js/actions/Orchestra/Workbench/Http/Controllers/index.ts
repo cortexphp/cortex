@@ -1,7 +1,10 @@
-import WorkbenchController from './WorkbenchController'
+import WorkbenchController from "./WorkbenchController";
 
 const Controllers = {
-    WorkbenchController: Object.assign(WorkbenchController, WorkbenchController),
-}
+    WorkbenchController: Object.assign(
+        WorkbenchController,
+        WorkbenchController,
+    ),
+};
 
-export default Controllers
+export default Controllers;

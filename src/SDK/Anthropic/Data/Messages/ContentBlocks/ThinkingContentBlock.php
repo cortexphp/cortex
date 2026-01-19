@@ -18,8 +18,8 @@ final class ThinkingContentBlock implements ContentBlock
     public static function from(array $payload): self
     {
         return new self(
-            thinking: $payload['thinking'],
-            signature: $payload['signature'],
+            thinking: $payload['thinking'] ?? '',
+            signature: $payload['signature'] ?? '',
         );
     }
 }

@@ -1,9 +1,9 @@
-import { createInertiaApp } from '@inertiajs/react';
-import createServer from '@inertiajs/react/server';
-import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import ReactDOMServer from 'react-dom/server';
+import { createInertiaApp } from "@inertiajs/react";
+import createServer from "@inertiajs/react/server";
+import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
+import ReactDOMServer from "react-dom/server";
 
-const appName = import.meta.env.VITE_APP_NAME || 'Cortex';
+const appName = import.meta.env.VITE_APP_NAME || "Cortex";
 
 createServer((page) =>
     createInertiaApp({
@@ -13,7 +13,7 @@ createServer((page) =>
         resolve: (name) =>
             resolvePageComponent(
                 `./pages/${name}.tsx`,
-                import.meta.glob('./pages/**/*.tsx'),
+                import.meta.glob("./pages/**/*.tsx"),
             ),
         setup: ({ App, props }) => {
             return <App {...props} />;

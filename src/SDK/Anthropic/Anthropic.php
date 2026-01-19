@@ -7,12 +7,15 @@ namespace Cortex\SDK\Anthropic;
 use SensitiveParameter;
 use Saloon\Http\Connector;
 use Saloon\Http\Faking\MockClient;
+use Saloon\Traits\Plugins\HasTimeout;
 use Saloon\Http\Auth\HeaderAuthenticator;
 use Illuminate\Contracts\Cache\Repository;
 use Cortex\SDK\Anthropic\Resources\Messages;
 
 class Anthropic extends Connector
 {
+    use HasTimeout;
+
     public function __construct(
         #[SensitiveParameter]
         protected string $apiKey,
@@ -20,6 +23,8 @@ class Anthropic extends Connector
         protected ?string $version = null,
         protected ?Repository $cacheStore = null,
         protected ?int $cacheExpiryInSeconds = null,
+        protected ?int $connectTimeout = 10,
+        protected ?int $requestTimeout = 300,
     ) {}
 
     public function messages(): Messages

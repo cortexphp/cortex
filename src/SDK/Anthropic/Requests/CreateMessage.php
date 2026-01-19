@@ -67,7 +67,7 @@ class CreateMessage extends Request implements HasBody, Cacheable
         return $headers;
     }
 
-    public function createDtoFromResponse(Response $response): Message|MessageStream
+    public function createDtoFromResponse(Response $response): mixed
     {
         return $this->parameters['stream'] ?? false
             ? MessageStream::fromResponse($response)
