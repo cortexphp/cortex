@@ -10,8 +10,8 @@ use Cortex\LLM\Enums\MessageRole;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\Content\TextContent;
-use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use Cortex\LLM\Data\Messages\Content\ImageContent;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 
 test('it can create an assistant message', function (): void {
     $message = new AssistantMessage('Hello, how are you?');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Http\Controllers;
 
+use Exception;
 use Throwable;
 use Cortex\Cortex;
 use Illuminate\Support\Arr;
@@ -16,8 +17,8 @@ use Illuminate\Routing\Controller;
 use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\Content\FileContent;
-use Cortex\LLM\Data\Messages\Content\ImageContent;
 use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Content\ImageContent;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgentsController extends Controller
@@ -115,16 +116,21 @@ class AgentsController extends Controller
         // ]);
     }
 
+    /**
+     * @return array<int, UserMessage>
+     */
     protected function getMessages(Request $request): array
     {
         return $request->collect('messages')
-            ->map(function (array $message) {
-                $content = collect($message['parts'])->map(function (array $part) {
+            ->map(function (array $message): UserMessage {
+                /** @var array<int, array<string, mixed>> $parts */
+                $parts = $message['parts'];
+                $content = collect($parts)->map(function (array $part): TextContent|ImageContent|FileContent {
                     return match (true) {
                         $part['type'] === 'text' => new TextContent($part['text']),
-                        $part['type'] === 'file' && str_starts_with($part['mediaType'], 'image/') => new ImageContent($part['url'], $part['mediaType'] ?? null),
+                        $part['type'] === 'file' && str_starts_with((string) $part['mediaType'], 'image/') => new ImageContent($part['url'], $part['mediaType'] ?? null),
                         $part['type'] === 'file' => new FileContent($part['url'], $part['mediaType'] ?? null, $part['filename'] ?? null),
-                        default => throw new \Exception('Invalid message type: ' . $part['type']),
+                        default => throw new Exception('Invalid message type: ' . $part['type']),
                     };
                 })->all();
 
