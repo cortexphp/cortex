@@ -16,21 +16,18 @@ use Cortex\SDK\OpenAI\Data\Responses\ResponseStream;
 use Cortex\SDK\OpenAI\Data\Responses\Message\OutputText;
 use Cortex\SDK\OpenAI\Data\Responses\OutputItems\MessageOutputItem;
 use Cortex\SDK\OpenAI\Data\Responses\OutputItems\ReasoningOutputItem;
-use Cortex\SDK\OpenAI\Data\Responses\OutputItems\FunctionToolCallOutputItem;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCreated;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCompleted;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\OutputItems\FunctionToolCallOutputItem;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemDone;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDone;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartDone;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemAdded;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDelta;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartAdded;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningTextDelta;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningTextDone;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningContentPartAdded;
-use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDelta;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDelta;
 
 describe('Non-streaming', function (): void {
     test('it can create a response', function (): void {
@@ -139,15 +136,17 @@ describe('Non-streaming', function (): void {
             ->and($response->output[0]->name)->toBe('get_weather')
             ->and($response->output[0]->status)->toBe('completed')
             ->and($response->output[0]->callId)->toBe('call_sXyT5eGTVisSbFWEBSjquORK')
-            ->and($response->output[0]->arguments)->toBeArray()
-            ->and($response->output[0]->arguments)->toHaveKey('location')
-            ->and($response->output[0]->arguments['location'])->toBe('Manchester, UK')
-            ->and($response->output[0]->arguments)->toHaveKey('unit')
-            ->and($response->output[0]->arguments['unit'])->toBe('celsius')
+            ->and($response->output[0]->arguments)->toBe('{"location":"Manchester, UK","unit":"celsius"}')
             ->and($response->usage)->toBeInstanceOf(Usage::class)
             ->and($response->usage->inputTokens)->toBe(86)
             ->and($response->usage->outputTokens)->toBe(22)
             ->and($response->usage->totalTokens)->toBe(108);
+
+        // Verify the arguments can be decoded
+        $arguments = json_decode((string) $response->output[0]->arguments, true);
+        expect($arguments)->toBeArray()
+            ->and($arguments['location'])->toBe('Manchester, UK')
+            ->and($arguments['unit'])->toBe('celsius');
 
         MockClient::getGlobal()->assertSentCount(1, CreateResponse::class);
     });
@@ -168,10 +167,18 @@ describe('Non-streaming', function (): void {
                     'schema' => [
                         'type' => 'object',
                         'properties' => [
-                            'name' => ['type' => 'string'],
-                            'email' => ['type' => 'string'],
-                            'plan_interest' => ['type' => 'string'],
-                            'demo_requested' => ['type' => 'boolean'],
+                            'name' => [
+                                'type' => 'string',
+                            ],
+                            'email' => [
+                                'type' => 'string',
+                            ],
+                            'plan_interest' => [
+                                'type' => 'string',
+                            ],
+                            'demo_requested' => [
+                                'type' => 'boolean',
+                            ],
                         ],
                         'required' => ['name', 'email', 'plan_interest', 'demo_requested'],
                         'additionalProperties' => false,
@@ -197,7 +204,7 @@ describe('Non-streaming', function (): void {
             ->and($response->usage->totalTokens)->toBe(111);
 
         // Verify the JSON can be decoded and has expected structure
-        $decoded = json_decode($response->output[0]->content[0]->text, true);
+        $decoded = json_decode((string) $response->output[0]->content[0]->text, true);
 
         expect($decoded)->toBeArray()
             ->and($decoded['name'])->toBe('John Smith')
@@ -359,24 +366,51 @@ describe('Streaming responses', function (): void {
 
         $events = iterator_to_array($response->getIterator());
 
-        expect($events)->toBeArray()
+        expect($events)->toHaveCount(18)
             ->and($events[0])->toBeInstanceOf(ResponseCreated::class)
-            ->and($events[1])->toBeInstanceOf(ResponseInProgress::class);
+            ->and($events[1])->toBeInstanceOf(ResponseInProgress::class)
 
-        // Check for function call related events
-        $functionCallArgumentsDeltaEvents = array_filter($events, fn ($event) => $event instanceof ResponseFunctionCallArgumentsDelta);
-        expect($functionCallArgumentsDeltaEvents)->not->toBeEmpty();
+            // Function call output item added (in progress with empty arguments)
+            ->and($events[2])->toBeInstanceOf(ResponseOutputItemAdded::class)
+            ->and($events[2]->item)->toBeInstanceOf(FunctionToolCallOutputItem::class)
+            ->and($events[2]->item->id)->toBe('fc_0f51f16555c4726b00696f40ef8d6c819a9fd0c583afa621fa')
+            ->and($events[2]->item->name)->toBe('get_weather')
+            ->and($events[2]->item->callId)->toBe('call_mpisVwMpENDmDdyLFejlSBkS')
+            ->and($events[2]->item->status)->toBe('in_progress')
+            ->and($events[2]->item->arguments)->toBe('')
 
-        $functionCallArgumentsDoneEvents = array_filter($events, fn ($event) => $event instanceof ResponseFunctionCallArgumentsDone);
-        expect($functionCallArgumentsDoneEvents)->not->toBeEmpty();
+            // Function call arguments deltas
+            ->and($events[3])->toBeInstanceOf(ResponseFunctionCallArgumentsDelta::class)
+            ->and($events[3]->delta)->toBe('{"')
+            ->and($events[3]->itemId)->toBe('fc_0f51f16555c4726b00696f40ef8d6c819a9fd0c583afa621fa')
+            ->and($events[4])->toBeInstanceOf(ResponseFunctionCallArgumentsDelta::class)
+            ->and($events[4]->delta)->toBe('location')
+            ->and($events[6])->toBeInstanceOf(ResponseFunctionCallArgumentsDelta::class)
+            ->and($events[6]->delta)->toBe('Manchester')
 
-        // Check that we have a function call output item
-        $functionCallOutputItemEvents = array_filter($events, fn ($event) => $event instanceof ResponseOutputItemAdded && $event->item instanceof FunctionToolCallOutputItem);
-        expect($functionCallOutputItemEvents)->not->toBeEmpty();
+            // Function call arguments done
+            ->and($events[15])->toBeInstanceOf(ResponseFunctionCallArgumentsDone::class)
+            ->and($events[15]->arguments)->toBe('{"location":"Manchester, UK","unit":"celsius"}')
+            ->and($events[15]->itemId)->toBe('fc_0f51f16555c4726b00696f40ef8d6c819a9fd0c583afa621fa')
 
-        // Last event should be ResponseCompleted
-        expect(end($events))->toBeInstanceOf(ResponseCompleted::class);
-    })->todo();
+            // Output item done
+            ->and($events[16])->toBeInstanceOf(ResponseOutputItemDone::class)
+            ->and($events[16]->item)->toBeInstanceOf(FunctionToolCallOutputItem::class)
+            ->and($events[16]->item->id)->toBe('fc_0f51f16555c4726b00696f40ef8d6c819a9fd0c583afa621fa')
+            ->and($events[16]->item->name)->toBe('get_weather')
+            ->and($events[16]->item->callId)->toBe('call_mpisVwMpENDmDdyLFejlSBkS')
+            ->and($events[16]->item->status)->toBe('completed')
+            ->and($events[16]->item->arguments)->toBe('{"location":"Manchester, UK","unit":"celsius"}')
+
+            // Completed
+            ->and($events[17])->toBeInstanceOf(ResponseCompleted::class);
+
+        // Verify the arguments can be decoded
+        $arguments = json_decode((string) $events[16]->item->arguments, true);
+        expect($arguments)->toBeArray()
+            ->and($arguments['location'])->toBe('Manchester, UK')
+            ->and($arguments['unit'])->toBe('celsius');
+    });
 
     test('it can create a streamed response with structured output', function (): void {
         $openai = OpenAI::fake([
@@ -388,21 +422,29 @@ describe('Streaming responses', function (): void {
             'model' => 'gpt-4o-mini',
             'max_output_tokens' => 1024,
             'text' => [
-                'type' => 'json_schema',
-                'json_schema' => [
+                'format' => [
+                    'type' => 'json_schema',
                     'name' => 'contact_info',
-                    'strict' => true,
                     'schema' => [
                         'type' => 'object',
                         'properties' => [
-                            'name' => ['type' => 'string'],
-                            'email' => ['type' => 'string'],
-                            'plan_interest' => ['type' => 'string'],
-                            'demo_requested' => ['type' => 'boolean'],
+                            'name' => [
+                                'type' => 'string',
+                            ],
+                            'email' => [
+                                'type' => 'string',
+                            ],
+                            'plan_interest' => [
+                                'type' => 'string',
+                            ],
+                            'demo_requested' => [
+                                'type' => 'boolean',
+                            ],
                         ],
                         'required' => ['name', 'email', 'plan_interest', 'demo_requested'],
                         'additionalProperties' => false,
                     ],
+                    'strict' => true,
                 ],
             ],
             'input' => 'Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan and wants to schedule a demo for next Tuesday at 2pm.',
@@ -413,19 +455,56 @@ describe('Streaming responses', function (): void {
 
         $events = iterator_to_array($response->getIterator());
 
-        expect($events)->toBeArray()
+        expect($events)->toHaveCount(30)
             ->and($events[0])->toBeInstanceOf(ResponseCreated::class)
-            ->and($events[1])->toBeInstanceOf(ResponseInProgress::class);
+            ->and($events[1])->toBeInstanceOf(ResponseInProgress::class)
 
-        // Check for text delta events (structured output comes as text)
-        $textDeltaEvents = array_filter($events, fn ($event) => $event instanceof ResponseOutputTextDelta);
-        expect($textDeltaEvents)->not->toBeEmpty();
+            // Message output item added
+            ->and($events[2])->toBeInstanceOf(ResponseOutputItemAdded::class)
+            ->and($events[2]->item)->toBeInstanceOf(MessageOutputItem::class)
+            ->and($events[2]->item->id)->toBe('msg_0f76877a6d87a6af00696f42cf11e4819b914a39fff034fd50')
 
-        // Check that we have a message output item
-        $messageOutputItemEvents = array_filter($events, fn ($event) => $event instanceof ResponseOutputItemAdded && $event->item instanceof MessageOutputItem);
-        expect($messageOutputItemEvents)->not->toBeEmpty();
+            // Content part added
+            ->and($events[3])->toBeInstanceOf(ResponseContentPartAdded::class)
+            ->and($events[3]->part)->toBeInstanceOf(OutputText::class)
 
-        // Last event should be ResponseCompleted
-        expect(end($events))->toBeInstanceOf(ResponseCompleted::class);
-    })->todo();
+            // Text deltas building JSON
+            ->and($events[4])->toBeInstanceOf(ResponseOutputTextDelta::class)
+            ->and($events[4]->delta)->toBe('{"')
+            ->and($events[5])->toBeInstanceOf(ResponseOutputTextDelta::class)
+            ->and($events[5]->delta)->toBe('name')
+            ->and($events[7])->toBeInstanceOf(ResponseOutputTextDelta::class)
+            ->and($events[7]->delta)->toBe('John')
+            ->and($events[19])->toBeInstanceOf(ResponseOutputTextDelta::class)
+            ->and($events[19]->delta)->toBe('Enterprise')
+
+            // Text done
+            ->and($events[26])->toBeInstanceOf(ResponseOutputTextDone::class)
+            ->and($events[26]->text)->toBe('{"name":"John Smith","email":"john@example.com","plan_interest":"Enterprise","demo_requested":true}')
+
+            // Content part done
+            ->and($events[27])->toBeInstanceOf(ResponseContentPartDone::class)
+            ->and($events[27]->part)->toBeArray()
+            ->and($events[27]->part['text'])->toBe('{"name":"John Smith","email":"john@example.com","plan_interest":"Enterprise","demo_requested":true}')
+
+            // Output item done
+            ->and($events[28])->toBeInstanceOf(ResponseOutputItemDone::class)
+            ->and($events[28]->item)->toBeInstanceOf(MessageOutputItem::class)
+            ->and($events[28]->item->id)->toBe('msg_0f76877a6d87a6af00696f42cf11e4819b914a39fff034fd50')
+            ->and($events[28]->item->status)->toBe('completed')
+            ->and($events[28]->item->content)->toHaveCount(1)
+            ->and($events[28]->item->content[0])->toBeInstanceOf(OutputText::class)
+            ->and($events[28]->item->content[0]->text)->toBe('{"name":"John Smith","email":"john@example.com","plan_interest":"Enterprise","demo_requested":true}')
+
+            // Completed
+            ->and($events[29])->toBeInstanceOf(ResponseCompleted::class);
+
+        // Verify the JSON can be decoded and has expected structure
+        $decoded = json_decode((string) $events[28]->item->content[0]->text, true);
+        expect($decoded)->toBeArray()
+            ->and($decoded['name'])->toBe('John Smith')
+            ->and($decoded['email'])->toBe('john@example.com')
+            ->and($decoded['plan_interest'])->toBe('Enterprise')
+            ->and($decoded['demo_requested'])->toBeTrue();
+    });
 });

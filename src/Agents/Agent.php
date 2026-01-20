@@ -83,6 +83,7 @@ class Agent implements Pipeable
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
      * @param array<string, mixed> $initialPromptVariables
      * @param array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware> $middleware
+     * @param array<string, mixed> $metadata
      */
     public function __construct(
         protected string $id,

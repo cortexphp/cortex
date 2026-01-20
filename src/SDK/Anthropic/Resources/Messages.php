@@ -58,6 +58,9 @@ class Messages extends BaseResource
         ], $cacheEnabled);
     }
 
+    /**
+     * @param array<string, mixed> $parameters
+     */
     public function countTokens(array $parameters, bool $cacheEnabled = false): int
     {
         $request = new CountTokens(
