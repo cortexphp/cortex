@@ -1,0 +1,33 @@
+{
+    "statusCode": 200,
+    "headers": {
+        "Date": "Mon, 19 Jan 2026 23:41:58 GMT",
+        "Content-Type": "application\/json",
+        "Content-Length": "2537",
+        "Connection": "keep-alive",
+        "x-ratelimit-limit-requests": "5000",
+        "x-ratelimit-limit-tokens": "4000000",
+        "x-ratelimit-remaining-requests": "4999",
+        "x-ratelimit-remaining-tokens": "3999488",
+        "x-ratelimit-reset-requests": "12ms",
+        "x-ratelimit-reset-tokens": "7ms",
+        "openai-version": "2020-10-01",
+        "openai-organization": "user-kh6mcena3vodflcmdl35kovz",
+        "openai-project": "proj_lMW3RmfgZCZ7JPoXeXik9Etv",
+        "x-request-id": "req_1bcc90ceef1d45ffa1ce280f9cc98b37",
+        "openai-processing-ms": "11521",
+        "x-envoy-upstream-service-time": "11525",
+        "cf-cache-status": "DYNAMIC",
+        "Set-Cookie": [
+            "__cf_bm=Bp2OHEaUG8DaBzXfDPfPrNyiBJp3TsITqahsfda94K0-1768866118-1.0.1.1-qgBQOBJEj7xYHim.Ke9PpQ1FUm3WHUSrrtlG3dAgmvpCS4Ku1Gzy72Lz4aMobYumqFPqJDWSyIGehPQpRid_qmgapfNDbnVfJtqQS9dZxs0; path=\/; expires=Tue, 20-Jan-26 00:11:58 GMT; domain=.api.openai.com; HttpOnly; Secure; SameSite=None",
+            "_cfuvid=xNF03JNNrHdGEyxLtiZqQXYob4C1kJgP_WdoDsPACk8-1768866118255-0.0.1.1-604800000; path=\/; domain=.api.openai.com; HttpOnly; Secure; SameSite=None"
+        ],
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        "X-Content-Type-Options": "nosniff",
+        "Server": "cloudflare",
+        "CF-RAY": "9c0a2f4a2f6ebefd-LHR",
+        "alt-svc": "h3=\":443\"; ma=86400"
+    },
+    "data": "{\n  \"id\": \"resp_0aac962cf73a606600696ec13ab1c4819595f24465a25714c4\",\n  \"object\": \"response\",\n  \"created_at\": 1768866106,\n  \"status\": \"completed\",\n  \"background\": false,\n  \"billing\": {\n    \"payer\": \"developer\"\n  },\n  \"completed_at\": 1768866117,\n  \"error\": null,\n  \"frequency_penalty\": 0.0,\n  \"incomplete_details\": null,\n  \"instructions\": null,\n  \"max_output_tokens\": 2048,\n  \"max_tool_calls\": null,\n  \"model\": \"gpt-5-mini-2025-08-07\",\n  \"output\": [\n    {\n      \"id\": \"rs_0aac962cf73a606600696ec13b527c819589b98e8125e4a263\",\n      \"type\": \"reasoning\",\n      \"summary\": []\n    },\n    {\n      \"id\": \"msg_0aac962cf73a606600696ec142bf6c8195bcc3b061c651d79a\",\n      \"type\": \"message\",\n      \"status\": \"completed\",\n      \"content\": [\n        {\n          \"type\": \"output_text\",\n          \"annotations\": [],\n          \"logprobs\": [],\n          \"text\": \"Strictly speaking, the Moon doesn\\u2019t have a single \\u201cweight\\u201d unless you specify the gravitational field it\\u2019s in. People often mean its mass instead.\\n\\n- Mass of the Moon: about 7.3477 \\u00d7 10^22 kg (commonly quoted as \\u22487.35\\u00d710^22 kg).\\n\\nIf you want its weight (force = mass \\u00d7 gravitational acceleration):\\n\\n- Weight in Earth\\u2019s surface gravity (if the Moon were sitting at Earth\\u2019s surface where g \\u2248 9.81 m\/s^2):\\n  \\u2248 7.35\\u00d710^22 kg \\u00d7 9.81 m\/s^2 \\u2248 7.2\\u00d710^23 newtons.\\n\\n- Gravitational force between Earth and Moon at their average separation (this is effectively the Moon\\u2019s \\u201cweight\\u201d due to Earth\\u2019s gravity while in orbit):\\n  \\u2248 1.98\\u00d710^20 newtons.\\n\\nIf you meant something else by \\u201cweight,\\u201d tell me the reference body or location and I can compute that value.\"\n        }\n      ],\n      \"role\": \"assistant\"\n    }\n  ],\n  \"parallel_tool_calls\": true,\n  \"presence_penalty\": 0.0,\n  \"previous_response_id\": null,\n  \"prompt_cache_key\": null,\n  \"prompt_cache_retention\": null,\n  \"reasoning\": {\n    \"effort\": \"low\",\n    \"summary\": null\n  },\n  \"safety_identifier\": null,\n  \"service_tier\": \"default\",\n  \"store\": true,\n  \"temperature\": 1.0,\n  \"text\": {\n    \"format\": {\n      \"type\": \"text\"\n    },\n    \"verbosity\": \"medium\"\n  },\n  \"tool_choice\": \"auto\",\n  \"tools\": [],\n  \"top_logprobs\": 0,\n  \"top_p\": 1.0,\n  \"truncation\": \"disabled\",\n  \"usage\": {\n    \"input_tokens\": 14,\n    \"input_tokens_details\": {\n      \"cached_tokens\": 0\n    },\n    \"output_tokens\": 729,\n    \"output_tokens_details\": {\n      \"reasoning_tokens\": 512\n    },\n    \"total_tokens\": 743\n  },\n  \"user\": null,\n  \"metadata\": {}\n}",
+    "context": []
+}

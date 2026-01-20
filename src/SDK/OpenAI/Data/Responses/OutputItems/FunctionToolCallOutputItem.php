@@ -27,7 +27,7 @@ final class FunctionToolCallOutputItem implements OutputItem
         return new self(
             id: $payload['id'],
             name: $payload['name'],
-            arguments: $payload['arguments'],
+            arguments: json_decode($payload['arguments'], true, flags: JSON_THROW_ON_ERROR),
             callId: $payload['call_id'],
             status: $payload['status'],
         );
