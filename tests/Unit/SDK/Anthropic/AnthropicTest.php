@@ -16,6 +16,7 @@ use Cortex\SDK\Anthropic\Requests\CreateMessage;
 use Cortex\SDK\Anthropic\Data\Messages\MessageStream;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\ThinkingDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\SignatureDelta;
+use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\Ping;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStop;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageDelta;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\MessageStart;
@@ -516,6 +517,56 @@ describe('Streaming messages', function (): void {
             ->and($events[8])->toBeInstanceOf(ContentBlockStop::class)
             ->and($events[9])->toBeInstanceOf(MessageDelta::class)
             ->and($events[10])->toBeInstanceOf(MessageStop::class);
+    });
+
+    test('it can create a streamed message with an image', function (): void {
+        MockClient::global([
+            CreateMessage::class => MockResponse::fixture('anthropic/messages/image-streamed'),
+        ]);
+
+        $anthropic = new Anthropic('test-api-key');
+
+        $dataUrl = base64_encode(
+            file_get_contents(__DIR__ . '/../../../fixtures/content/images/test.png'),
+        );
+
+        $response = $anthropic->messages()->stream([
+            'model' => 'claude-sonnet-4-5-20250929',
+            'max_tokens' => 1024,
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => [
+                        [
+                            'type' => 'image',
+                            'source' => [
+                                'type' => 'base64',
+                                'media_type' => 'image/png',
+                                'data' => $dataUrl,
+                            ],
+                        ],
+                        [
+                            'type' => 'text',
+                            'text' => 'What is in this image?',
+                        ],
+                    ],
+                ],
+            ],
+        ])->dtoOrFail();
+
+        expect($response)->toBeInstanceOf(MessageStream::class)
+            ->and($response->getIterator())->toBeInstanceOf(Generator::class);
+
+        $events = iterator_to_array($response->getIterator());
+
+        expect($events)->toHaveCount(88)
+            ->and($events[0])->toBeInstanceOf(MessageStart::class)
+            ->and($events[1])->toBeInstanceOf(ContentBlockStart::class)
+            ->and($events[2])->toBeInstanceOf(Ping::class)
+            ->and($events[3])->toBeInstanceOf(ContentBlockDelta::class)
+            ->and($events[85])->toBeInstanceOf(ContentBlockStop::class)
+            ->and($events[86])->toBeInstanceOf(MessageDelta::class)
+            ->and($events[87])->toBeInstanceOf(MessageStop::class);
     });
 });
 

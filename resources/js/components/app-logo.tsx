@@ -7,8 +7,8 @@ export default function AppLogo() {
                 <AppLogoIcon className="size-5 fill-current text-white dark:text-black" />
             </div>
             <div className="ml-1 grid flex-1 text-left text-lg">
-                <span className="mb-0.5 truncate leading-tight font-semibold">
-                    Cortex
+                <span className="mb-0.5 truncate leading-tight">
+                    <span className="font-semibold">Cortex</span> Studio
                 </span>
             </div>
         </>

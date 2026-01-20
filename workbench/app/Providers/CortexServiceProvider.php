@@ -87,6 +87,13 @@ class CortexServiceProvider extends ServiceProvider
         ));
 
         Cortex::registerAgent(new Agent(
+            id: 'image_processor',
+            name: 'Image Processor',
+            description: 'A helpful assistant that can process images.',
+            llm: 'lmstudio/qwen/qwen3-vl-8b',
+        ));
+
+        Cortex::registerAgent(new Agent(
             id: 'ollama_anthropic',
             name: 'Ollama Anthropic Assistant',
             description: 'A helpful assistant that can answer questions.',

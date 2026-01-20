@@ -43,11 +43,17 @@ readonly class AssistantMessage implements Message
     public function text(): ?string
     {
         if (is_array($this->content)) {
+            $texts = [];
+
             foreach ($this->content as $content) {
                 if ($content instanceof TextContent) {
-                    return $content->text;
+                    $texts[] = $content->text;
                 }
             }
+
+            return $texts !== []
+                ? implode(PHP_EOL, $texts)
+                : null;
         }
 
         return is_string($this->content)
@@ -61,11 +67,17 @@ readonly class AssistantMessage implements Message
     public function reasoning(): ?string
     {
         if (is_array($this->content)) {
+            $reasonings = [];
+
             foreach ($this->content as $content) {
                 if ($content instanceof ReasoningContent) {
-                    return $content->reasoning;
+                    $reasonings[] = $content->reasoning;
                 }
             }
+
+            return $reasonings !== []
+                ? implode(PHP_EOL, $reasonings)
+                : null;
         }
 
         return null;

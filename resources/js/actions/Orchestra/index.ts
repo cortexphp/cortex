@@ -1,7 +1,7 @@
-import Workbench from "./Workbench";
+import Workbench from './Workbench'
 
 const Orchestra = {
     Workbench: Object.assign(Workbench, Workbench),
-};
+}
 
-export default Orchestra;
+export default Orchestra

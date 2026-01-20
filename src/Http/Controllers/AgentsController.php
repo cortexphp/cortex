@@ -15,6 +15,9 @@ use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Routing\Controller;
 use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Data\Messages\Content\FileContent;
+use Cortex\LLM\Data\Messages\Content\ImageContent;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgentsController extends Controller
@@ -64,15 +67,7 @@ class AgentsController extends Controller
         $agent = Cortex::agent($agent);
 
         if ($request->isMethod('post')) {
-            $messages = [$request->collect('messages')
-                ->map(function (array $message) {
-                    return new UserMessage(
-                        content: Arr::get($message, 'parts.0.text', ''),
-                        id: $message['id'] ?? null,
-                    );
-                })
-                ->last(),
-            ];
+            $messages = $this->getMessages($request);
         } else {
             $messages = $request->has('message') ? [
                 new UserMessage($request->input('message')),
@@ -109,7 +104,7 @@ class AgentsController extends Controller
                 $request->enum('protocol', StreamingProtocol::class, config('cortex.default_streaming_protocol')),
             );
         } catch (Throwable $e) {
-            dd($e);
+            dd($e->getMessage());
         }
 
         // dd([
@@ -118,5 +113,23 @@ class AgentsController extends Controller
         //     'parsed_output' => $agent->getParsedOutput(),
         //     'memory' => $agent->getMemory()->getMessages()->toArray(),
         // ]);
+    }
+
+    protected function getMessages(Request $request): array
+    {
+        return $request->collect('messages')
+            ->map(function (array $message) {
+                $content = collect($message['parts'])->map(function (array $part) {
+                    return match (true) {
+                        $part['type'] === 'text' => new TextContent($part['text']),
+                        $part['type'] === 'file' && str_starts_with($part['mediaType'], 'image/') => new ImageContent($part['url'], $part['mediaType'] ?? null),
+                        $part['type'] === 'file' => new FileContent($part['url'], $part['mediaType'] ?? null, $part['filename'] ?? null),
+                        default => throw new \Exception('Invalid message type: ' . $part['type']),
+                    };
+                })->all();
+
+                return new UserMessage($content, id: $message['id'] ?? null);
+            })
+            ->all();
     }
 }

@@ -10,6 +10,7 @@ import { Thread } from "@/components/assistant-ui/thread";
 import { ThreadList } from "@/components/assistant-ui/thread-list";
 import { WeatherCard } from "@/components/assistant-ui/weather-card";
 import api from "@/routes/cortex/api";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 
 export const Assistant = ({ agent }: { agent: string }) => {
     const runtime = useChatRuntime({
@@ -114,16 +115,23 @@ export const Assistant = ({ agent }: { agent: string }) => {
     return (
         <AssistantRuntimeProvider runtime={runtime}>
             <WeatherToolUI />
-            <div className="flex h-svh flex-row items-start">
+            <div className="flex h-svh flex-row justify-items-start">
                 {/* <div className="w-64 m-4">
-            <ThreadList />
-        </div> */}
+                    <ThreadList />
+                </div> */}
                 <div className="flex h-full w-full flex-col overflow-hidden">
                     <Thread />
                 </div>
                 {/* <div className="w-64 m-4">
-            Agent Metadata
-        </div> */}
+                    <Card className="h-full">
+                        <CardHeader>
+                            <CardTitle>Agent Metadata</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <pre>{JSON.stringify(agent, null, 2)}</pre>
+                        </CardContent>
+                    </Card>
+                </div> */}
             </div>
         </AssistantRuntimeProvider>
     );

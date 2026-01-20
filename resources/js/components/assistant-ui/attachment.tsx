@@ -1,7 +1,4 @@
-"use client";
-
 import { PropsWithChildren, useEffect, useState, type FC } from "react";
-// import Image from "next/image";
 import { XIcon, PlusIcon, FileText } from "lucide-react";
 import {
     AttachmentPrimitive,
@@ -68,18 +65,15 @@ type AttachmentPreviewProps = {
 const AttachmentPreview: FC<AttachmentPreviewProps> = ({ src }) => {
     const [isLoaded, setIsLoaded] = useState(false);
     return (
-        <Image
+        <img
             src={src}
             alt="Image Preview"
-            width={1}
-            height={1}
             className={
                 isLoaded
                     ? "aui-attachment-preview-image-loaded block h-auto max-h-[80vh] w-auto max-w-full object-contain"
                     : "aui-attachment-preview-image-loading hidden"
             }
-            onLoadingComplete={() => setIsLoaded(true)}
-            priority={false}
+            onLoad={() => setIsLoaded(true)}
         />
     );
 };
@@ -102,7 +96,7 @@ const AttachmentPreviewDialog: FC<PropsWithChildren> = ({ children }) => {
                     Image Attachment Preview
                 </DialogTitle>
                 <div className="aui-attachment-preview relative mx-auto flex max-h-[80dvh] w-full items-center justify-center overflow-hidden bg-background">
-                    {/* <AttachmentPreview src={src} /> */}
+                    <AttachmentPreview src={src} />
                 </div>
             </DialogContent>
         </Dialog>
