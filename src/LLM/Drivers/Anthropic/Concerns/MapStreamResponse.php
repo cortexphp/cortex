@@ -143,10 +143,15 @@ trait MapStreamResponse
                 reasoning: $event->contentBlock->thinking,
                 metadata: [
                     'signature' => $event->contentBlock->signature,
+                    'type' => 'thinking',
                 ],
             ),
             $event->contentBlock instanceof RedactedThinkingContentBlock => $this->pendingReasoningContent = new ReasoningContent(
-                $event->contentBlock->data,
+                reasoning: $event->contentBlock->data,
+                metadata: [
+                    'text' => $event->contentBlock->text,
+                    'type' => 'redacted_thinking',
+                ],
             ),
             $event->contentBlock instanceof ToolUseContentBlock => $this->startToolCall($event),
             default => null,
@@ -173,9 +178,9 @@ trait MapStreamResponse
             $event->delta instanceof ThinkingDelta && $this->pendingReasoningContent !== null => $this->pendingReasoningContent = $this->pendingReasoningContent->append($event->delta->thinking),
             $event->delta instanceof SignatureDelta && $this->pendingReasoningContent !== null => $this->pendingReasoningContent = new ReasoningContent(
                 reasoning: $this->pendingReasoningContent->reasoning,
-                metadata: [
+                metadata: array_merge($this->pendingReasoningContent->metadata, [
                     'signature' => $event->delta->signature,
-                ],
+                ]),
             ),
             $event->delta instanceof InputJsonDelta && $this->pendingToolCall !== null => $this->pendingToolCall['partialJson'] .= $event->delta->partialJson,
             default => null,

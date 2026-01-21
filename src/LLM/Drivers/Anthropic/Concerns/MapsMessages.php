@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Drivers\Anthropic\Concerns;
 
-use Cortex\Support\DataUrl;
+use Cortex\Support\Utils;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
 use Cortex\ModelInfo\Enums\ModelFeature;
@@ -13,6 +13,7 @@ use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Data\Messages\Content\ImageContent;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 
 /** @mixin \Cortex\LLM\Drivers\Anthropic\AnthropicChat */
 trait MapsMessages
@@ -178,6 +179,7 @@ trait MapsMessages
         return match (true) {
             $content instanceof TextContent => $this->mapTextContent($content),
             $content instanceof ImageContent => $this->mapImageContent($content),
+            $content instanceof ReasoningContent => $this->mapReasoningContent($content),
             is_array($content) => $content,
             default => null,
         };
@@ -195,6 +197,38 @@ trait MapsMessages
     }
 
     /**
+     * Map reasoning content back to Anthropic's thinking block format.
+     *
+     * According to Anthropic's documentation, thinking blocks must be passed
+     * back unmodified in multi-turn conversations to maintain reasoning flow.
+     *
+     * @return array<string, mixed>
+     */
+    private function mapReasoningContent(ReasoningContent $content): array
+    {
+        // Check if this is a redacted_thinking block
+        if (isset($content->metadata['type']) && $content->metadata['type'] === 'redacted_thinking') {
+            return [
+                'type' => 'redacted_thinking',
+                'data' => $content->reasoning,
+            ];
+        }
+
+        // Default to thinking block
+        $block = [
+            'type' => 'thinking',
+            'thinking' => $content->reasoning,
+        ];
+
+        // Include signature if it exists in metadata
+        if (isset($content->metadata['signature'])) {
+            $block['signature'] = $content->metadata['signature'];
+        }
+
+        return $block;
+    }
+
+    /**
      * Map image content to Anthropic's image format.
      *
      * @return array<string, mixed>
@@ -203,8 +237,8 @@ trait MapsMessages
     {
         $this->supportsFeatureOrFail(ModelFeature::Vision);
 
-        if ($this->isDataUrl($content->url)) {
-            $dataUrl = DataUrl::parse($content->url);
+        if (Utils::isDataUrl($content->url)) {
+            $dataUrl = $content->toDataUrl();
 
             return [
                 'type' => 'image',
@@ -223,10 +257,5 @@ trait MapsMessages
                 'url' => $content->url,
             ],
         ];
-    }
-
-    private function isDataUrl(string $url): bool
-    {
-        return str_starts_with($url, 'data:');
     }
 }

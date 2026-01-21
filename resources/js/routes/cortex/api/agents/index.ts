@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:27
 * @route '/api/agents/{agent}/invoke'
 */
 export const invoke = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ invoke.definition = {
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:27
 * @route '/api/agents/{agent}/invoke'
 */
 invoke.url = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions) => {
@@ -49,7 +49,7 @@ invoke.url = (args: { agent: string | number | { string: string | number } } | [
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:27
 * @route '/api/agents/{agent}/invoke'
 */
 invoke.get = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -59,7 +59,7 @@ invoke.get = (args: { agent: string | number | { string: string | number } } | [
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:27
 * @route '/api/agents/{agent}/invoke'
 */
 invoke.post = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -69,7 +69,7 @@ invoke.post = (args: { agent: string | number | { string: string | number } } | 
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::invoke
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:22
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:27
 * @route '/api/agents/{agent}/invoke'
 */
 invoke.head = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -79,7 +79,7 @@ invoke.head = (args: { agent: string | number | { string: string | number } } | 
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:67
 * @route '/api/agents/{agent}/stream'
 */
 export const stream = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ stream.definition = {
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:67
 * @route '/api/agents/{agent}/stream'
 */
 stream.url = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions) => {
@@ -127,7 +127,7 @@ stream.url = (args: { agent: string | number | { string: string | number } } | [
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:67
 * @route '/api/agents/{agent}/stream'
 */
 stream.get = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -137,7 +137,7 @@ stream.get = (args: { agent: string | number | { string: string | number } } | [
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:67
 * @route '/api/agents/{agent}/stream'
 */
 stream.post = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -147,7 +147,7 @@ stream.post = (args: { agent: string | number | { string: string | number } } | 
 
 /**
 * @see \Cortex\Http\Controllers\AgentsController::stream
-* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:62
+* @see Users/sean/Code/cortexphp/cortex/src/Http/Controllers/AgentsController.php:67
 * @route '/api/agents/{agent}/stream'
 */
 stream.head = (args: { agent: string | number | { string: string | number } } | [agent: string | number | { string: string | number } ] | string | number | { string: string | number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({

@@ -18,6 +18,7 @@ use Cortex\SDK\Anthropic\Data\Messages\Message as MessageResponse;
 use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\TextContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ToolUseContentBlock;
 use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\ThinkingContentBlock;
+use Cortex\SDK\Anthropic\Data\Messages\ContentBlocks\RedactedThinkingContentBlock;
 
 /** @mixin \Cortex\LLM\Drivers\Anthropic\AnthropicChat */
 trait MapsResponse
@@ -98,8 +99,12 @@ trait MapsResponse
                     $content instanceof TextContentBlock => new TextContent($content->text),
                     $content instanceof ThinkingContentBlock => new ReasoningContent($content->thinking, metadata: [
                         'signature' => $content->signature,
+                        'type' => 'thinking',
                     ]),
-                    // 'redacted_thinking' => new RedactedThinkingContent($content['redacted_thinking']),
+                    $content instanceof RedactedThinkingContentBlock => new ReasoningContent($content->data, metadata: [
+                        'text' => $content->text,
+                        'type' => 'redacted_thinking',
+                    ]),
                     default => null,
                 };
             })

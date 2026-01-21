@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Cortex\Http\Controllers;
 
-use Exception;
 use Throwable;
 use Cortex\Cortex;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Cortex\Pipeline\Metadata;
 use Cortex\Tools\FrontendTool;
+use Cortex\LLM\Contracts\Content;
 use Illuminate\Http\JsonResponse;
 use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Routing\Controller;
@@ -65,32 +65,32 @@ class AgentsController extends Controller
 
     public function stream(string $agent, Request $request): StreamedResponse
     {
-        $agent = Cortex::agent($agent);
-
-        if ($request->isMethod('post')) {
-            $messages = $this->getMessages($request);
-        } else {
-            $messages = $request->has('message') ? [
-                new UserMessage($request->input('message')),
-            ] : [];
-        }
-
-        /** @var array<string, array<string, mixed>> $toolsInput */
-        $toolsInput = $request->input('tools', []);
-        $tools = collect($toolsInput)
-            ->filter(function (array $tool): bool {
-                return $tool !== [];
-            })
-            ->map(function (array $tool, string $toolName): FrontendTool {
-                return new FrontendTool(
-                    $toolName,
-                    $tool['description'] ?? null,
-                    $tool['parameters'] ?? [],
-                );
-            })
-            ->values();
-
         try {
+            $agent = Cortex::agent($agent);
+
+            if ($request->isMethod('post')) {
+                $messages = $this->getMessages($request);
+            } else {
+                $messages = $request->has('message') ? [
+                    new UserMessage($request->input('message')),
+                ] : [];
+            }
+
+            /** @var array<string, array<string, mixed>> $toolsInput */
+            $toolsInput = $request->input('tools', []);
+            $tools = collect($toolsInput)
+                ->filter(function (array $tool): bool {
+                    return $tool !== [];
+                })
+                ->map(function (array $tool, string $toolName): FrontendTool {
+                    return new FrontendTool(
+                        $toolName,
+                        $tool['description'] ?? null,
+                        $tool['parameters'] ?? [],
+                    );
+                })
+                ->values();
+
             $result = $agent->stream(
                 messages: $messages,
                 input: $request->input('input', []),
@@ -105,7 +105,7 @@ class AgentsController extends Controller
                 $request->enum('protocol', StreamingProtocol::class, config('cortex.default_streaming_protocol')),
             );
         } catch (Throwable $e) {
-            dd($e->getMessage());
+            dd($e);
         }
 
         // dd([
@@ -125,14 +125,18 @@ class AgentsController extends Controller
             ->map(function (array $message): UserMessage {
                 /** @var array<int, array<string, mixed>> $parts */
                 $parts = $message['parts'];
-                $content = collect($parts)->map(function (array $part): TextContent|ImageContent|FileContent {
-                    return match (true) {
-                        $part['type'] === 'text' => new TextContent($part['text']),
-                        $part['type'] === 'file' && str_starts_with((string) $part['mediaType'], 'image/') => new ImageContent($part['url'], $part['mediaType'] ?? null),
-                        $part['type'] === 'file' => new FileContent($part['url'], $part['mediaType'] ?? null, $part['filename'] ?? null),
-                        default => throw new Exception('Invalid message type: ' . $part['type']),
-                    };
-                })->all();
+                $content = collect($parts)
+                    ->map(function (array $part): ?Content {
+                        return match (true) {
+                            $part['type'] === 'text' => new TextContent($part['text']),
+                            $part['type'] === 'file' && str_starts_with((string) $part['mediaType'], 'image/') => new ImageContent($part['url'], $part['mediaType'] ?? null),
+                            $part['type'] === 'file' => new FileContent($part['url'], $part['mediaType'] ?? null, $part['filename'] ?? null),
+                            default => null,
+                        };
+                    })
+                    ->filter()
+                    ->values()
+                    ->all();
 
                 return new UserMessage($content, id: $message['id'] ?? null);
             })

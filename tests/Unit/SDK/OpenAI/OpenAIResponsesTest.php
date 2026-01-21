@@ -218,11 +218,9 @@ describe('Non-streaming', function (): void {
 
 describe('Streaming responses', function (): void {
     test('it can create a streamed response', function (): void {
-        $openai = OpenAI::fake(
-            responses: [
-                CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
-            ],
-        );
+        $openai = OpenAI::fake([
+            CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
+        ]);
 
         /** @var \Cortex\SDK\OpenAI\Data\Responses\ResponseStream $response */
         $response = $openai->responses()->stream([
@@ -261,6 +259,8 @@ describe('Streaming responses', function (): void {
 
             // Finished
             ->and($events[47])->toBeInstanceOf(ResponseCompleted::class);
+
+        MockClient::getGlobal()->assertSentCount(1, CreateResponse::class);
     });
 
     test('it can create a streamed response with reasoning', function (): void {

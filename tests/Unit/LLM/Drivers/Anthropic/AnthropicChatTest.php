@@ -836,3 +836,111 @@ test('it does not merge non-consecutive tool messages', function (): void {
             && $secondToolResult['content'][0]['tool_use_id'] === 'tool_2';
     });
 });
+
+test('it passes thinking blocks back unmodified in multi-turn conversations', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    // Simulate a previous assistant response with thinking content
+    $previousAssistantMessage = new AssistantMessage(
+        content: [
+            new ReasoningContent(
+                reasoning: 'Let me think about this carefully...',
+                metadata: [
+                    'signature' => 'sha256:abc123',
+                    'type' => 'thinking',
+                ],
+            ),
+            new TextContent('The answer is 42.'),
+        ],
+    );
+
+    $llm->invoke([
+        new UserMessage('What is the meaning of life?'),
+        $previousAssistantMessage,
+        new UserMessage('Can you explain more?'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+
+        // The second message should be the assistant message with thinking block
+        $assistantMessage = $messages[1];
+
+        if ($assistantMessage['role'] !== 'assistant') {
+            return false;
+        }
+
+        // Should have thinking block and text block
+        $hasThinking = false;
+        $hasText = false;
+
+        foreach ($assistantMessage['content'] as $block) {
+            if ($block['type'] === 'thinking'
+                && $block['thinking'] === 'Let me think about this carefully...'
+                && $block['signature'] === 'sha256:abc123') {
+                $hasThinking = true;
+            }
+
+            if ($block['type'] === 'text' && $block['text'] === 'The answer is 42.') {
+                $hasText = true;
+            }
+        }
+
+        return $hasThinking && $hasText;
+    });
+});
+
+test('it passes redacted thinking blocks back correctly', function (): void {
+    $llm = AnthropicChat::fake([
+        CreateMessage::class => MockResponse::fixture('anthropic/messages/simple'),
+    ]);
+
+    // Simulate a previous assistant response with redacted thinking content
+    $previousAssistantMessage = new AssistantMessage(
+        content: [
+            new ReasoningContent(
+                reasoning: 'REDACTED_DATA',
+                metadata: [
+                    'type' => 'redacted_thinking',
+                    'signature' => 'sha256:abc123',
+                ],
+            ),
+            new TextContent('Based on my analysis, the result is positive.'),
+        ],
+    );
+
+    $llm->invoke([
+        new UserMessage('Analyze this data'),
+        $previousAssistantMessage,
+        new UserMessage('Tell me more'),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateMessage $request): bool {
+        $messages = $request->body()->get('messages');
+
+        // The second message should be the assistant message with redacted thinking block
+        $assistantMessage = $messages[1];
+
+        if ($assistantMessage['role'] !== 'assistant') {
+            return false;
+        }
+
+        // Should have redacted_thinking block and text block
+        $hasRedactedThinking = false;
+        $hasText = false;
+
+        foreach ($assistantMessage['content'] as $block) {
+            if ($block['type'] === 'redacted_thinking' && $block['data'] === 'REDACTED_DATA') {
+                $hasRedactedThinking = true;
+            }
+
+            if ($block['type'] === 'text' && $block['text'] === 'Based on my analysis, the result is positive.') {
+                $hasText = true;
+            }
+        }
+
+        return $hasRedactedThinking && $hasText;
+    });
+});
