@@ -6,6 +6,7 @@ namespace Cortex\LLM\Streaming;
 
 use Closure;
 use Generator;
+use ArrayObject;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\FinishReason;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -121,7 +122,7 @@ class VercelDataStream implements StreamingProtocolDriver
                 'type' => 'tool-input-available',
                 'toolCallId' => $chunk->message->toolCalls->first()?->id,
                 'toolName' => $chunk->message->toolCalls->first()?->function->name,
-                'input' => $chunk->message->toolCalls->first()?->function->arguments,
+                'input' => new ArrayObject($chunk->message->toolCalls->first()?->function->arguments ?? []),
             ],
 
             ChunkType::ToolOutputEnd => [

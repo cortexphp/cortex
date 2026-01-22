@@ -83,6 +83,33 @@ class CortexServiceProvider extends ServiceProvider
             llm: 'lmstudio/openai/gpt-oss-20b',
         );
 
+        $storyTopicGenerator = new Agent(
+            id: 'story_idea_generator',
+            prompt: 'Create a random story topic. Respond with a single word or phrase.',
+            llm: 'lmstudio/openai/gpt-oss-20b',
+            output: [
+                Schema::string('topic')->required(),
+            ],
+        );
+
+        $storyIdeaGenerator = new Agent(
+            id: 'story_idea_generator',
+            prompt: 'Generate a story idea about {topic}. Maximum 100 words.',
+            llm: 'lmstudio/openai/gpt-oss-20b',
+        );
+
+        $storyWriter = new Agent(
+            id: 'story_writer',
+            prompt: 'You are a story writer. You only write short stories. Use the tools provided to help.',
+            llm: 'lmstudio/openai/gpt-oss-20b',
+            tools: [
+                // $storyTopicGenerator->asTool('get_random_story_topic', 'Generate a random story topic.'),
+                $storyIdeaGenerator->asTool('flesh_out_story_idea', 'Flesh out a story idea about a given topic.'),
+            ],
+        );
+
+        Cortex::registerAgent($storyWriter);
+
         Cortex::registerAgent(new Agent(
             id: 'generic',
             name: 'Generic Assistant',
@@ -91,6 +118,7 @@ class CortexServiceProvider extends ServiceProvider
             llm: 'lmstudio/openai/gpt-oss-20b',
             tools: [
                 $translationAgent->asTool('translate', 'Translate text from one language to another.'),
+                $storyIdeaGenerator->asTool('generate_story_idea', 'Generate a story idea about a given topic.'),
             ],
         ));
 

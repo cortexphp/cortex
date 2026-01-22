@@ -198,9 +198,17 @@ class Agent implements Pipeable
     /**
      * Wrap the agent as a tool, which can be used by another agent.
      */
-    public function asTool(string $name, ?string $description = null): AgentTool
-    {
-        return new AgentTool($this, $name, $description);
+    public function asTool(
+        ?string $name = null,
+        ?string $description = null,
+        ?ObjectSchema $schema = null,
+    ): AgentTool {
+        return new AgentTool(
+            $this,
+            $name ?? $this->id,
+            $description ?? $this->description,
+            $schema ?? $this->getInputSchema(),
+        );
     }
 
     public function getId(): string

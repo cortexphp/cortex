@@ -1229,7 +1229,7 @@ test('it can use an agent as a tool with asTool method', function (): void {
 
     // Create a sub-agent that will be used as a tool
     $translatorAgent = new Agent(
-        id: 'Translator',
+        id: 'translator',
         prompt: 'Translate the following text to {target_language}: {text}',
         llm: $translatorLlm,
     );
@@ -1310,4 +1310,27 @@ test('it can use an agent as a tool with asTool method', function (): void {
     $step1 = $steps[0];
     expect($step1->hasToolCalls())->toBeTrue('Step 1 should have tool calls')
         ->and($step1->toolCalls[0]->function->name)->toBe('translate');
+
+    // Check custom schema capability
+    $translatorTool = $translatorAgent->asTool(
+        name: 'translate',
+        description: 'Translate text to another language.',
+        schema: Schema::object()
+            ->properties(
+                Schema::string('target_language')->required(),
+                Schema::string('text')->required(),
+            ),
+    );
+
+    $schema = $translatorTool->schema()->toArray();
+
+    expect($schema)->toBe([
+        'type' => 'object',
+        '$schema' => 'https://json-schema.org/draft/2020-12/schema',
+        'properties' => [
+            'target_language' => ['type' => 'string'],
+            'text' => ['type' => 'string'],
+        ],
+        'required' => ['target_language', 'text'],
+    ]);
 });
