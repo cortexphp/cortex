@@ -77,13 +77,21 @@ class CortexServiceProvider extends ServiceProvider
                 ),
         ));
 
+        $translationAgent = new Agent(
+            id: 'translation_agent',
+            prompt: 'Translate the following text from to {target_language}: {input}',
+            llm: 'lmstudio/openai/gpt-oss-20b',
+        );
+
         Cortex::registerAgent(new Agent(
             id: 'generic',
             name: 'Generic Assistant',
             description: 'A helpful assistant that can answer questions.',
             prompt: 'You are a helpful assistant.',
             llm: 'lmstudio/openai/gpt-oss-20b',
-            // memoryStore: new CacheStore(cache: cache()->store('file'), threadId: 'generic'),
+            tools: [
+                $translationAgent->asTool('translate', 'Translate text from one language to another.'),
+            ],
         ));
 
         Cortex::registerAgent(new Agent(

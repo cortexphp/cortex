@@ -1210,3 +1210,104 @@ test('thread id persists across multiple invocations with same RuntimeConfig', f
         ->and($threadIdAfterSecond)->toBe($threadIdAfterFirst, 'Thread ID should remain the same')
         ->and($runtimeConfig->threadId)->toBe($customThreadId, 'RuntimeConfig thread ID should remain unchanged');
 });
+
+test('it can use an agent as a tool with asTool method', function (): void {
+    // Create LLM for the sub-agent (translator)
+    $translatorLlm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Bonjour le monde!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Create a sub-agent that will be used as a tool
+    $translatorAgent = new Agent(
+        id: 'Translator',
+        prompt: 'Translate the following text to {target_language}: {text}',
+        llm: $translatorLlm,
+    );
+
+    // Wrap the agent as a tool
+    $translatorTool = $translatorAgent->asTool(
+        name: 'translate',
+        description: 'Translate text to another language.',
+    );
+
+    // Create LLM for the main agent
+    $mainLlm = OpenAIChat::fake([
+        // First response: Main agent decides to call the translator tool
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_translate_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'translate',
+                                    'arguments' => '{"target_language":"French","text":"Hello world!"}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: Main agent responds with the translation result
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The translation of "Hello world!" to French is: Bonjour le monde!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $mainLlm->addFeature(ModelFeature::ToolCalling);
+
+    // Create the main agent that uses the translator as a tool
+    $mainAgent = new Agent(
+        id: 'Assistant',
+        prompt: 'You are a helpful assistant that can translate text using the translate tool.',
+        llm: $mainLlm,
+        tools: [$translatorTool],
+    );
+
+    $result = $mainAgent->invoke(input: [
+        'query' => 'Please translate "Hello world!" to French.',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($result->content())->toBe('The translation of "Hello world!" to French is: Bonjour le monde!');
+
+    // Verify the translator agent was invoked (check its memory has messages)
+    $translatorMemory = $translatorAgent->getMemory()->getMessages();
+    expect($translatorMemory)->toHaveCount(2, 'Translator agent should have user message and assistant response')
+        ->and($translatorMemory[0]->content())->toContain('Hello world!')
+        ->and($translatorMemory[0]->content())->toContain('French')
+        ->and($translatorMemory[1]->content())->toBe('Bonjour le monde!');
+
+    // Verify the main agent tracked the tool call in its steps
+    $runtimeConfig = $mainAgent->getRuntimeConfig();
+    $steps = $runtimeConfig->context->getSteps();
+    expect($steps)->toHaveCount(2, 'Main agent should have 2 steps (tool call + final response)');
+
+    $step1 = $steps[0];
+    expect($step1->hasToolCalls())->toBeTrue('Step 1 should have tool calls')
+        ->and($step1->toolCalls[0]->function->name)->toBe('translate');
+});

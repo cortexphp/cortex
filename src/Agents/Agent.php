@@ -10,6 +10,7 @@ use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
 use Cortex\Events\AgentEnd;
+use Cortex\Tools\AgentTool;
 use Illuminate\Support\Str;
 use Cortex\Contracts\ToolKit;
 use Cortex\Events\AgentStart;
@@ -128,18 +129,16 @@ class Agent implements Pipeable
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
+     *
+     * @return ($streaming is true ? \Cortex\LLM\Data\ChatStreamResult : \Cortex\LLM\Data\ChatResult)
      */
     public function invoke(
         MessageCollection|UserMessage|array|string $messages = [],
         array $input = [],
         ?RuntimeConfig $config = null,
-    ): ChatResult {
-        return $this->invokePipeline(
-            messages: $messages,
-            input: $input,
-            config: $config,
-            streaming: false,
-        );
+        bool $streaming = false,
+    ): ChatResult|ChatStreamResult {
+        return $this->__invoke($messages, $input, $config, $streaming);
     }
 
     /**
@@ -153,12 +152,7 @@ class Agent implements Pipeable
         array $input = [],
         ?RuntimeConfig $config = null,
     ): ChatStreamResult {
-        return $this->invokePipeline(
-            messages: $messages,
-            input: $input,
-            config: $config,
-            streaming: true,
-        );
+        return $this->__invoke($messages, $input, $config, true);
     }
 
     /**
@@ -199,6 +193,14 @@ class Agent implements Pipeable
         };
 
         return $next($this->invoke($messages, $input, $config), $config);
+    }
+
+    /**
+     * Wrap the agent as a tool, which can be used by another agent.
+     */
+    public function asTool(string $name, ?string $description = null): AgentTool
+    {
+        return new AgentTool($this, $name, $description);
     }
 
     public function getId(): string
@@ -271,6 +273,34 @@ class Agent implements Pipeable
     public function getRuntimeConfig(): ?RuntimeConfig
     {
         return $this->runtimeConfig;
+    }
+
+    /**
+     * Get the output schema for the agent.
+     */
+    public function getOutputSchema(): ?ObjectSchema
+    {
+        if ($this->output === null) {
+            return null;
+        }
+
+        $schema = $this->output instanceof ObjectSchema
+            ? $this->output
+            : Schema::from($this->output);
+
+        if (! $schema instanceof ObjectSchema) {
+            throw new GenericException(sprintf('Output schema for agent [%s] is not an object schema', $this->id));
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Get the input schema for the agent.
+     */
+    public function getInputSchema(): ObjectSchema
+    {
+        return $this->prompt->getInputSchema();
     }
 
     /**

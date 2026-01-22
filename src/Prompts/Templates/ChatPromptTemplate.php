@@ -100,6 +100,11 @@ class ChatPromptTemplate extends AbstractPromptTemplate
             ->properties(...$properties);
     }
 
+    public function getInputSchema(): ObjectSchema
+    {
+        return $this->inputSchema ?? $this->defaultInputSchema();
+    }
+
     /**
      * Convenience method to build a generic agent builder from the prompt template.
      */
