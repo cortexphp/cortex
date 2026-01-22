@@ -6,6 +6,7 @@ namespace Cortex\LLM;
 
 use Closure;
 use Generator;
+use Throwable;
 use BackedEnum;
 use Cortex\Pipeline;
 use Cortex\Support\Utils;
@@ -16,6 +17,7 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ToolConfig;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
@@ -147,14 +149,18 @@ abstract class AbstractLLM implements LLM
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
             ? new ChatStreamResult(function () use ($result, $config, $next) {
-                foreach ($result as $chunk) {
-                    try {
-                        $chunk = $next($chunk, $config);
+                try {
+                    foreach ($result as $chunk) {
+                        try {
+                            $chunk = $next($chunk, $config);
 
-                        yield from $this->flattenAndYield($chunk, $config, dispatchEvents: true);
-                    } catch (OutputParserException) {
-                        // Ignore any parsing errors and continue
+                            yield from $this->flattenAndYield($chunk, $config, dispatchEvents: true);
+                        } catch (OutputParserException) {
+                            // Ignore any parsing errors and continue
+                        }
                     }
+                } catch (Throwable $e) {
+                    yield from $this->yieldErrorChunk($e, $config);
                 }
             })
             : $next($result, $config);
@@ -165,8 +171,12 @@ abstract class AbstractLLM implements LLM
         if ($content instanceof ChatStreamResult) {
             // When flattening a nested stream, don't dispatch events here
             // The inner stream's AbstractLLM already dispatched them
-            foreach ($content as $chunk) {
-                yield from $this->flattenAndYield($chunk, $config, dispatchEvents: false);
+            try {
+                foreach ($content as $chunk) {
+                    yield from $this->flattenAndYield($chunk, $config, dispatchEvents: false);
+                }
+            } catch (Throwable $e) {
+                yield from $this->yieldErrorChunk($e, $config);
             }
         } else {
             $shouldDispatchEvent = $dispatchEvents && $content instanceof ChatGenerationChunk;
@@ -192,6 +202,31 @@ abstract class AbstractLLM implements LLM
                 );
             }
         }
+    }
+
+    /**
+     * Yield an error chunk and re-throw the exception.
+     *
+     * This ensures errors during streaming are output to the stream protocol (e.g., Vercel AI SDK)
+     * instead of being caught by Laravel's exception handler and output as HTML.
+     */
+    protected function yieldErrorChunk(Throwable $e, RuntimeConfig $config): Generator
+    {
+        $config->setException($e);
+
+        $errorChunk = new ChatGenerationChunk(
+            type: ChunkType::Error,
+            exception: $e,
+        );
+
+        $config->dispatchEvent(
+            event: new RuntimeConfigStreamChunk($config, $errorChunk),
+            dispatchToGlobalDispatcher: false,
+        );
+
+        yield $errorChunk;
+
+        throw $e;
     }
 
     public function output(OutputParser $parser): Pipeline

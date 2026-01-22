@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Agents;
 
 use Cortex\Cortex;
+use RuntimeException;
 use Cortex\Agents\Agent;
 use Cortex\LLM\Data\Usage;
 use Cortex\Events\AgentEnd;
@@ -16,6 +17,7 @@ use OpenAI\Testing\ClientFake;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -1328,9 +1330,139 @@ test('it can use an agent as a tool with asTool method', function (): void {
         'type' => 'object',
         '$schema' => 'https://json-schema.org/draft/2020-12/schema',
         'properties' => [
-            'target_language' => ['type' => 'string'],
-            'text' => ['type' => 'string'],
+            'target_language' => [
+                'type' => 'string',
+            ],
+            'text' => [
+                'type' => 'string',
+            ],
         ],
         'required' => ['target_language', 'text'],
     ]);
+});
+
+test('it emits error chunk with exception when exception is thrown during streaming', function (): void {
+    // Create a tool that throws an exception (named 'multiply' to match the fixture)
+    $failingTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): never {
+            throw new RuntimeException('Tool execution failed');
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool (streaming with tool calls)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream-tool-calls.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        id: 'TestAgent',
+        prompt: 'You are a helpful assistant. Use the multiply tool when asked.',
+        llm: $llm,
+        tools: [$failingTool],
+    );
+
+    $result = $agent->stream(input: [
+        'query' => 'What is 3 times 4?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Collect all chunks and look for error chunk
+    $chunks = [];
+    $errorChunk = null;
+    $exceptionThrown = false;
+
+    try {
+        foreach ($result as $chunk) {
+            $chunks[] = $chunk;
+
+            if ($chunk->type === ChunkType::Error) {
+                $errorChunk = $chunk;
+            }
+        }
+    } catch (RuntimeException $e) {
+        $exceptionThrown = true;
+        expect($e->getMessage())->toBe('Tool execution failed');
+    }
+
+    // The exception should be thrown (this is current behavior)
+    // But we want to verify that an error chunk with the exception is also emitted
+    expect($exceptionThrown)->toBeTrue('Exception should be thrown when tool fails');
+
+    // Verify that an error chunk was emitted before the exception was thrown
+    expect($errorChunk)->not->toBeNull('Error chunk should be emitted when exception occurs during streaming');
+
+    if ($errorChunk !== null) {
+        expect($errorChunk->type)->toBe(ChunkType::Error);
+        expect($errorChunk->exception)->not->toBeNull('Error chunk should have the exception attached');
+        expect($errorChunk->exception)->toBeInstanceOf(RuntimeException::class);
+        expect($errorChunk->exception->getMessage())->toBe('Tool execution failed');
+    }
+});
+
+test('it dispatches AgentStepError event when exception is thrown during streaming', function (): void {
+    // Create a tool that throws an exception
+    $failingTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): never {
+            throw new RuntimeException('Tool execution failed');
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool (streaming with tool calls)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream-tool-calls.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        id: 'TestAgent',
+        prompt: 'You are a helpful assistant. Use the multiply tool when asked.',
+        llm: $llm,
+        tools: [$failingTool],
+    );
+
+    $stepErrorCalled = false;
+    $stepErrorEvent = null;
+
+    $agent->onStepError(function (AgentStepError $event) use (&$stepErrorCalled, &$stepErrorEvent): void {
+        $stepErrorCalled = true;
+        $stepErrorEvent = $event;
+    });
+
+    $result = $agent->stream(input: [
+        'query' => 'What is 3 times 4?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Collect chunks
+    $exceptionThrown = false;
+
+    try {
+        foreach ($result as $chunk) {
+            // Just consume the stream
+        }
+    } catch (RuntimeException $e) {
+        $exceptionThrown = true;
+        expect($e->getMessage())->toBe('Tool execution failed');
+    }
+
+    // The exception should be thrown
+    expect($exceptionThrown)->toBeTrue('Exception should be thrown when tool fails');
+
+    // Verify that the AgentStepError event was dispatched
+    expect($stepErrorCalled)->toBeTrue('AgentStepError event should be dispatched when exception occurs during streaming');
+
+    if ($stepErrorEvent !== null) {
+        expect($stepErrorEvent->exception)->not->toBeNull('AgentStepError event should have the exception');
+        expect($stepErrorEvent->exception)->toBeInstanceOf(RuntimeException::class);
+        expect($stepErrorEvent->exception->getMessage())->toBe('Tool execution failed');
+    }
 });

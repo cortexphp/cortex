@@ -521,7 +521,7 @@ class Agent implements Pipeable
             ->onError(function (PipelineError $event): void {
                 $this->withRuntimeConfig($event->config);
                 $event->config->pushChunkWhenStreaming(
-                    new ChatGenerationChunk(ChunkType::Error),
+                    new ChatGenerationChunk(ChunkType::Error, exception: $event->exception),
                     fn() => $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config)),
                 );
             })
