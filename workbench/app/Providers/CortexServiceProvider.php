@@ -100,10 +100,10 @@ class CortexServiceProvider extends ServiceProvider
 
         $storyWriter = new Agent(
             id: 'story_writer',
-            prompt: 'You are a story writer. You only write short stories. Use the tools provided to help.',
-            llm: 'lmstudio/openai/gpt-oss-20b',
+            prompt: 'You are a story writer. You only write short stories. Call the `get_random_story_topic` tool to get a story topic and the `flesh_out_story_idea` tool to flesh out a story idea.',
+            llm: 'anthropic/claude-3-7-sonnet-20250219',
             tools: [
-                // $storyTopicGenerator->asTool('get_random_story_topic', 'Generate a random story topic.'),
+                $storyTopicGenerator->asTool('get_random_story_topic', 'Generate a random story topic.'),
                 $storyIdeaGenerator->asTool('flesh_out_story_idea', 'Flesh out a story idea about a given topic.'),
             ],
         );

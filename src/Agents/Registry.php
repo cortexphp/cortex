@@ -97,7 +97,7 @@ final class Registry
     public function toArray(): array
     {
         return collect($this->agents)
-            ->map(function (string|Agent $agent) {
+            ->map(function (string|Agent $agent): Agent {
                 return $agent instanceof Agent ? $agent : $agent::make();
             })
             ->map(function (Agent $agent): array {
