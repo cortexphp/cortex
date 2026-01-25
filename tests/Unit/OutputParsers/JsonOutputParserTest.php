@@ -100,9 +100,7 @@ test('it can parse partial strings', function (string $output, array $expected):
         '{"foo": "bar", "baz": {"hel',
         [
             'foo' => 'bar',
-            'baz' => [
-                'hel' => null,
-            ],
+            'baz' => [],
         ],
     ],
     [

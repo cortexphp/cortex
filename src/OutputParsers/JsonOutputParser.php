@@ -6,10 +6,11 @@ namespace Cortex\OutputParsers;
 
 use Override;
 use JsonException;
-use Ahc\Json\Fixer;
 use Cortex\LLM\Data\ChatGeneration;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Exceptions\OutputParserException;
+
+use function Cortex\JsonRepair\json_repair;
 
 class JsonOutputParser extends AbstractOutputParser
 {
@@ -80,7 +81,10 @@ class JsonOutputParser extends AbstractOutputParser
         // Note: This only works for top level at the moment.
         $json = preg_replace('/\{(\s*"\w+"\s*:\s*)\{[^}]*?\}\}/', '{$1{}}', $json);
 
-        return new Fixer()->silent()->fix((string) $json);
+        return json_repair(
+            json: $json,
+            omitEmptyValues: true,
+        );
     }
 
     #[Override]
