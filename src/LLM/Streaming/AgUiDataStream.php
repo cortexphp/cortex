@@ -169,6 +169,9 @@ class AgUiDataStream implements StreamingProtocolDriver
 
             ChunkType::Error => new RunError(
                 message: $chunk->exception?->getMessage() ?? 'An error occurred',
+                code: $chunk->exception !== null
+                    ? (string) $chunk->exception->getCode()
+                    : null,
             ),
 
             default => new Custom(

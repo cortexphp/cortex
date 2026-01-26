@@ -56,20 +56,17 @@ class AnthropicChat extends AbstractLLM
             fn(Message $message): bool => $message instanceof SystemMessage,
         );
 
-        if ($systemMessages->count() > 1) {
-            throw new LLMException('Only one system message is supported.');
-        }
-
         $params = $this->buildParams([
             ...$additionalParameters,
             'messages' => $this->mapMessagesForInput($nonSystemMessages),
         ]);
 
-        /** @var \Cortex\LLM\Data\Messages\SystemMessage|null $systemMessage */
-        $systemMessage = $systemMessages->first();
-
-        if ($systemMessage !== null) {
-            $params['system'] = $systemMessage->text();
+        // Anthropic only supports a single system message, so concatenate multiple if they exist
+        if ($systemMessages->isNotEmpty()) {
+            $params['system'] = $systemMessages
+                ->map(fn(SystemMessage $message): string => $message->text())
+                ->filter()
+                ->implode("\n\n");
         }
 
         $this->dispatchEvent(new ChatModelStart($this, $messages, $params));

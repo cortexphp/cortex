@@ -90,7 +90,8 @@ return [
         ],
 
         'ollama' => [
-            'driver' => LLMDriver::OpenAIChat,
+            // 'driver' => LLMDriver::OpenAIChat,
+            'driver' => LLMDriver::Anthropic,
             'options' => [
                 'api_key' => 'ollama',
                 'base_uri' => env('OLLAMA_BASE_URI', 'http://localhost:11434/v1'),

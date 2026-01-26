@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Drivers\Anthropic\Concerns;
 
+use ArrayObject;
 use Cortex\Support\Utils;
 use Cortex\LLM\Contracts\Message;
 use Cortex\LLM\Enums\MessageRole;
@@ -112,7 +113,7 @@ trait MapsMessages
                     'type' => 'tool_use',
                     'id' => $toolCall->id,
                     'name' => $toolCall->function->name,
-                    'input' => $toolCall->function->arguments,
+                    'input' => new ArrayObject($toolCall->function->arguments),
                 ];
             }
         }

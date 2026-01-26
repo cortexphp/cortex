@@ -7,8 +7,9 @@ use Cortex\Agents\Agent;
 use Cortex\JsonSchema\Schema;
 use function Cortex\Support\tool;
 use Cortex\Memory\Stores\CacheStore;
-use Illuminate\Support\ServiceProvider;
+use Cortex\Agents\Prebuilt\SkillsAgent;
 
+use Illuminate\Support\ServiceProvider;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use function Orchestra\Testbench\package_path;
@@ -176,5 +177,13 @@ class CortexServiceProvider extends ServiceProvider
             description: 'Answer medical questions.',
             llm: 'lmstudio/medgemma-27b-text-it-mlx',
         ));
+
+        $skillsAgent = new SkillsAgent()
+            ->withSkillsDirectory(package_path('tests/fixtures/skills'))
+            // ->withLLM(Cortex::llm('anthropic/claude-haiku-4-5')->ignoreFeatures())
+            ->withLLM(Cortex::llm('ollama/glm-4.6:cloud')->ignoreFeatures())
+            ->build();
+
+        Cortex::registerAgent($skillsAgent);
     }
 }
