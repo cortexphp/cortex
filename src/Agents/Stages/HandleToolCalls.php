@@ -18,6 +18,7 @@ use Cortex\LLM\Data\ChatGeneration;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\LLM\Data\Messages\ToolMessage;
+use Cortex\LLM\Data\Messages\AssistantMessage;
 
 class HandleToolCalls implements Pipeable
 {
@@ -41,7 +42,8 @@ class HandleToolCalls implements Pipeable
         return match (true) {
             // We trigger on isFinal (not ToolInputEnd) so that AddMessageToMemoryMiddleware
             // has already added the assistant message before we process tool calls.
-            $payload instanceof ChatGenerationChunk && $payload->isFinal && $payload->message->hasToolCalls() => $this->handleStreamingChunk($payload, $config, $next),
+            // We must check that message is AssistantMessage since ToolMessage doesn't have hasToolCalls()
+            $payload instanceof ChatGenerationChunk && $payload->isFinal && $payload->message instanceof AssistantMessage && $payload->message->hasToolCalls() => $this->handleStreamingChunk($payload, $config, $next),
             $payload instanceof ChatStreamResult => $this->handleStreamingResult($payload),
             default => $this->handleNonStreaming($payload, $config, $next),
         };
@@ -60,15 +62,28 @@ class HandleToolCalls implements Pipeable
 
             if ($nestedPayload !== null) {
                 // Return stream with ToolInputEnd chunk + nested stream
-                // AbstractLLM will yield from this stream
-                return new ChatStreamResult(function () use ($processedChunk, $nestedPayload): Generator {
+                // We need to recursively process nested chunks through handlePipeable
+                // to handle any subsequent tool calls in the nested stream
+                return new ChatStreamResult(function () use ($processedChunk, $nestedPayload, $config, $next): Generator {
                     if ($processedChunk instanceof ChatGenerationChunk) {
                         yield $processedChunk;
                     }
 
                     if ($nestedPayload instanceof ChatStreamResult) {
                         foreach ($nestedPayload as $nestedChunk) {
-                            yield $nestedChunk;
+                            // Recursively process nested chunks to handle any tool calls
+                            // This is critical for multi-step tool calling during streaming
+                            $processedNestedChunk = $this->handlePipeable($nestedChunk, $config, $next);
+
+                            // If the processed chunk is itself a stream (from recursive tool call handling),
+                            // yield from it to flatten the stream
+                            if ($processedNestedChunk instanceof ChatStreamResult) {
+                                foreach ($processedNestedChunk as $recursiveChunk) {
+                                    yield $recursiveChunk;
+                                }
+                            } else {
+                                yield $processedNestedChunk;
+                            }
                         }
                     }
                 });
@@ -160,7 +175,7 @@ class HandleToolCalls implements Pipeable
     {
         return match (true) {
             $payload instanceof ChatGeneration => $payload,
-            $payload instanceof ChatGenerationChunk && $payload->isFinal && $payload->message->hasToolCalls() => $payload,
+            $payload instanceof ChatGenerationChunk && $payload->isFinal && $payload->message instanceof AssistantMessage && $payload->message->hasToolCalls() => $payload,
             $payload instanceof ChatResult => $payload->generation,
             default => null,
         };

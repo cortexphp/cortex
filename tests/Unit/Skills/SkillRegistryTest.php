@@ -36,7 +36,7 @@ test('it can register a skill from a file', function (): void {
 test('it can register skills from a directory', function (): void {
     $this->registry->registerFromDirectory($this->fixturesPath);
 
-    expect($this->registry->count())->toBe(3);
+    expect($this->registry->count())->toBe(4);
     expect($this->registry->has('create-rule'))->toBeTrue();
     expect($this->registry->has('code-review'))->toBeTrue();
     expect($this->registry->has('no-frontmatter'))->toBeTrue();
@@ -52,7 +52,7 @@ test('it can get all registered skills', function (): void {
     $skills = $this->registry->all();
 
     expect($skills)->toBeArray();
-    expect($skills)->toHaveCount(3);
+    expect($skills)->toHaveCount(4);
     expect($skills)->toHaveKey('create-rule');
     expect($skills)->toHaveKey('code-review');
     expect($skills)->toHaveKey('no-frontmatter');
@@ -75,7 +75,7 @@ test('it can get summaries of all skills', function (): void {
     $summaries = $this->registry->summaries();
 
     expect($summaries)->toBeArray();
-    expect($summaries)->toHaveCount(3);
+    expect($summaries)->toHaveCount(4);
     expect($summaries[0])->toHaveKeys(['name', 'description', 'path']);
 });
 
@@ -87,13 +87,13 @@ test('it can remove a skill', function (): void {
     $this->registry->remove('create-rule');
 
     expect($this->registry->has('create-rule'))->toBeFalse();
-    expect($this->registry->count())->toBe(2);
+    expect($this->registry->count())->toBe(3);
 });
 
 test('it can clear all skills', function (): void {
     $this->registry->registerFromDirectory($this->fixturesPath);
 
-    expect($this->registry->count())->toBe(3);
+    expect($this->registry->count())->toBe(4);
 
     $this->registry->clear();
 

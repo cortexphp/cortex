@@ -554,7 +554,7 @@ test('it formats assistant messages with tool calls as tool_use content blocks',
             if ($block['type'] === 'tool_use'
                 && $block['id'] === 'tool_abc'
                 && $block['name'] === 'get_weather'
-                && $block['input'] === [
+                && (array) $block['input'] === [
                     'location' => 'Paris',
                 ]) {
                 $hasToolUse = true;

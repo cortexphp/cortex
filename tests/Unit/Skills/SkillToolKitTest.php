@@ -21,7 +21,7 @@ beforeEach(function (): void {
 test('it can create a toolkit from a directory path', function (): void {
     $toolkit = new SkillToolKit($this->fixturesPath);
 
-    expect($toolkit->getRegistry()->count())->toBe(3);
+    expect($toolkit->getRegistry()->count())->toBe(4);
 });
 
 test('it can create a toolkit from a registry', function (): void {
@@ -36,7 +36,7 @@ test('it can create a toolkit from a registry', function (): void {
 test('it provides three tools', function (): void {
     $tools = $this->toolkit->getTools();
 
-    expect($tools)->toHaveCount(3);
+    expect($tools)->toHaveCount(4);
     expect($tools[0])->toBeInstanceOf(ListSkillsTool::class);
     expect($tools[1])->toBeInstanceOf(ReadSkillTool::class);
     expect($tools[2])->toBeInstanceOf(UseSkillTool::class);
@@ -59,8 +59,8 @@ test('list_skills tool returns all skills', function (): void {
     $result = $listTool->invoke();
 
     expect($result)->toBeArray();
-    expect($result['count'])->toBe(3);
-    expect($result['skills'])->toHaveCount(3);
+    expect($result['count'])->toBe(4);
+    expect($result['skills'])->toHaveCount(4);
 });
 
 test('read_skill tool returns skill content', function (): void {

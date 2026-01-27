@@ -48,6 +48,7 @@ class AnthropicChat extends AbstractLLM
     ): ChatResult|ChatStreamResult {
         $messages = $this->resolveMessages($messages);
 
+        /** @var \Illuminate\Support\Collection<int, SystemMessage> $systemMessages */
         $systemMessages = $messages->filter(
             fn(Message $message): bool => $message instanceof SystemMessage,
         );

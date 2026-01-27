@@ -34,7 +34,7 @@ test('it can build an agent with custom registry', function (): void {
         ->build();
 
     expect($agent)->toBeInstanceOf(Agent::class);
-    expect($agent->getTools())->toHaveCount(3);
+    expect($agent->getTools())->toHaveCount(4);
 });
 
 test('it provides skill tools', function (): void {
@@ -44,7 +44,7 @@ test('it provides skill tools', function (): void {
 
     $tools = $agent->getTools();
 
-    expect($tools)->toHaveCount(3);
+    expect($tools)->toHaveCount(4);
 
     $toolNames = array_map(fn(Closure|Tool|string $tool): string => $tool->name(), $tools);
     expect($toolNames)->toContain('list_skills');

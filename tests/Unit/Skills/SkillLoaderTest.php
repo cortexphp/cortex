@@ -49,7 +49,7 @@ test('it can load all skills from a directory', function (): void {
     $skills = $this->loader->loadFromDirectory($this->fixturesPath);
 
     expect($skills)->toBeArray();
-    expect($skills)->toHaveCount(3);
+    expect($skills)->toHaveCount(4);
     expect($skills)->toHaveKey('create-rule');
     expect($skills)->toHaveKey('code-review');
     expect($skills)->toHaveKey('no-frontmatter');
