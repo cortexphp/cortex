@@ -77,10 +77,6 @@ class JsonOutputParser extends AbstractOutputParser
 
     protected function repairJson(string $json): string
     {
-        // Repair objects with just a key and no value defined.
-        // Note: This only works for top level at the moment.
-        $json = preg_replace('/\{(\s*"\w+"\s*:\s*)\{[^}]*?\}\}/', '{$1{}}', $json);
-
         return json_repair(
             json: $json,
             omitEmptyValues: true,

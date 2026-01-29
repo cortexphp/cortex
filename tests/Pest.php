@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 use Saloon\MockConfig;
 use Cortex\Tests\TestCase;
 use Saloon\Http\Faking\MockClient;
@@ -9,7 +10,7 @@ use Saloon\Http\Faking\MockClient;
 MockConfig::setFixturePath('tests/fixtures/sdk');
 
 if (env('CI')) {
-    // MockConfig::throwOnMissingFixtures();
+    MockConfig::throwOnMissingFixtures();
 }
 
 uses(TestCase::class)

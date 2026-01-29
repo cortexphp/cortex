@@ -8,10 +8,7 @@ use Cortex\Skills\Skill;
 use Cortex\Skills\SkillRegistry;
 use Cortex\Exceptions\GenericException;
 
-beforeEach(function (): void {
-    $this->registry = new SkillRegistry();
-    $this->fixturesPath = __DIR__ . '/../../fixtures/skills';
-});
+$fixturesPath = __DIR__ . '/../../fixtures/skills';
 
 test('it can register a skill', function (): void {
     $skill = new Skill(
@@ -20,36 +17,40 @@ test('it can register a skill', function (): void {
         instructions: 'Test instructions',
     );
 
-    $this->registry->register($skill);
+    $registry = new SkillRegistry();
+    $registry->register($skill);
 
-    expect($this->registry->has('test-skill'))->toBeTrue();
-    expect($this->registry->get('test-skill'))->toBe($skill);
+    expect($registry->has('test-skill'))->toBeTrue();
+    expect($registry->get('test-skill'))->toBe($skill);
 });
 
-test('it can register a skill from a file', function (): void {
-    $this->registry->registerFromFile($this->fixturesPath . '/create-rule/SKILL.md');
+test('it can register a skill from a file', function () use ($fixturesPath): void {
+    $registry = new SkillRegistry();
+    $registry->registerFromFile($fixturesPath . '/create-rule/SKILL.md');
 
-    expect($this->registry->has('create-rule'))->toBeTrue();
-    expect($this->registry->get('create-rule')->description)->toBe('Create Cursor rules for persistent AI guidance');
+    expect($registry->has('create-rule'))->toBeTrue();
+    expect($registry->get('create-rule')->description)->toBe('Create Cursor rules for persistent AI guidance');
 });
 
-test('it can register skills from a directory', function (): void {
-    $this->registry->registerFromDirectory($this->fixturesPath);
+test('it can register skills from a directory', function () use ($fixturesPath): void {
+    $registry = new SkillRegistry();
+    $registry->registerFromDirectory($fixturesPath);
 
-    expect($this->registry->count())->toBe(4);
-    expect($this->registry->has('create-rule'))->toBeTrue();
-    expect($this->registry->has('code-review'))->toBeTrue();
-    expect($this->registry->has('no-frontmatter'))->toBeTrue();
+    expect($registry->count())->toBe(4);
+    expect($registry->has('create-rule'))->toBeTrue();
+    expect($registry->has('code-review'))->toBeTrue();
+    expect($registry->has('no-frontmatter'))->toBeTrue();
 });
 
 test('it throws exception when getting non-existent skill', function (): void {
-    $this->registry->get('nonexistent');
+    new SkillRegistry()->get('nonexistent');
 })->throws(GenericException::class, 'Skill not found: nonexistent');
 
-test('it can get all registered skills', function (): void {
-    $this->registry->registerFromDirectory($this->fixturesPath);
+test('it can get all registered skills', function () use ($fixturesPath): void {
+    $registry = new SkillRegistry();
+    $registry->registerFromDirectory($fixturesPath);
 
-    $skills = $this->registry->all();
+    $skills = $registry->all();
 
     expect($skills)->toBeArray();
     expect($skills)->toHaveCount(4);
@@ -58,10 +59,11 @@ test('it can get all registered skills', function (): void {
     expect($skills)->toHaveKey('no-frontmatter');
 });
 
-test('it can get all skill names', function (): void {
-    $this->registry->registerFromDirectory($this->fixturesPath);
+test('it can get all skill names', function () use ($fixturesPath): void {
+    $registry = new SkillRegistry();
+    $registry->registerFromDirectory($fixturesPath);
 
-    $names = $this->registry->names();
+    $names = $registry->names();
 
     expect($names)->toBeArray();
     expect($names)->toContain('create-rule');
@@ -69,46 +71,50 @@ test('it can get all skill names', function (): void {
     expect($names)->toContain('no-frontmatter');
 });
 
-test('it can get summaries of all skills', function (): void {
-    $this->registry->registerFromDirectory($this->fixturesPath);
+test('it can get summaries of all skills', function () use ($fixturesPath): void {
+    $registry = new SkillRegistry();
+    $registry->registerFromDirectory($fixturesPath);
 
-    $summaries = $this->registry->summaries();
+    $summaries = $registry->summaries();
 
     expect($summaries)->toBeArray();
     expect($summaries)->toHaveCount(4);
     expect($summaries[0])->toHaveKeys(['name', 'description', 'path']);
 });
 
-test('it can remove a skill', function (): void {
-    $this->registry->registerFromDirectory($this->fixturesPath);
+test('it can remove a skill', function () use ($fixturesPath): void {
+    $registry = new SkillRegistry();
+    $registry->registerFromDirectory($fixturesPath);
 
-    expect($this->registry->has('create-rule'))->toBeTrue();
+    expect($registry->has('create-rule'))->toBeTrue();
 
-    $this->registry->remove('create-rule');
+    $registry->remove('create-rule');
 
-    expect($this->registry->has('create-rule'))->toBeFalse();
-    expect($this->registry->count())->toBe(3);
+    expect($registry->has('create-rule'))->toBeFalse();
+    expect($registry->count())->toBe(3);
 });
 
-test('it can clear all skills', function (): void {
-    $this->registry->registerFromDirectory($this->fixturesPath);
+test('it can clear all skills', function () use ($fixturesPath): void {
+    $registry = new SkillRegistry();
+    $registry->registerFromDirectory($fixturesPath);
 
-    expect($this->registry->count())->toBe(4);
+    expect($registry->count())->toBe(4);
 
-    $this->registry->clear();
+    $registry->clear();
 
-    expect($this->registry->count())->toBe(0);
+    expect($registry->count())->toBe(0);
 });
 
 test('it supports fluent interface', function (): void {
     $skill1 = new Skill('skill-1', 'Skill 1', 'Instructions 1');
     $skill2 = new Skill('skill-2', 'Skill 2', 'Instructions 2');
 
-    $result = $this->registry
+    $registry = new SkillRegistry();
+    $result = $registry
         ->register($skill1)
         ->register($skill2)
         ->remove('skill-1');
 
-    expect($result)->toBe($this->registry);
-    expect($this->registry->count())->toBe(1);
+    expect($result)->toBe($registry);
+    expect($registry->count())->toBe(1);
 });

@@ -17,7 +17,7 @@
     ],
     "require": {
         "php": "^8.4",
-        "cortexphp/json-repair": "^0.2",
+        "cortexphp/json-repair": "^0.3",
         "cortexphp/json-schema": "^1.0",
         "cortexphp/model-info": "^0.3",
         "illuminate/collections": "^12.0",

@@ -8,24 +8,21 @@ use Cortex\Skills\Skill;
 use Cortex\Skills\SkillLoader;
 use Cortex\Exceptions\GenericException;
 
-beforeEach(function (): void {
-    $this->loader = new SkillLoader();
-    $this->fixturesPath = __DIR__ . '/../../fixtures/skills';
-});
+$fixturesPath = __DIR__ . '/../../fixtures/skills';
 
-test('it can load a skill from a file with frontmatter', function (): void {
-    $skill = $this->loader->load($this->fixturesPath . '/create-rule/SKILL.md');
+test('it can load a skill from a file with frontmatter', function () use ($fixturesPath): void {
+    $skill = new SkillLoader()->load($fixturesPath . '/create-rule/SKILL.md');
 
     expect($skill)->toBeInstanceOf(Skill::class);
     expect($skill->name)->toBe('create-rule');
     expect($skill->description)->toBe('Create Cursor rules for persistent AI guidance');
     expect($skill->instructions)->toContain('# Create Rule Skill');
     expect($skill->instructions)->toContain('When the user wants to create a rule');
-    expect($skill->path)->toBe($this->fixturesPath . '/create-rule/SKILL.md');
+    expect($skill->path)->toBe($fixturesPath . '/create-rule/SKILL.md');
 });
 
-test('it can load skill metadata from frontmatter', function (): void {
-    $skill = $this->loader->load($this->fixturesPath . '/create-rule/SKILL.md');
+test('it can load skill metadata from frontmatter', function () use ($fixturesPath): void {
+    $skill = new SkillLoader()->load($fixturesPath . '/create-rule/SKILL.md');
 
     expect($skill->metadata)->toHaveKey('author');
     expect($skill->metadata)->toHaveKey('version');
@@ -33,8 +30,8 @@ test('it can load skill metadata from frontmatter', function (): void {
     expect($skill->get('version'))->toBe('1.0.0');
 });
 
-test('it infers skill name from directory when frontmatter is missing', function (): void {
-    $skill = $this->loader->load($this->fixturesPath . '/no-frontmatter/SKILL.md');
+test('it infers skill name from directory when frontmatter is missing', function () use ($fixturesPath): void {
+    $skill = new SkillLoader()->load($fixturesPath . '/no-frontmatter/SKILL.md');
 
     expect($skill->name)->toBe('no-frontmatter');
     expect($skill->description)->toBe('');
@@ -42,11 +39,11 @@ test('it infers skill name from directory when frontmatter is missing', function
 });
 
 test('it throws exception when file does not exist', function (): void {
-    $this->loader->load('/nonexistent/path/SKILL.md');
+    new SkillLoader()->load('/nonexistent/path/SKILL.md');
 })->throws(GenericException::class, 'Skill file not found');
 
-test('it can load all skills from a directory', function (): void {
-    $skills = $this->loader->loadFromDirectory($this->fixturesPath);
+test('it can load all skills from a directory', function () use ($fixturesPath): void {
+    $skills = new SkillLoader()->loadFromDirectory($fixturesPath);
 
     expect($skills)->toBeArray();
     expect($skills)->toHaveCount(4);
@@ -56,29 +53,29 @@ test('it can load all skills from a directory', function (): void {
 });
 
 test('it throws exception when directory does not exist', function (): void {
-    $this->loader->loadFromDirectory('/nonexistent/directory');
+    new SkillLoader()->loadFromDirectory('/nonexistent/directory');
 })->throws(GenericException::class, 'Skills directory not found');
 
-test('skill provides content via getContent method', function (): void {
-    $skill = $this->loader->load($this->fixturesPath . '/create-rule/SKILL.md');
+test('skill provides content via getContent method', function () use ($fixturesPath): void {
+    $skill = new SkillLoader()->load($fixturesPath . '/create-rule/SKILL.md');
 
     expect($skill->getContent())->toBe($skill->instructions);
 });
 
-test('skill provides summary for listing', function (): void {
-    $skill = $this->loader->load($this->fixturesPath . '/create-rule/SKILL.md');
+test('skill provides summary for listing', function () use ($fixturesPath): void {
+    $skill = new SkillLoader()->load($fixturesPath . '/create-rule/SKILL.md');
 
     $summary = $skill->toSummary();
 
     expect($summary)->toBe([
         'name' => 'create-rule',
         'description' => 'Create Cursor rules for persistent AI guidance',
-        'path' => $this->fixturesPath . '/create-rule/SKILL.md',
+        'path' => $fixturesPath . '/create-rule/SKILL.md',
     ]);
 });
 
-test('skill get method returns default for missing keys', function (): void {
-    $skill = $this->loader->load($this->fixturesPath . '/create-rule/SKILL.md');
+test('skill get method returns default for missing keys', function () use ($fixturesPath): void {
+    $skill = new SkillLoader()->load($fixturesPath . '/create-rule/SKILL.md');
 
     expect($skill->get('nonexistent'))->toBeNull();
     expect($skill->get('nonexistent', 'default'))->toBe('default');
