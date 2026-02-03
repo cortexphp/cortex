@@ -16,7 +16,7 @@ class UseSkillTool extends AbstractTool
     /**
      * Context key for storing active skills.
      */
-    public const ACTIVE_SKILLS_KEY = 'active_skills';
+    public const string ACTIVE_SKILLS_KEY = 'active_skills';
 
     public function __construct(
         protected SkillRegistry $registry,
