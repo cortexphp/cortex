@@ -37,7 +37,7 @@ class ToolCallCollection extends Collection
             if ($matchingTool === null) {
                 // If we didn't find a matching tool, and there is only one tool and
                 // one tool call, we will assume it's the correct tool.
-                if ($availableTools->containsOneItem() && $this->containsOneItem()) {
+                if ($availableTools->hasSole() && $this->hasSole()) {
                     /** @var \Cortex\LLM\Contracts\Tool $matchingTool */
                     $matchingTool = $availableTools->first();
                 } else {

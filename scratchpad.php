@@ -45,7 +45,7 @@ $prompt = Cortex::prompt([
 ]);
 
 // Get a generic agent builder from the prompt
-$agentBuilder = $prompt->agentBuilder();
+$agentBuilder = $prompt->agent();
 
 $result = $agentBuilder->invoke(input: [
     'country' => 'France',
@@ -67,6 +67,10 @@ $prompt = Prompt::factory()->make('test-prompt');
 $prompt = Prompt::builder()->messages([
     new SystemMessage('You are an expert at geography.'),
     new UserMessage('What is the capital of {country}?'),
+]);
+
+$result = $prompt->agent()->invoke(input: [
+    'country' => 'France',
 ]);
 
 // Uses default llm driver

@@ -449,6 +449,16 @@ abstract class AbstractLLM implements LLM
         return $this->outputParserError;
     }
 
+    public function getStructuredOutputConfig(): ?StructuredOutputConfig
+    {
+        return $this->structuredOutputConfig;
+    }
+
+    public function getStructuredOutputMode(): StructuredOutputMode
+    {
+        return $this->structuredOutputMode;
+    }
+
     /**
      * @return array<\Cortex\ModelInfo\Enums\ModelFeature>
      */

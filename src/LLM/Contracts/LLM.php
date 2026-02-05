@@ -14,6 +14,7 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Data\Messages\MessageCollection;
 
 interface LLM extends Pipeable
@@ -163,6 +164,23 @@ interface LLM extends Pipeable
      * Get the model info for the LLM.
      */
     public function getModelInfo(): ?ModelInfo;
+
+    /**
+     * Get the parameters for the LLM.
+     *
+     * @return array<string, mixed>
+     */
+    public function getParameters(): array;
+
+    /**
+     * Get the structured output config for the LLM.
+     */
+    public function getStructuredOutputConfig(): ?StructuredOutputConfig;
+
+    /**
+     * Get the structured output mode for the LLM.
+     */
+    public function getStructuredOutputMode(): StructuredOutputMode;
 
     /**
      * Set whether the raw provider response should be included in the result, if available.

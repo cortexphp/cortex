@@ -11,11 +11,14 @@ use Illuminate\Support\Collection;
 use Cortex\Prompts\Data\PromptMetadata;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\OutputParsers\JsonOutputParser;
 use Cortex\LLM\Data\Messages\SystemMessage;
+use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
 use Cortex\JsonSchema\Exceptions\SchemaException;
@@ -236,4 +239,86 @@ test('it can call an llm with an output parser', function (): void {
         return $parameters['model'] === 'gpt-4o'
             && $parameters['messages'][0]['content'] === 'Tell me a joke about dogs';
     });
+});
+
+test('it can call an llm with a separate provider and model string', function (): void {
+    $prompt = new ChatPromptTemplate([
+        new UserMessage('Tell me a joke about {topic}'),
+    ]);
+
+    $pipeline = $prompt->llm('anthropic', 'claude-4-5-sonnet-20260219');
+
+    $stages = $pipeline->getStages();
+
+    expect($stages)->toHaveCount(2);
+    expect($stages[0])->toBeInstanceOf(ChatPromptTemplate::class);
+    expect($stages[1])->toBeInstanceOf(AnthropicChat::class);
+
+    /** @var \Cortex\LLM\Contracts\LLM $llm */
+    $llm = $stages[1];
+
+    expect($llm->getModel())->toBe('claude-4-5-sonnet-20260219');
+});
+
+test('it can call an llm with a shortcut string', function (): void {
+    $prompt = new ChatPromptTemplate([
+        new UserMessage('Tell me a joke about {topic}'),
+    ]);
+
+    $pipeline = $prompt->llm('anthropic/claude-4-5-sonnet-20260219');
+
+    $stages = $pipeline->getStages();
+
+    expect($stages)->toHaveCount(2);
+    expect($stages[0])->toBeInstanceOf(ChatPromptTemplate::class);
+    expect($stages[1])->toBeInstanceOf(AnthropicChat::class);
+
+    /** @var \Cortex\LLM\Contracts\LLM $llm */
+    $llm = $stages[1];
+
+    expect($llm->getModel())->toBe('claude-4-5-sonnet-20260219');
+});
+
+test('it can call an llm with from metadata', function (): void {
+    $prompt = new ChatPromptTemplate([
+        new UserMessage('Tell me a joke about {topic}'),
+    ]);
+
+    $prompt->withMetadata(new PromptMetadata(
+        provider: 'anthropic',
+        model: 'claude-4-5-sonnet-20260219',
+        parameters: [
+            'temperature' => 0.5,
+            'max_tokens' => 100,
+        ],
+        structuredOutput: Schema::object()
+            ->properties(
+                Schema::string('setup')->required(),
+                Schema::string('punchline')->required(),
+            ),
+        structuredOutputMode: StructuredOutputMode::Auto,
+    ));
+
+    $pipeline = $prompt->llm();
+
+    $stages = $pipeline->getStages();
+
+    expect($stages)->toHaveCount(2);
+    expect($stages[0])->toBeInstanceOf(ChatPromptTemplate::class);
+    expect($stages[1])->toBeInstanceOf(AnthropicChat::class);
+
+    /** @var \Cortex\LLM\Contracts\LLM $llm */
+    $llm = $stages[1];
+
+    expect($llm->getModel())->toBe('claude-4-5-sonnet-20260219');
+    expect($llm->getParameters())->toBe([
+        'temperature' => 0.5,
+        'max_tokens' => 100,
+    ]);
+
+    $structuredOutputConfig = $llm->getStructuredOutputConfig();
+
+    expect($structuredOutputConfig)->toBeInstanceOf(StructuredOutputConfig::class);
+    expect($structuredOutputConfig->schema)->toBeInstanceOf(ObjectSchema::class);
+    expect($structuredOutputConfig->schema->getPropertyKeys())->toBe(['setup', 'punchline']);
 });

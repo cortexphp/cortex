@@ -29,7 +29,7 @@ class JsonOutputToolsParser extends AbstractOutputParser
             throw OutputParserException::failed('Invalid input. Expected a message with tool calls.');
         }
 
-        if ($this->singleToolCall && $output->message->toolCalls->containsOneItem()) {
+        if ($this->singleToolCall && $output->message->toolCalls->hasSole()) {
             return $output->message->toolCalls->first()->function->arguments;
         }
 

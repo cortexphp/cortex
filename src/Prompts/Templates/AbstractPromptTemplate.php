@@ -7,6 +7,7 @@ namespace Cortex\Prompts\Templates;
 use Closure;
 use Cortex\Pipeline;
 use Cortex\Facades\LLM;
+use Cortex\Support\Utils;
 use Cortex\JsonSchema\Schema;
 use Cortex\Contracts\Pipeable;
 use Cortex\Pipeline\RuntimeConfig;
@@ -37,7 +38,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
 
         // If there is only one variable, and the input is a string,
         // we can assume the user is passing the value directly.
-        if (is_string($payload) && $variables->containsOneItem()) {
+        if (is_string($payload) && $variables->hasSole()) {
             return $next($this->format([
                 $variables->first() => $payload,
             ]), $config);
@@ -79,17 +80,7 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
             throw new PromptException('No LLM provider or metadata provided.');
         }
 
-        if ($provider instanceof LLMContract) {
-            $llm = $provider;
-        } elseif ($provider === null) {
-            if (is_string($this->metadata?->provider)) {
-                $llm = LLM::provider($this->metadata->provider);
-            } else {
-                $llm = $this->metadata->provider;
-            }
-        } else {
-            $llm = LLM::provider($provider);
-        }
+        $llm = Utils::llm($provider ?? $this->metadata?->provider);
 
         if (is_string($model)) {
             $llm->withModel($model);
@@ -126,6 +117,13 @@ abstract class AbstractPromptTemplate implements PromptTemplate, Pipeable
         }
 
         return $this->pipe($llm);
+    }
+
+    public function withMetadata(PromptMetadata $metadata): self
+    {
+        $this->metadata = $metadata;
+
+        return $this;
     }
 
     public function withCompiler(PromptCompiler $compiler): self

@@ -108,7 +108,7 @@ class ChatPromptTemplate extends AbstractPromptTemplate
     /**
      * Convenience method to build a generic agent builder from the prompt template.
      */
-    public function agentBuilder(): GenericAgentBuilder
+    public function agent(): GenericAgentBuilder
     {
         return new GenericAgentBuilder()->withPrompt($this);
     }

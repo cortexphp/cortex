@@ -44,7 +44,7 @@ class ChatPromptBuilder implements PromptBuilder
     /**
      * Convenience method to build a generic agent builder from the chat prompt builder.
      */
-    public function agentBuilder(): GenericAgentBuilder
+    public function agent(): GenericAgentBuilder
     {
         return new GenericAgentBuilder()->withPrompt($this);
     }
