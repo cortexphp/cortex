@@ -14,4 +14,18 @@ readonly class AgentStart implements AgentEvent
         public Agent $agent,
         public ?RuntimeConfig $config = null,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'agent.start';
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'run_id' => $this->config?->runId,
+            'thread_id' => $this->config?->threadId,
+            'agent' => $this->agent->getId(),
+        ];
+    }
 }

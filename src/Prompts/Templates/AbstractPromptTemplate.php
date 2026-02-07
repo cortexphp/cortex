@@ -6,7 +6,6 @@ namespace Cortex\Prompts\Templates;
 
 use Closure;
 use Cortex\Pipeline;
-use Cortex\Facades\LLM;
 use Cortex\Support\Utils;
 use Cortex\JsonSchema\Schema;
 use Cortex\Contracts\Pipeable;

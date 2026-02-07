@@ -6,7 +6,7 @@ namespace Cortex\Events\Contracts;
 
 use Cortex\Pipeline;
 
-interface PipelineEvent
+interface PipelineEvent extends CortexEvent
 {
     public Pipeline $pipeline { get; }
 }

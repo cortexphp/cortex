@@ -8,6 +8,13 @@
 /README.md export-ignore
 /testbench.yaml export-ignore
 /ecs.php export-ignore
+/rector.php export-ignore
 /tests export-ignore
 /phpstan.neon export-ignore
 /workbench export-ignore
+/scratchpad.php export-ignore
+/phpstan.dist.neon export-ignore
+/package.json export-ignore
+/vite.config.ts export-ignore
+/tsconfig.json export-ignore
+/eslint.config.js export-ignore

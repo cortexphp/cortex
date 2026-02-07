@@ -6,6 +6,7 @@ namespace Cortex\Support\Traits;
 
 use Closure;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Cortex\Support\Events\InternalEventDispatcher;
 
 trait DispatchesEvents
 {
@@ -51,6 +52,9 @@ trait DispatchesEvents
                 }
             }
         }
+
+        // Dispatch to internal subscribers
+        InternalEventDispatcher::instance()->dispatch($event);
 
         // Then dispatch to global dispatcher
         if ($dispatchToGlobalDispatcher) {

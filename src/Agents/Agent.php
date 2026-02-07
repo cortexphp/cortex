@@ -39,7 +39,6 @@ use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Agents\Stages\HandleToolCalls;
-use Cortex\Agents\Stages\TrackAgentStart;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Enums\StructuredOutputMode;
@@ -416,15 +415,10 @@ class Agent implements Pipeable
 
     protected function buildPipeline(): Pipeline
     {
-        $tools = Utils::toToolCollection($this->getTools());
         $executionStages = $this->executionStages();
+        $tools = Utils::toToolCollection($this->getTools());
 
-        $pipeline = new Pipeline(
-            new TrackAgentStart($this),
-            ...$executionStages,
-        );
-
-        return $pipeline->when(
+        return new Pipeline(...$executionStages)->when(
             $tools->isNotEmpty(),
             fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
                 new HandleToolCalls($tools, $this->memory, $executionStages, $this->maxSteps),
@@ -509,19 +503,42 @@ class Agent implements Pipeable
         $result = $this->pipeline
             ->enableStreaming($streaming)
             ->onStart(function (PipelineStart $event): void {
+                $event->config->pushChunkWhenStreaming(
+                    new ChatGenerationChunk(
+                        ChunkType::RunStart,
+                        metadata: [
+                            'run_id' => $event->config->runId,
+                            'thread_id' => $event->config->threadId,
+                        ],
+                    ),
+                    fn() => $this->dispatchEvent(new AgentStart($this, $event->config)),
+                );
                 $this->withRuntimeConfig($event->config);
             })
             ->onEnd(function (PipelineEnd $event): void {
                 $this->withRuntimeConfig($event->config);
                 $event->config->pushChunkWhenStreaming(
-                    new ChatGenerationChunk(ChunkType::RunEnd),
+                    new ChatGenerationChunk(
+                        ChunkType::RunEnd,
+                        metadata: [
+                            'run_id' => $event->config->runId,
+                            'thread_id' => $event->config->threadId,
+                        ],
+                    ),
                     fn() => $this->dispatchEvent(new AgentEnd($this, $event->config)),
                 );
             })
             ->onError(function (PipelineError $event): void {
                 $this->withRuntimeConfig($event->config);
                 $event->config->pushChunkWhenStreaming(
-                    new ChatGenerationChunk(ChunkType::Error, exception: $event->exception),
+                    new ChatGenerationChunk(
+                        ChunkType::Error,
+                        exception: $event->exception,
+                        metadata: [
+                            'run_id' => $event->config->runId,
+                            'thread_id' => $event->config->threadId,
+                        ],
+                    ),
                     fn() => $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config)),
                 );
             })

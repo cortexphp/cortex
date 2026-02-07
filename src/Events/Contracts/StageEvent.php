@@ -8,7 +8,7 @@ use Closure;
 use Cortex\Pipeline;
 use Cortex\Contracts\Pipeable;
 
-interface StageEvent
+interface StageEvent extends CortexEvent
 {
     public Pipeline $pipeline { get; }
 

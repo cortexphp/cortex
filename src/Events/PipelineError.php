@@ -17,4 +17,14 @@ readonly class PipelineError implements PipelineEvent
         public RuntimeConfig $config,
         public Throwable $exception,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'pipeline.error';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

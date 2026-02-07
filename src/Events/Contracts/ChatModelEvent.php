@@ -6,7 +6,7 @@ namespace Cortex\Events\Contracts;
 
 use Cortex\LLM\Contracts\LLM;
 
-interface ChatModelEvent
+interface ChatModelEvent extends CortexEvent
 {
     public LLM $llm { get; }
 }

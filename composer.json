@@ -40,6 +40,7 @@
         "laravel/wayfinder": "^0.1.13",
         "league/event": "^3.0",
         "mockery/mockery": "^1.6",
+        "monolog/monolog": "^3.10",
         "orchestra/testbench": "^10.6",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-type-coverage": "^4.0",

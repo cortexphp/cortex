@@ -6,7 +6,7 @@ namespace Cortex\Events\Contracts;
 
 use Cortex\Agents\Agent;
 
-interface AgentEvent
+interface AgentEvent extends CortexEvent
 {
     public Agent $agent { get; }
 }

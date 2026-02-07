@@ -80,8 +80,17 @@ class CortexServiceProvider extends ServiceProvider
 
         $translationAgent = new Agent(
             id: 'translation_agent',
-            prompt: 'Translate the following text from to {target_language}: {input}',
-            llm: 'lmstudio/openai/gpt-oss-20b',
+            prompt: Cortex::prompt([
+                new UserMessage(
+                    <<<PROMPT
+                    You are a professional {source_language} ({source_code}) to {target_language} ({target_code}) translator. Your goal is to accurately convey the meaning and nuances of the original {source_language} text while adhering to {target_language} grammar, vocabulary, and cultural sensitivities.
+                    Produce only the {target_language} translation, without any additional explanations or commentary. Please translate the following {source_language} text into {target_language}:
+
+                    {input}
+                    PROMPT,
+                ),
+            ]),
+            llm: 'lmstudio/translategemma-4b-it',
         );
 
         $storyTopicGenerator = new Agent(
@@ -119,7 +128,7 @@ class CortexServiceProvider extends ServiceProvider
             llm: 'lmstudio/openai/gpt-oss-20b',
             tools: [
                 $translationAgent->asTool('translate', 'Translate text from one language to another.'),
-                $storyIdeaGenerator->asTool('generate_story_idea', 'Generate a story idea about a given topic.'),
+                // $storyIdeaGenerator->asTool('generate_story_idea', 'Generate a story idea about a given topic.'),
             ],
         ));
 

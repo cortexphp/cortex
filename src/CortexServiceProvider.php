@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Cortex;
 
 use Throwable;
+use Monolog\Logger;
 use Cortex\LLM\LLMManager;
 use Cortex\Agents\Registry;
 use Cortex\Console\AgentChat;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Mcp\McpServerManager;
+use Monolog\Handler\StreamHandler;
+use Monolog\Formatter\LineFormatter;
 use Illuminate\Support\Facades\Blade;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
@@ -18,7 +21,9 @@ use Cortex\Prompts\PromptFactoryManager;
 use Cortex\Embeddings\Contracts\Embeddings;
 use Cortex\Prompts\Contracts\PromptFactory;
 use Illuminate\Contracts\Container\Container;
+use Cortex\Support\Events\InternalEventDispatcher;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Cortex\Support\Events\Subscribers\LoggingSubscriber;
 
 class CortexServiceProvider extends PackageServiceProvider
 {
@@ -48,6 +53,8 @@ class CortexServiceProvider extends PackageServiceProvider
         }
 
         $this->registerBladeDirectives();
+
+        $this->setupLogging();
     }
 
     protected function registerBladeDirectives(): void
@@ -147,5 +154,21 @@ class CortexServiceProvider extends PackageServiceProvider
     {
         $this->app->singleton('cortex.agent_registry', fn(Container $app): Registry => new Registry());
         $this->app->alias('cortex.agent_registry', Registry::class);
+    }
+
+    protected function setupLogging(): void
+    {
+        if ($this->app->runningUnitTests()) {
+            return;
+        }
+
+        // TODO: This will be configurable.
+        $logger = new Logger('cortex');
+        $handler = new StreamHandler('php://stdout');
+        $handler->setFormatter(new LineFormatter());
+
+        $logger->pushHandler($handler);
+
+        InternalEventDispatcher::instance()->subscribe(new LoggingSubscriber($logger));
     }
 }

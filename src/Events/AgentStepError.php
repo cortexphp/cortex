@@ -16,4 +16,18 @@ readonly class AgentStepError implements AgentEvent
         public Throwable $exception,
         public ?RuntimeConfig $config = null,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'agent.step_error';
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'run_id' => $this->config?->runId,
+            'thread_id' => $this->config?->threadId,
+            'agent' => $this->agent->getId(),
+        ];
+    }
 }
