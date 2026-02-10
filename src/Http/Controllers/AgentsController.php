@@ -101,8 +101,11 @@ class AgentsController extends Controller
                 ),
             );
 
+            /** @var StreamingProtocol $defaultProtocol */
+            $defaultProtocol = config('cortex.default_streaming_protocol') ?? StreamingProtocol::Vercel;
+
             return $result->streamResponse(
-                $request->enum('protocol', StreamingProtocol::class, config('cortex.default_streaming_protocol')),
+                $request->enum('protocol', StreamingProtocol::class, $defaultProtocol),
             );
         } catch (Throwable $e) {
             dd($e);

@@ -159,7 +159,8 @@ class CortexServiceProvider extends ServiceProvider
             name: 'Thinking Assistant',
             description: 'A helpful assistant that can think and reason about the user\'s question.',
             prompt: 'You are a helpful assistant.',
-            llm: Cortex::llm('anthropic/claude-3-7-sonnet-20250219')
+            // llm: Cortex::llm('anthropic/claude-3-7-sonnet-20250219')
+            llm: Cortex::llm('lmstudio/openai/gpt-oss-20b')
                 ->withMaxTokens(2048)
                 ->withParameters([
                     'thinking' => [

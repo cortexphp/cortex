@@ -7,420 +7,512 @@ namespace Cortex\LLM\Drivers\OpenAI\Responses\Concerns;
 use Generator;
 use JsonException;
 use DateTimeImmutable;
+use Cortex\LLM\Data\Usage;
 use Cortex\LLM\Data\ToolCall;
 use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
-use OpenAI\Responses\StreamResponse;
 use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ResponseMetadata;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
+use Cortex\SDK\OpenAI\Contracts\StreamEvent;
 use Cortex\LLM\Data\Messages\AssistantMessage;
-use OpenAI\Responses\Responses\CreateResponse;
 use Cortex\LLM\Data\Messages\Content\TextContent;
-use OpenAI\Responses\Responses\Output\OutputMessage;
-use OpenAI\Responses\Responses\Streaming\OutputItem;
+use Cortex\SDK\OpenAI\Data\Responses\ResponseStream;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
-use OpenAI\Responses\Responses\Output\OutputReasoning;
-use OpenAI\Responses\Responses\Streaming\OutputTextDelta;
-use OpenAI\Responses\Responses\Streaming\ReasoningTextDelta;
-use OpenAI\Responses\Responses\Output\OutputFunctionToolCall;
-use OpenAI\Responses\Responses\Streaming\ReasoningSummaryTextDelta;
-use OpenAI\Responses\Responses\Streaming\FunctionCallArgumentsDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\Error;
+use Cortex\SDK\OpenAI\Data\Responses\OutputItems\MessageOutputItem;
+use Cortex\SDK\OpenAI\Data\Responses\OutputItems\ReasoningOutputItem;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFailed;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseQueued;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCreated;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseIncomplete;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseRefusalDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseRefusalDelta;
+use Cortex\SDK\OpenAI\Data\Responses\OutputItems\FunctionToolCallOutputItem;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpCallFailed;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputItemAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseContentPartAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpCallCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpCallInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningTextDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpListToolsFailed;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningTextDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpCallArgumentsDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpCallArgumentsDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpListToolsCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseMcpListToolsInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseWebSearchCallCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseWebSearchCallSearching;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFileSearchCallCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFileSearchCallSearching;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseWebSearchCallInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFileSearchCallInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningContentPartDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryPartDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryTextDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseOutputTextAnnotationAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningContentPartAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryPartAdded;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseReasoningSummaryTextDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseFunctionCallArgumentsDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCodeInterpreterCallCodeDone;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCodeInterpreterCallCodeDelta;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCodeInterpreterCallCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCodeInterpreterCallExecuting;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseImageGenerationCallCompleted;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCodeInterpreterCallInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseImageGenerationCallGenerating;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseImageGenerationCallInProgress;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseCodeInterpreterCallInterpreting;
+use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseImageGenerationCallPartialImage;
 
 /** @mixin \Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses */
 trait MapsStreamResponse
 {
-    /**
-     * Map a streaming response to a ChatStreamResult.
-     *
-     * @param StreamResponse<\OpenAI\Responses\Responses\CreateStreamedResponse> $response
-     *
-     * @return \Cortex\LLM\Data\ChatStreamResult<\Cortex\LLM\Data\ChatGenerationChunk>
-     */
-    protected function mapStreamResponse(StreamResponse $response): ChatStreamResult
+    protected function mapStreamResponse(ResponseStream $response): ChatStreamResult
     {
         return new ChatStreamResult(function () use ($response): Generator {
-            $contentSoFar = [];
-            $currentTextContent = null;
-            $currentReasoningContent = [];
-            $toolCallsSoFar = [];
-            $reasoningSoFar = [];
-            $reasoningTextSoFar = [];
-            $responseId = null;
-            $responseModel = null;
-            $responseCreatedAt = null;
-            $responseUsage = null;
-            $responseStatus = null;
-            $messageId = null;
-            $chatGenerationChunk = null;
-            $isNewToolCall = false;
+            $this->resetStreamState();
 
             yield from $this->streamBuffer?->drain() ?? [];
 
-            /** @var \OpenAI\Responses\Responses\CreateStreamedResponse $streamChunk */
-            foreach ($response as $streamChunk) {
+            $chatGenerationChunk = null;
+            $messageId = null;
+
+            foreach ($response as $event) {
                 yield from $this->streamBuffer?->drain() ?? [];
-                $event = $streamChunk->event;
-                $data = $streamChunk->response;
 
-                // Track response-level metadata
-                if ($data instanceof CreateResponse) {
-                    $responseId = $data->id;
-                    $responseModel = $data->model;
-                    $responseCreatedAt = $data->createdAt;
-                    $responseStatus = $data->status;
+                $this->processStreamEvent($event);
 
-                    if ($data->usage !== null) {
-                        $responseUsage = $this->mapUsage($data->usage);
-                    }
+                $chunkType = $this->mapChunkType($event);
 
-                    // Extract tool calls from the completed response if present
-                    // This ensures tool calls are included in the final chunk
-                    foreach ($data->output as $outputItem) {
-                        if ($outputItem instanceof OutputFunctionToolCall) {
-                            $toolCallsSoFar[$outputItem->id] = [
-                                'id' => $outputItem->id,
-                                'function' => [
-                                    'name' => $outputItem->name,
-                                    'arguments' => $outputItem->arguments ?? '',
-                                ],
-                            ];
-
-                            // If we have tool calls but no message ID yet, use the response ID as fallback
-                            if ($messageId === null) {
-                                $messageId = $responseId;
-                            }
-                        }
-                    }
+                if ($chunkType === null) {
+                    continue;
                 }
 
-                // Handle output items (message, tool calls, reasoning)
-                if ($data instanceof OutputItem) {
-                    $item = $data->item;
+                $messageId = $this->extractMessageId($event, $messageId);
 
-                    // Track message ID when we encounter a message item
-                    if ($item instanceof OutputMessage) {
-                        $messageId = $item->id;
-                    }
-
-                    // Track function tool calls - this indicates tool call start
-                    if ($item instanceof OutputFunctionToolCall) {
-                        $isNewToolCall = ! isset($toolCallsSoFar[$item->id]);
-                        $toolCallsSoFar[$item->id] = [
-                            'id' => $item->id,
-                            'function' => [
-                                'name' => $item->name,
-                                'arguments' => $item->arguments ?? '',
-                            ],
-                        ];
-
-                        // If we have tool calls but no message ID yet, use the response ID as fallback
-                        // This handles cases where Responses API returns only tool calls without a message item
-                        if ($messageId === null && $responseId !== null) {
-                            $messageId = $responseId;
-                        }
-                    }
-
-                    // Track reasoning blocks
-                    if ($item instanceof OutputReasoning) {
-                        $reasoningSoFar[$item->id] = [
-                            'id' => $item->id,
-                            'summary' => '',
-                        ];
-
-                        // Initialize ReasoningContent object
-                        if (! isset($currentReasoningContent[$item->id])) {
-                            $currentReasoningContent[$item->id] = new ReasoningContent('');
-                        }
-                    }
-                }
-
-                // Handle text deltas
-                $currentDelta = null;
-
-                if ($data instanceof OutputTextDelta) {
-                    $currentDelta = $data->delta;
-
-                    if ($currentTextContent === null) {
-                        $currentTextContent = new TextContent($currentDelta);
-                    } else {
-                        $currentTextContent = $currentTextContent->append($currentDelta);
-                    }
-                }
-
-                // Handle function call arguments deltas
-                if ($data instanceof FunctionCallArgumentsDelta) {
-                    $itemId = $data->itemId;
-
-                    if (isset($toolCallsSoFar[$itemId])) {
-                        $toolCallsSoFar[$itemId]['function']['arguments'] .= $data->delta;
-                    }
-                }
-
-                // Handle reasoning summary text deltas
-                if ($data instanceof ReasoningSummaryTextDelta) {
-                    $itemId = $data->itemId;
-
-                    if (isset($reasoningSoFar[$itemId])) {
-                        $reasoningSoFar[$itemId]['summary'] .= $data->delta;
-                    }
-                }
-
-                // Handle reasoning text deltas (full reasoning content, not just summary)
-                if ($data instanceof ReasoningTextDelta) {
-                    $itemId = $data->itemId;
-
-                    if (! isset($reasoningTextSoFar[$itemId])) {
-                        $reasoningTextSoFar[$itemId] = '';
-                    }
-
-                    $reasoningTextSoFar[$itemId] .= $data->delta;
-
-                    // Update or create ReasoningContent object
-                    if (! isset($currentReasoningContent[$itemId])) {
-                        $reasoningId = $reasoningSoFar[$itemId]['id'] ?? $itemId;
-                        $currentReasoningContent[$itemId] = new ReasoningContent(
-                            reasoning: $reasoningTextSoFar[$itemId],
-                            metadata: [
-                                'id' => $reasoningId,
-                            ],
-                        );
-                    } else {
-                        $currentReasoningContent[$itemId] = $currentReasoningContent[$itemId]->append($data->delta);
-                    }
-                }
-
-                // Build accumulated tool calls
-                $accumulatedToolCalls = null;
-
-                if ($toolCallsSoFar !== []) {
-                    $accumulatedToolCalls = new ToolCallCollection(
-                        collect($toolCallsSoFar)
-                            ->map(function (array $toolCall): ToolCall {
-                                try {
-                                    $arguments = json_decode($toolCall['function']['arguments'], true, 512, JSON_THROW_ON_ERROR);
-                                } catch (JsonException) {
-                                    $arguments = [];
-                                }
-
-                                return new ToolCall(
-                                    $toolCall['id'],
-                                    new FunctionCall(
-                                        $toolCall['function']['name'],
-                                        $arguments,
-                                        $toolCall['function']['arguments'],
-                                    ),
-                                );
-                            })
-                            ->values()
-                            ->all(),
-                    );
-                }
-
-                // Determine finish reason
-                $finishReason = $this->mapFinishReason($responseStatus);
-                $isFinal = in_array($event, [
-                    'response.completed',
-                    'response.failed',
-                    'response.incomplete',
-                ], true);
-
-                // Build current contentSoFar array including partial content being built
-                // Clone content objects to avoid mutating references in previous chunks
-                $currentContentSoFar = [...$contentSoFar];
-
-                if ($currentTextContent !== null) {
-                    $currentContentSoFar[] = new TextContent($currentTextContent->text);
-                }
-
-                foreach ($currentReasoningContent as $reasoningContent) {
-                    $currentContentSoFar[] = new ReasoningContent(
-                        reasoning: $reasoningContent->reasoning,
-                        metadata: $reasoningContent->metadata,
-                    );
-                }
-
-                // Finalize content when response is complete
-                if ($isFinal) {
-                    if ($currentTextContent !== null) {
-                        $contentSoFar[] = $currentTextContent;
-                        $currentTextContent = null;
-                    }
-
-                    foreach ($currentReasoningContent as $reasoningContent) {
-                        $contentSoFar[] = $reasoningContent;
-                    }
-
-                    $currentReasoningContent = [];
-                }
-
-                // Determine chunk type
-                // For output_item.added events, check if it's a new tool call to determine chunk type
-                $contentSoFarString = $currentTextContent?->text ?? ''; // @phpstan-ignore nullsafe.neverNull
-                $chunkType = $this->resolveResponsesChunkType(
-                    $event,
-                    $currentDelta,
-                    $contentSoFarString,
-                    $finishReason,
-                    $event === 'response.output_item.added' && $isNewToolCall && $data instanceof OutputItem && $data->item instanceof OutputFunctionToolCall,
+                $chatGenerationChunk = $this->applyOutputParserIfApplicable(
+                    $this->buildChunk($event, $chunkType, $messageId),
                 );
-
-                /** @var array<string, mixed>|null $rawChunk */
-                $rawChunk = $this->includeRaw
-                    ? $streamChunk->toArray()
-                    : null;
-
-                // Determine content for message - use delta for text deltas, null otherwise (matching Chat API pattern)
-                // The accumulated content is tracked in contentSoFar, not in message->content
-                $messageContent = $data instanceof OutputTextDelta ? $currentDelta : null;
-
-                $chatGenerationChunk = new ChatGenerationChunk(
-                    type: $chunkType,
-                    id: $responseId,
-                    message: new AssistantMessage(
-                        content: $messageContent,
-                        toolCalls: $accumulatedToolCalls,
-                        metadata: new ResponseMetadata(
-                            id: $responseId,
-                            model: $responseModel ?? $this->model,
-                            provider: $this->modelProvider,
-                            finishReason: $finishReason,
-                            usage: $responseUsage,
-                        ),
-                        id: $messageId,
-                    ),
-                    createdAt: $responseCreatedAt !== null
-                        ? DateTimeImmutable::createFromFormat('U', (string) $responseCreatedAt)
-                        : new DateTimeImmutable(),
-                    finishReason: $finishReason,
-                    usage: $responseUsage,
-                    contentSoFar: $currentContentSoFar,
-                    isFinal: $isFinal,
-                    rawChunk: $rawChunk,
-                );
-
-                $chatGenerationChunk = $this->applyOutputParserIfApplicable($chatGenerationChunk);
 
                 $this->dispatchEvent(new ChatModelStream($this, $chatGenerationChunk));
 
                 yield $chatGenerationChunk;
-
-                // Reset tool call flag after processing
-                $isNewToolCall = false;
             }
 
             yield from $this->streamBuffer?->drain() ?? [];
 
-            $this->dispatchEvent(new ChatModelStreamEnd($this, $chatGenerationChunk));
+            if ($chatGenerationChunk !== null) {
+                $this->dispatchEvent(new ChatModelStreamEnd($this, $chatGenerationChunk));
+            }
         });
     }
 
     /**
-     * Resolve the chunk type based on OpenAI Responses API streaming events.
-     *
-     * The Responses API uses structured event types that make chunk type detection
-     * more straightforward than raw delta analysis. This method maps event types
-     * to the appropriate ChunkType enum values.
+     * @var array<int, TextContent|ReasoningContent>
      */
-    protected function resolveResponsesChunkType(
-        string $event,
-        ?string $currentDelta,
-        string $contentSoFar,
-        ?FinishReason $finishReason,
-        bool $isNewToolCall = false,
-    ): ChunkType {
-        // Handle error events
-        if ($event === 'error') {
-            return ChunkType::Error;
+    private array $completedContent = [];
+
+    private ?TextContent $pendingTextContent = null;
+
+    /**
+     * @var array<string, ReasoningContent>
+     */
+    private array $pendingReasoningContent = [];
+
+    /**
+     * @var array<string, array{id: string, name: string, arguments: string}>
+     */
+    private array $toolCallsSoFar = [];
+
+    /**
+     * @var array<string, array{id: string, summary: string}>
+     */
+    private array $reasoningSoFar = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private array $reasoningTextSoFar = [];
+
+    private ?string $responseId = null;
+
+    private ?string $responseModel = null;
+
+    private ?int $responseCreatedAt = null;
+
+    private ?Usage $responseUsage = null;
+
+    private ?string $responseStatus = null;
+
+    private bool $isNewToolCall = false;
+
+    private function resetStreamState(): void
+    {
+        $this->completedContent = [];
+        $this->pendingTextContent = null;
+        $this->pendingReasoningContent = [];
+        $this->toolCallsSoFar = [];
+        $this->reasoningSoFar = [];
+        $this->reasoningTextSoFar = [];
+        $this->responseId = null;
+        $this->responseModel = null;
+        $this->responseCreatedAt = null;
+        $this->responseUsage = null;
+        $this->responseStatus = null;
+        $this->isNewToolCall = false;
+    }
+
+    private function processStreamEvent(StreamEvent $event): void
+    {
+        $this->trackResponseMetadata($event);
+        $this->handleOutputItemEvents($event);
+        $this->handleTextDelta($event);
+        $this->handleFunctionCallArgumentsDelta($event);
+        $this->handleReasoningSummaryTextDelta($event);
+        $this->handleReasoningTextDelta($event);
+        $this->handleTerminalEvent($event);
+    }
+
+    private function trackResponseMetadata(StreamEvent $event): void
+    {
+        $response = match (true) {
+            $event instanceof ResponseCreated,
+            $event instanceof ResponseInProgress,
+            $event instanceof ResponseQueued,
+            $event instanceof ResponseCompleted,
+            $event instanceof ResponseFailed,
+            $event instanceof ResponseIncomplete => $event->response,
+            default => null,
+        };
+
+        if ($response === null) {
+            return;
         }
 
-        // Final chunks based on response status
-        if ($finishReason !== null) {
-            return match ($finishReason) {
-                FinishReason::ToolCalls => ChunkType::ToolInputEnd,
-                default => ChunkType::MessageEnd,
-            };
+        $this->responseId = $response->id;
+        $this->responseModel = $response->model;
+        $this->responseCreatedAt = (int) $response->createdAt->format('U');
+        $this->responseStatus = $response->status;
+
+        if ($response->usage->totalTokens > 0) {
+            $this->responseUsage = $this->mapUsage($response->usage);
         }
 
-        // Map event types to chunk types
-        return match ($event) {
-            // Response lifecycle events
-            'response.created' => ChunkType::MessageStart,
-            'response.in_progress' => ChunkType::MessageStart,
-            'response.completed', 'response.failed', 'response.incomplete' => ChunkType::MessageEnd,
+        foreach ($response->output as $outputItem) {
+            if ($outputItem instanceof FunctionToolCallOutputItem) {
+                $this->toolCallsSoFar[$outputItem->id] = [
+                    'id' => $outputItem->id,
+                    'name' => $outputItem->name,
+                    'arguments' => $outputItem->arguments,
+                ];
+            }
+        }
+    }
 
-            // Output item events
-            // When a function call is added, it's the start of tool input
-            'response.output_item.added' => $isNewToolCall ? ChunkType::ToolInputStart : ChunkType::MessageStart,
-            'response.output_item.done' => ChunkType::MessageEnd,
+    private function handleOutputItemEvents(StreamEvent $event): void
+    {
+        if (! $event instanceof ResponseOutputItemAdded) {
+            return;
+        }
 
-            // Content part events
-            'response.content_part.added' => ChunkType::TextStart,
-            'response.content_part.done' => ChunkType::TextEnd,
+        $item = $event->item;
 
-            // Text delta events
-            'response.output_text.delta' => $contentSoFar === $currentDelta ? ChunkType::TextStart : ChunkType::TextDelta,
-            'response.output_text.done' => ChunkType::TextEnd,
-            'response.output_text.annotation.added' => ChunkType::TextDelta, // Annotation is part of text
+        if ($item instanceof FunctionToolCallOutputItem) {
+            $this->isNewToolCall = ! isset($this->toolCallsSoFar[$item->id]);
+            $this->toolCallsSoFar[$item->id] = [
+                'id' => $item->id,
+                'name' => $item->name,
+                'arguments' => $item->arguments ?? '',
+            ];
+        }
 
-            // Tool call events
-            'response.function_call_arguments.delta' => ChunkType::ToolInputDelta,
-            'response.function_call_arguments.done' => ChunkType::ToolInputEnd,
+        if ($item instanceof ReasoningOutputItem) {
+            $this->reasoningSoFar[$item->id] = [
+                'id' => $item->id,
+                'summary' => '',
+            ];
+            $this->pendingReasoningContent[$item->id] ??= new ReasoningContent('');
+        }
+    }
 
-            // Reasoning events - summary
-            'response.reasoning_summary_part.added' => ChunkType::ReasoningStart,
-            'response.reasoning_summary_part.done' => ChunkType::ReasoningEnd,
-            'response.reasoning_summary_text.delta' => ChunkType::ReasoningDelta,
-            'response.reasoning_summary_text.done' => ChunkType::ReasoningEnd,
+    private function handleTextDelta(StreamEvent $event): void
+    {
+        if (! $event instanceof ResponseOutputTextDelta) {
+            return;
+        }
 
-            // Reasoning events - full text
-            'response.reasoning_text.delta' => ChunkType::ReasoningDelta,
-            'response.reasoning_text.done' => ChunkType::ReasoningEnd,
+        if ($this->pendingTextContent === null) {
+            $this->pendingTextContent = new TextContent($event->delta);
+        } else {
+            $this->pendingTextContent = $this->pendingTextContent->append($event->delta);
+        }
+    }
 
-            // Refusal events
-            'response.refusal.delta' => ChunkType::TextDelta,
-            'response.refusal.done' => ChunkType::MessageEnd,
+    private function handleFunctionCallArgumentsDelta(StreamEvent $event): void
+    {
+        if (! $event instanceof ResponseFunctionCallArgumentsDelta) {
+            return;
+        }
 
-            // Tool-specific events (file search, web search, code interpreter, etc.)
-            // These are treated as tool calls, map to appropriate chunk types
-            'response.file_search_call.in_progress',
-            'response.file_search_call.searching' => ChunkType::ToolInputDelta,
-            'response.file_search_call.completed' => ChunkType::ToolInputEnd,
+        if (isset($this->toolCallsSoFar[$event->itemId])) {
+            $this->toolCallsSoFar[$event->itemId]['arguments'] .= $event->delta;
+        }
+    }
 
-            'response.web_search_call.in_progress',
-            'response.web_search_call.searching' => ChunkType::ToolInputDelta,
-            'response.web_search_call.completed' => ChunkType::ToolInputEnd,
+    private function handleReasoningSummaryTextDelta(StreamEvent $event): void
+    {
+        if (! $event instanceof ResponseReasoningSummaryTextDelta) {
+            return;
+        }
 
-            'response.code_interpreter_call.in_progress',
-            'response.code_interpreter_call.running',
-            'response.code_interpreter_call.interpreting' => ChunkType::ToolInputDelta,
-            'response.code_interpreter_call.completed' => ChunkType::ToolInputEnd,
-            'response.code_interpreter_call_code.delta' => ChunkType::ToolInputDelta,
-            'response.code_interpreter_call_code.done' => ChunkType::ToolInputEnd,
+        if (isset($this->reasoningSoFar[$event->itemId])) {
+            $this->reasoningSoFar[$event->itemId]['summary'] .= $event->delta;
+        }
+    }
 
-            // MCP (Model Context Protocol) events - treat as tool calls
-            'response.mcp_list_tools.in_progress',
-            'response.mcp_list_tools.failed',
-            'response.mcp_list_tools.completed' => ChunkType::ToolInputDelta,
-            'response.mcp_call.in_progress',
-            'response.mcp_call.failed',
-            'response.mcp_call.completed' => ChunkType::ToolInputDelta,
-            'response.mcp_call.arguments.delta',
-            'response.mcp_call_arguments.delta' => ChunkType::ToolInputDelta,
-            'response.mcp_call.arguments.done',
-            'response.mcp_call_arguments.done' => ChunkType::ToolInputEnd,
+    private function handleReasoningTextDelta(StreamEvent $event): void
+    {
+        if (! $event instanceof ResponseReasoningTextDelta) {
+            return;
+        }
 
-            // Image generation events - treat as tool output
-            'response.image_generation_call.in_progress',
-            'response.image_generation_call.generating',
-            'response.image_generation_call.completed',
-            'response.image_generation_call.partial_image' => ChunkType::ToolOutputEnd,
+        $itemId = $event->itemId;
+        $this->reasoningTextSoFar[$itemId] = ($this->reasoningTextSoFar[$itemId] ?? '') . $event->delta;
 
+        if (isset($this->pendingReasoningContent[$itemId])) {
+            $this->pendingReasoningContent[$itemId] = $this->pendingReasoningContent[$itemId]->append($event->delta);
+        } else {
+            $this->pendingReasoningContent[$itemId] = new ReasoningContent(
+                reasoning: $this->reasoningTextSoFar[$itemId],
+                metadata: [
+                    'id' => $this->reasoningSoFar[$itemId]['id'] ?? $itemId,
+                ],
+            );
+        }
+    }
+
+    private function handleTerminalEvent(StreamEvent $event): void
+    {
+        if (! $this->isTerminalEvent($event)) {
+            return;
+        }
+
+        if ($this->pendingTextContent !== null) {
+            $this->completedContent[] = $this->pendingTextContent;
+            $this->pendingTextContent = null;
+        }
+
+        array_push($this->completedContent, ...array_values($this->pendingReasoningContent));
+        $this->pendingReasoningContent = [];
+    }
+
+    private function isTerminalEvent(StreamEvent $event): bool
+    {
+        return $event instanceof ResponseCompleted
+            || $event instanceof ResponseFailed
+            || $event instanceof ResponseIncomplete;
+    }
+
+    private function extractMessageId(StreamEvent $event, ?string $currentId): ?string
+    {
+        if ($event instanceof ResponseOutputItemAdded && $event->item instanceof MessageOutputItem) {
+            return $event->item->id;
+        }
+
+        if ($currentId === null && $this->toolCallsSoFar !== [] && $this->responseId !== null) {
+            return $this->responseId;
+        }
+
+        return $currentId;
+    }
+
+    /**
+     * @return array<int, TextContent|ReasoningContent>
+     */
+    private function buildContentSnapshot(): array
+    {
+        $snapshot = [...$this->completedContent];
+
+        if ($this->pendingTextContent !== null) {
+            $snapshot[] = $this->pendingTextContent;
+        }
+
+        array_push($snapshot, ...array_values($this->pendingReasoningContent));
+
+        return $snapshot;
+    }
+
+    private function buildToolCallCollection(): ?ToolCallCollection
+    {
+        if ($this->toolCallsSoFar === []) {
+            return null;
+        }
+
+        return new ToolCallCollection(
+            collect($this->toolCallsSoFar)
+                ->map(function (array $toolCall): ToolCall {
+                    try {
+                        $arguments = json_decode((string) $toolCall['arguments'], true, 512, JSON_THROW_ON_ERROR);
+                    } catch (JsonException) {
+                        $arguments = [];
+                    }
+
+                    return new ToolCall(
+                        $toolCall['id'],
+                        new FunctionCall(
+                            $toolCall['name'],
+                            $arguments,
+                            $toolCall['arguments'],
+                        ),
+                    );
+                })
+                ->values()
+                ->all(),
+        );
+    }
+
+    private function buildChunk(
+        StreamEvent $event,
+        ChunkType $chunkType,
+        ?string $messageId,
+    ): ChatGenerationChunk {
+        $finishReason = $this->mapFinishReason($this->responseStatus);
+        $isFinal = $this->isTerminalEvent($event);
+
+        if ($isFinal && $finishReason !== null && $this->toolCallsSoFar !== []) {
+            $finishReason = FinishReason::ToolCalls;
+        }
+
+        $messageContent = $event instanceof ResponseOutputTextDelta
+            ? $event->delta
+            : null;
+
+        $meta = $event->meta();
+
+        return new ChatGenerationChunk(
+            type: $chunkType,
+            id: $this->responseId,
+            message: new AssistantMessage(
+                content: $messageContent,
+                toolCalls: $this->buildToolCallCollection(),
+                metadata: new ResponseMetadata(
+                    id: $this->responseId,
+                    model: $this->responseModel ?? $this->model,
+                    provider: $this->modelProvider,
+                    finishReason: $isFinal ? $finishReason : null,
+                    usage: $this->responseUsage,
+                    processingTime: $meta?->processingTime,
+                    providerMetadata: $meta->raw ?? [],
+                ),
+                id: $messageId,
+            ),
+            createdAt: $this->responseCreatedAt !== null
+                ? DateTimeImmutable::createFromFormat('U', (string) $this->responseCreatedAt)
+                : new DateTimeImmutable(),
+            finishReason: $isFinal ? $finishReason : null,
+            usage: $this->responseUsage,
+            contentSoFar: $this->buildContentSnapshot(),
+            isFinal: $isFinal,
+            rawChunk: $this->includeRaw ? $event->raw() : null,
+        );
+    }
+
+    protected function mapChunkType(StreamEvent $event): ?ChunkType
+    {
+        $type = match (true) {
+            $event instanceof Error => ChunkType::Error,
+            $event instanceof ResponseCreated,
+            $event instanceof ResponseQueued,
+            $event instanceof ResponseInProgress => ChunkType::MessageStart,
+            $event instanceof ResponseCompleted,
+            $event instanceof ResponseFailed,
+            $event instanceof ResponseIncomplete => $this->resolveTerminalChunkType(),
+            $event instanceof ResponseOutputItemAdded => $this->resolveOutputItemAddedType($event),
+            $event instanceof ResponseOutputItemDone => ChunkType::MessageEnd,
+            $event instanceof ResponseContentPartAdded => ChunkType::TextStart,
+            $event instanceof ResponseContentPartDone => ChunkType::TextEnd,
+            $event instanceof ResponseOutputTextDelta => $this->pendingTextContent !== null
+                && $this->pendingTextContent->text === $event->delta
+                ? ChunkType::TextStart
+                : ChunkType::TextDelta,
+            $event instanceof ResponseOutputTextDone => ChunkType::TextEnd,
+            $event instanceof ResponseOutputTextAnnotationAdded => ChunkType::TextDelta,
+            $event instanceof ResponseRefusalDelta => ChunkType::TextDelta,
+            $event instanceof ResponseRefusalDone => ChunkType::MessageEnd,
+            $event instanceof ResponseFunctionCallArgumentsDelta => ChunkType::ToolInputDelta,
+            $event instanceof ResponseFunctionCallArgumentsDone => ChunkType::ToolInputEnd,
+            $event instanceof ResponseReasoningSummaryPartAdded => ChunkType::ReasoningStart,
+            $event instanceof ResponseReasoningSummaryPartDone => ChunkType::ReasoningEnd,
+            $event instanceof ResponseReasoningSummaryTextDelta => ChunkType::ReasoningDelta,
+            $event instanceof ResponseReasoningSummaryTextDone => ChunkType::ReasoningEnd,
+            $event instanceof ResponseReasoningContentPartAdded => ChunkType::ReasoningStart,
+            $event instanceof ResponseReasoningContentPartDone => ChunkType::ReasoningEnd,
+            $event instanceof ResponseReasoningTextDelta => ChunkType::ReasoningDelta,
+            $event instanceof ResponseReasoningTextDone => ChunkType::ReasoningEnd,
+            $event instanceof ResponseFileSearchCallInProgress,
+            $event instanceof ResponseFileSearchCallSearching => ChunkType::ToolInputDelta,
+            $event instanceof ResponseFileSearchCallCompleted => ChunkType::ToolInputEnd,
+            $event instanceof ResponseWebSearchCallInProgress,
+            $event instanceof ResponseWebSearchCallSearching => ChunkType::ToolInputDelta,
+            $event instanceof ResponseWebSearchCallCompleted => ChunkType::ToolInputEnd,
+            $event instanceof ResponseCodeInterpreterCallInProgress,
+            $event instanceof ResponseCodeInterpreterCallExecuting,
+            $event instanceof ResponseCodeInterpreterCallInterpreting => ChunkType::ToolInputDelta,
+            $event instanceof ResponseCodeInterpreterCallCompleted => ChunkType::ToolInputEnd,
+            $event instanceof ResponseCodeInterpreterCallCodeDelta => ChunkType::ToolInputDelta,
+            $event instanceof ResponseCodeInterpreterCallCodeDone => ChunkType::ToolInputEnd,
+            $event instanceof ResponseMcpListToolsInProgress,
+            $event instanceof ResponseMcpListToolsFailed,
+            $event instanceof ResponseMcpListToolsCompleted => ChunkType::ToolInputDelta,
+            $event instanceof ResponseMcpCallInProgress,
+            $event instanceof ResponseMcpCallFailed,
+            $event instanceof ResponseMcpCallCompleted => ChunkType::ToolInputDelta,
+            $event instanceof ResponseMcpCallArgumentsDelta => ChunkType::ToolInputDelta,
+            $event instanceof ResponseMcpCallArgumentsDone => ChunkType::ToolInputEnd,
+            $event instanceof ResponseImageGenerationCallInProgress,
+            $event instanceof ResponseImageGenerationCallGenerating,
+            $event instanceof ResponseImageGenerationCallCompleted,
+            $event instanceof ResponseImageGenerationCallPartialImage => ChunkType::ToolOutputEnd,
             default => ChunkType::Custom,
         };
+
+        if ($event instanceof ResponseOutputItemAdded) {
+            $this->isNewToolCall = false;
+        }
+
+        return $type;
+    }
+
+    private function resolveTerminalChunkType(): ChunkType
+    {
+        $finishReason = $this->mapFinishReason($this->responseStatus);
+
+        if ($finishReason !== null && $this->toolCallsSoFar !== []) {
+            return ChunkType::ToolInputEnd;
+        }
+
+        return ChunkType::MessageEnd;
+    }
+
+    private function resolveOutputItemAddedType(ResponseOutputItemAdded $event): ChunkType
+    {
+        if ($this->isNewToolCall && $event->item instanceof FunctionToolCallOutputItem) {
+            return ChunkType::ToolInputStart;
+        }
+
+        return ChunkType::MessageStart;
     }
 }

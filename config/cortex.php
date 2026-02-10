@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Cortex\LLM\Enums\LLMDriver;
 use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\Agents\Prebuilt\WeatherAgent;
-use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
 use Cortex\ModelInfo\Providers\LiteLLMModelInfoProvider;
 use Cortex\ModelInfo\Providers\LMStudioModelInfoProvider;
@@ -32,6 +31,7 @@ return [
 
         'openai' => [
             'driver' => LLMDriver::OpenAIChat,
+            // 'driver' => LLMDriver::OpenAIResponses,
             'options' => [
                 'api_key' => env('OPENAI_API_KEY', ''),
                 'base_uri' => env('OPENAI_BASE_URI'),
@@ -40,23 +40,7 @@ return [
             'default_model' => 'gpt-4.1-mini',
             'default_parameters' => [
                 'temperature' => null,
-                'max_tokens' => 1024,
-                'top_p' => null,
-            ],
-        ],
-
-        'openai_responses' => [
-            'driver' => LLMDriver::OpenAIResponses,
-            'model_provider' => ModelProvider::OpenAI,
-            'options' => [
-                'api_key' => env('OPENAI_API_KEY', ''),
-                'base_uri' => env('OPENAI_BASE_URI'),
-                'organization' => env('OPENAI_ORGANIZATION'),
-            ],
-            'default_model' => 'gpt-5-mini',
-            'default_parameters' => [
-                'temperature' => null,
-                'max_tokens' => null,
+                'max_output_tokens' => 1024,
                 'top_p' => null,
             ],
         ],
@@ -71,20 +55,6 @@ return [
             'default_parameters' => [
                 'temperature' => null,
                 'max_tokens' => 1024,
-                'top_p' => null,
-            ],
-        ],
-
-        'groq' => [
-            'driver' => LLMDriver::OpenAIChat,
-            'options' => [
-                'api_key' => env('GROQ_API_KEY', ''),
-                'base_uri' => env('GROQ_BASE_URI', 'https://api.groq.com/openai/v1'),
-            ],
-            'default_model' => 'llama-3.1-8b-instant',
-            'default_parameters' => [
-                'temperature' => null,
-                'max_tokens' => null,
                 'top_p' => null,
             ],
         ],
@@ -105,12 +75,28 @@ return [
         ],
 
         'lmstudio' => [
-            'driver' => LLMDriver::OpenAIChat,
+            // 'driver' => LLMDriver::OpenAIChat,
+            'driver' => LLMDriver::OpenAIResponses,
+            // 'driver' => LLMDriver::Anthropic,
             'options' => [
                 'api_key' => 'lmstudio',
                 'base_uri' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234/v1'),
             ],
-            'default_model' => 'qwen2.5-14b-instruct-mlx',
+            'default_model' => 'openai/gpt-oss-20b',
+            'default_parameters' => [
+                'temperature' => null,
+                'max_tokens' => 1024,
+                'top_p' => null,
+            ],
+        ],
+
+        'groq' => [
+            'driver' => LLMDriver::OpenAIChat,
+            'options' => [
+                'api_key' => env('GROQ_API_KEY', ''),
+                'base_uri' => env('GROQ_BASE_URI', 'https://api.groq.com/openai/v1'),
+            ],
+            'default_model' => 'llama-3.1-8b-instant',
             'default_parameters' => [
                 'temperature' => null,
                 'max_tokens' => null,

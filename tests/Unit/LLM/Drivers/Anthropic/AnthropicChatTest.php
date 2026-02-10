@@ -79,7 +79,6 @@ test('it can stream', function (): void {
     $finalChunk = null;
     foreach ($allChunks as $chunk) {
         if ($chunk->isFinal) {
-            /** @var \Cortex\LLM\Data\ChatGenerationChunk $finalChunk */
             $finalChunk = $chunk;
         }
     }

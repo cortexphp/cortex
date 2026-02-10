@@ -6,14 +6,14 @@ namespace Cortex\LLM\Drivers\OpenAI\Responses;
 
 use Throwable;
 use Cortex\LLM\AbstractLLM;
+use Cortex\SDK\OpenAI\OpenAI;
 use Cortex\LLM\Contracts\Tool;
-use OpenAI\Testing\ClientFake;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Contracts\Message;
-use OpenAI\Contracts\ClientContract;
+use Saloon\Http\Faking\MockResponse;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\ModelInfo\Enums\ModelProvider;
@@ -23,7 +23,6 @@ use Cortex\LLM\Drivers\OpenAI\Responses\Concerns\MapsMessages;
 use Cortex\LLM\Drivers\OpenAI\Responses\Concerns\MapsResponse;
 use Cortex\LLM\Drivers\OpenAI\Responses\Concerns\MapsFinishReason;
 use Cortex\LLM\Drivers\OpenAI\Responses\Concerns\MapsStreamResponse;
-use OpenAI\Testing\Responses\Fixtures\Responses\CreateResponseFixture;
 
 class OpenAIResponses extends AbstractLLM
 {
@@ -34,7 +33,7 @@ class OpenAIResponses extends AbstractLLM
     use MapsStreamResponse;
 
     public function __construct(
-        protected readonly ClientContract $client,
+        protected readonly OpenAI $client,
         protected string $model,
         protected ModelProvider $modelProvider = ModelProvider::OpenAI,
         protected bool $ignoreModelFeatures = false,
@@ -55,10 +54,18 @@ class OpenAIResponses extends AbstractLLM
 
         $this->dispatchEvent(new ChatModelStart($this, $messages, $params));
 
+        if ($this->streaming) {
+            $params['stream'] = true;
+        }
+
         try {
+            $response = $this->streaming
+                ? $this->client->responses()->stream($params)
+                : $this->client->responses()->create($params);
+
             $result = $this->streaming
-                ? $this->mapStreamResponse($this->client->responses()->createStreamed($params))
-                : $this->mapResponse($this->client->responses()->create($params));
+                ? $this->mapStreamResponse($response->dtoOrFail())
+                : $this->mapResponse($response->dtoOrFail());
         } catch (Throwable $e) {
             $this->dispatchEvent(new ChatModelError($this, $params, $e));
 
@@ -126,9 +133,8 @@ class OpenAIResponses extends AbstractLLM
             $params['parallel_tool_calls'] = $this->toolConfig->allowParallelToolCalls;
             $params['tools'] = collect($this->toolConfig->tools)
                 ->map(fn(Tool $tool): array => [
-                    'name' => $tool->name(),
                     'type' => 'function',
-                    'function' => $tool->format(),
+                    ...$tool->format(),
                 ])
                 ->toArray();
         }
@@ -152,23 +158,24 @@ class OpenAIResponses extends AbstractLLM
         return $allParams;
     }
 
-    public function getClient(): ClientContract
+    public function getClient(): OpenAI
     {
         return $this->client;
     }
 
     /**
-     * @param array<array-key, \OpenAI\Contracts\ResponseContract<\OpenAI\Responses\Chat\CreateResponse>|\OpenAI\Responses\StreamResponse<\OpenAI\Responses\Chat\CreateStreamedResponse>|string> $responses
-     *
-     * @phpstan-ignore-next-line
+     * @param array<string, MockResponse> $responses
      */
-    public static function fake(array $responses, ?string $model = null, ?ModelProvider $modelProvider = null): self
-    {
-        $client = new ClientFake($responses);
+    public static function fake(
+        array $responses,
+        ?string $model = null,
+        ?ModelProvider $modelProvider = null,
+    ): self {
+        $client = OpenAI::fake($responses);
 
         return new self(
             $client,
-            $model ?? CreateResponseFixture::ATTRIBUTES['model'],
+            $model ?? 'gpt-4o',
             $modelProvider ?? ModelProvider::OpenAI,
         );
     }

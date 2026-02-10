@@ -28,6 +28,7 @@ readonly class AgentStepError implements AgentEvent
             'run_id' => $this->config?->runId,
             'thread_id' => $this->config?->threadId,
             'agent' => $this->agent->getId(),
+            'error' => $this->exception->getMessage(),
         ];
     }
 }

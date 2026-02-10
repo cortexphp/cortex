@@ -38,7 +38,7 @@ final class MessageOutputItem implements OutputItem
     /**
      * @param array<string, mixed> $content
      */
-    public static function mapContent(array $content): OutputText|Refusal
+    public static function mapContent(array $content): OutputText|Refusal|ReasoningText
     {
         return match ($content['type']) {
             'output_text' => OutputText::from($content),

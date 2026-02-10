@@ -12,9 +12,11 @@ use Cortex\LLM\Contracts\LLM;
 use InvalidArgumentException;
 use Cortex\LLM\Enums\LLMDriver;
 use Illuminate\Support\Manager;
+use Illuminate\Cache\Repository;
 use Cortex\SDK\Anthropic\Anthropic;
 use OpenAI\Contracts\ClientContract;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\SDK\OpenAI\OpenAI as OpenAISDK;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\Support\IlluminateEventDispatcherBridge;
@@ -115,8 +117,31 @@ class LLMManager extends Manager
      */
     public function createOpenAIResponsesDriver(array $config, string $name): OpenAIResponses
     {
+        $cacheEnabled = (bool) Arr::get($config, 'options.cache_enabled', false);
+        $cacheStore = $cacheEnabled
+            ? $this->getCacheStore()
+            : null;
+
+        $client = new OpenAISDK(
+            apiKey: Arr::get($config, 'options.api_key') ?? '',
+            baseUri: Arr::get($config, 'options.base_uri'),
+            organization: Arr::get($config, 'options.organization'),
+            project: Arr::get($config, 'options.project'),
+            cacheStore: $cacheStore,
+            cacheExpiryInSeconds: Arr::get($config, 'options.cache_ttl', 3600),
+            connectTimeout: Arr::get($config, 'options.connect_timeout', 10),
+            requestTimeout: Arr::get($config, 'options.request_timeout', 300),
+        );
+
+        // $driver = new OpenAIResponses(
+        //     $this->buildOpenAIClient($config),
+        //     $config['default_model'],
+        //     $this->getModelProviderFromConfig($config, $name),
+        //     $this->config->get('cortex.model_info.ignore_features', false),
+        // );
+
         $driver = new OpenAIResponses(
-            $this->buildOpenAIClient($config),
+            $client,
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
             $this->config->get('cortex.model_info.ignore_features', false),
@@ -137,7 +162,7 @@ class LLMManager extends Manager
     {
         $cacheEnabled = (bool) Arr::get($config, 'options.cache_enabled', false);
         $cacheStore = $cacheEnabled
-            ? $this->container->make('cache')->store($this->config->get('cortex.llm.cache.store'))
+            ? $this->getCacheStore()
             : null;
 
         $client = new Anthropic(
@@ -217,5 +242,10 @@ class LLMManager extends Manager
         }
 
         return $modelProvider;
+    }
+
+    protected function getCacheStore(): ?Repository
+    {
+        return $this->container->make('cache')->store($this->config->get('cortex.llm.cache.store'));
     }
 }

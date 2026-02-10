@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Support\Events\Subscribers;
 
+use Psr\Log\LogLevel;
 use Illuminate\Support\Str;
 use Psr\Log\LoggerInterface;
 use Cortex\Events\Contracts\CortexEvent;
@@ -14,7 +15,7 @@ final readonly class LoggingSubscriber implements InternalEventSubscriber
 {
     public function __construct(
         private LoggerInterface $logger,
-        private string $level = 'info',
+        private string $level = LogLevel::INFO,
     ) {}
 
     public function subscribe(InternalEventDispatcher $dispatcher): void
@@ -26,6 +27,7 @@ final readonly class LoggingSubscriber implements InternalEventSubscriber
                 'agent.stream_chunk',
                 'runtime_config.*',
                 'chat_model.*',
+                'output_parser.*',
             ];
 
             if (Str::is($eventsToIgnore, $event->eventId())) {
