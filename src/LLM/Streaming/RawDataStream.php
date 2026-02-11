@@ -48,6 +48,10 @@ class RawDataStream implements StreamingProtocolDriver
             $event['content'] = $chunk->message->content();
         }
 
+        if ($chunk->message->toolCalls !== null) {
+            $event['tool_calls'] = $chunk->message->toolCalls->toArray();
+        }
+
         return $event;
     }
 }

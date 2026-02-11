@@ -32,7 +32,7 @@ class AgentsController extends Controller
                 messages: $request->has('message') ? [
                     new UserMessage($request->input('message')),
                 ] : [],
-                input: $request->all(),
+                input: $request->input('input', []),
                 config: new RuntimeConfig(
                     metadata: new Metadata($request->input('metadata', [])),
                     threadId: $request->input('id'),

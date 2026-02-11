@@ -20,6 +20,7 @@
         "cortexphp/json-repair": "^0.4",
         "cortexphp/json-schema": "^1.0",
         "cortexphp/model-info": "^0.3",
+        "guzzlehttp/psr7": "^2.8",
         "illuminate/collections": "^12.0",
         "laravel/prompts": "^0.3.8",
         "openai-php/client": "^0.18",

@@ -48,6 +48,13 @@ class CreateResponse extends Request implements HasBody, Cacheable
         return $this->parameters;
     }
 
+    protected function defaultConfig(): array
+    {
+        return [
+            'stream' => $this->parameters['stream'] ?? false,
+        ];
+    }
+
     public function createDtoFromResponse(SaloonResponse $response): Response|ResponseStream
     {
         return $this->parameters['stream'] ?? false

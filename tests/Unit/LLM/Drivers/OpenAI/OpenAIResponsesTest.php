@@ -17,6 +17,7 @@ use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
 use Cortex\LLM\Enums\FinishReason;
+use Saloon\Http\Faking\MockClient;
 use Cortex\LLM\Data\ChatGeneration;
 use Saloon\Http\Faking\MockResponse;
 use Cortex\Events\ChatModelStreamEnd;
@@ -24,6 +25,7 @@ use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
+use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\SDK\OpenAI\Requests\CreateResponse;
@@ -31,6 +33,144 @@ use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Data\Messages\Content\TextContent;
 use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
+
+/**
+ * @return array<int, ChatGenerationChunk>
+ */
+function collectOpenAIResponseStreamChunks(ChatStreamResult $chunks): array
+{
+    $collected = [];
+
+    foreach ($chunks as $chunk) {
+        expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
+            ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class)
+            ->and($chunk->contentSoFar)->toBeArray();
+
+        $collected[] = $chunk;
+    }
+
+    return $collected;
+}
+
+/**
+ * @param array<int, ChatGenerationChunk> $chunks
+ *
+ * @return array<int, ChunkType>
+ */
+function collectChunkTypes(array $chunks): array
+{
+    return array_values(array_map(
+        static fn(ChatGenerationChunk $chunk): ChunkType => $chunk->type,
+        $chunks,
+    ));
+}
+
+/**
+ * @return array<int, ChunkType>
+ */
+function repeatChunkType(ChunkType $type, int $count): array
+{
+    return array_fill(0, $count, $type);
+}
+
+/**
+ * @param array<int, ChunkType> $actual
+ * @param array<int, ChunkType> $expected
+ */
+function expectExactChunkTypeSequence(array $actual, array $expected, string $scenario): void
+{
+    $actualValues = array_map(static fn(ChunkType $type): string => $type->value, $actual);
+    $expectedValues = array_map(static fn(ChunkType $type): string => $type->value, $expected);
+
+    expect($actualValues)->toBe(
+        $expectedValues,
+        sprintf(
+            '[%s] exact chunk sequence mismatch. actual=%s expected=%s',
+            $scenario,
+            json_encode($actualValues),
+            json_encode($expectedValues),
+        ),
+    );
+}
+
+/**
+ * @param array<int, ChunkType> $chunkTypes
+ */
+function expectValidChunkLifecycleOrder(array $chunkTypes, string $scenario): void
+{
+    $isMessageOpen = false;
+    $isTextOpen = false;
+    $isReasoningOpen = false;
+    $isToolInputOpen = false;
+
+    foreach ($chunkTypes as $index => $chunkType) {
+        switch ($chunkType) {
+            case ChunkType::MessageStart:
+                expect($isMessageOpen)->toBeFalse(
+                    sprintf('[%s] duplicate MessageStart at index %d', $scenario, $index),
+                );
+                $isMessageOpen = true;
+                break;
+
+            case ChunkType::MessageEnd:
+                expect($isMessageOpen)->toBeTrue(
+                    sprintf('[%s] MessageEnd without MessageStart at index %d', $scenario, $index),
+                );
+                $isMessageOpen = false;
+                break;
+
+            case ChunkType::TextStart:
+                expect($isTextOpen)->toBeFalse(
+                    sprintf('[%s] duplicate TextStart at index %d', $scenario, $index),
+                );
+                $isTextOpen = true;
+                break;
+
+            case ChunkType::TextEnd:
+                expect($isTextOpen)->toBeTrue(
+                    sprintf('[%s] TextEnd without TextStart at index %d', $scenario, $index),
+                );
+                $isTextOpen = false;
+                break;
+
+            case ChunkType::ReasoningStart:
+                expect($isReasoningOpen)->toBeFalse(
+                    sprintf('[%s] duplicate ReasoningStart at index %d', $scenario, $index),
+                );
+                $isReasoningOpen = true;
+                break;
+
+            case ChunkType::ReasoningEnd:
+                expect($isReasoningOpen)->toBeTrue(
+                    sprintf('[%s] ReasoningEnd without ReasoningStart at index %d', $scenario, $index),
+                );
+                $isReasoningOpen = false;
+                break;
+
+            case ChunkType::ToolInputStart:
+                expect($isToolInputOpen)->toBeFalse(
+                    sprintf('[%s] duplicate ToolInputStart at index %d', $scenario, $index),
+                );
+                $isToolInputOpen = true;
+                break;
+
+            case ChunkType::ToolInputEnd:
+                expect($isToolInputOpen)->toBeTrue(
+                    sprintf('[%s] ToolInputEnd without ToolInputStart at index %d', $scenario, $index),
+                );
+                $isToolInputOpen = false;
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    expect($isMessageOpen)->toBeFalse(sprintf('[%s] unclosed MessageStart at end of stream', $scenario));
+    expect($isTextOpen)->toBeFalse(sprintf('[%s] unclosed TextStart at end of stream', $scenario));
+    expect($isReasoningOpen)->toBeFalse(sprintf('[%s] unclosed ReasoningStart at end of stream', $scenario));
+    expect($isToolInputOpen)->toBeFalse(sprintf('[%s] unclosed ToolInputStart at end of stream', $scenario));
+}
 
 // ─────────────────────────────────────────────────────────
 // Non-streaming tests
@@ -88,6 +228,53 @@ test('it can use tools', function (): void {
             'unit' => 'celsius',
         ])
         ->and($result->generation->finishReason)->toBe(FinishReason::Stop);
+});
+
+test('it maps assistant tool calls and tool outputs for the responses api input schema', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $llm->invoke([
+        new UserMessage('What is the weather in London?'),
+        new AssistantMessage(
+            content: null,
+            toolCalls: new ToolCallCollection([
+                new ToolCall(
+                    'call_weather_london',
+                    new FunctionCall('get_weather', [
+                        'location' => 'London, UK',
+                        'unit' => 'celsius',
+                    ]),
+                ),
+            ]),
+        ),
+        new ToolMessage(
+            'The weather in London is cloudy and 8 C',
+            'call_weather_london',
+        ),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateResponse $request): bool {
+        $input = $request->body()->get('input');
+
+        if (! is_array($input) || ! isset($input[1], $input[2])) {
+            return false;
+        }
+
+        $functionCallInput = $input[1];
+        $functionCallOutputInput = $input[2];
+
+        return ($functionCallInput['type'] ?? null) === 'function_call'
+            && ($functionCallInput['call_id'] ?? null) === 'call_weather_london'
+            && ($functionCallInput['name'] ?? null) === 'get_weather'
+            && ($functionCallInput['arguments'] ?? null) === '{"location":"London, UK","unit":"celsius"}'
+            && ($functionCallOutputInput['type'] ?? null) === 'function_call_output'
+            && ($functionCallOutputInput['call_id'] ?? null) === 'call_weather_london'
+            && ($functionCallOutputInput['output'] ?? null) === 'The weather in London is cloudy and 8 C';
+    });
 });
 
 test('it can use structured output', function (): void {
@@ -215,13 +402,6 @@ test('LLM instance-specific error listeners work correctly', function (): void {
 // ─────────────────────────────────────────────────────────
 
 test('streaming simple text: chunk types are in the correct order', function (): void {
-    // The simple-streamed fixture produces this event sequence:
-    // response.created -> response.in_progress
-    //   -> output_item.added(reasoning) -> output_item.done(reasoning)
-    //   -> output_item.added(message) -> content_part.added
-    //   -> output_text.delta (x38) -> output_text.done
-    //   -> content_part.done -> output_item.done(message)
-    //   -> response.completed
     $llm = OpenAIResponses::fake([
         CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
     ]);
@@ -234,55 +414,32 @@ test('streaming simple text: chunk types are in the correct order', function ():
 
     expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
 
-    $chunkTypes = [];
-    $allChunks = [];
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
 
-    foreach ($chunks as $chunk) {
-        expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
-            ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class)
-            ->and($chunk->contentSoFar)->toBeArray();
+    // Fixture facts from tests/fixtures/sdk/openai/responses/simple-streamed.json:
+    // - 38 response.output_text.delta events
+    // - single assistant output item
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::TextStart,
+        ...repeatChunkType(ChunkType::TextDelta, 38),
+        ChunkType::TextEnd,
+        ChunkType::MessageEnd,
+    ];
 
-        $chunkTypes[] = $chunk->type;
-        $allChunks[] = $chunk;
-    }
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'simple-streamed',
+    );
 
-    // ── Verify exact ordering of significant chunk type transitions ──
+    expectValidChunkLifecycleOrder($chunkTypes, 'simple-streamed');
 
-    // Must start with MessageStart
-    expect($chunkTypes[0])->toBe(ChunkType::MessageStart);
-
-    // Must end with MessageEnd
-    expect(end($chunkTypes))->toBe(ChunkType::MessageEnd);
-
-    // MessageStart should come before any TextStart/TextDelta
-    $firstMessageStart = array_search(ChunkType::MessageStart, $chunkTypes, true);
-    $firstTextStart = array_search(ChunkType::TextStart, $chunkTypes, true);
-    $firstTextDelta = array_search(ChunkType::TextDelta, $chunkTypes, true);
-    expect($firstMessageStart)->toBeLessThan($firstTextStart !== false ? $firstTextStart : $firstTextDelta);
-
-    // TextStart must come before TextDelta
-    if ($firstTextStart !== false && $firstTextDelta !== false) {
-        expect($firstTextStart)->toBeLessThan($firstTextDelta);
-    }
-
-    // TextEnd must come after all TextDeltas
-    $lastTextDelta = array_keys(array_filter($chunkTypes, fn(ChunkType $t): bool => $t === ChunkType::TextDelta));
-    $textEndPositions = array_keys(array_filter($chunkTypes, fn(ChunkType $t): bool => $t === ChunkType::TextEnd));
-
-    if ($lastTextDelta !== [] && $textEndPositions !== []) {
-        expect(max($textEndPositions))->toBeGreaterThan(max($lastTextDelta));
-    }
-
-    // MessageEnd must be the very last chunk
-    $lastIndex = count($chunkTypes) - 1;
-    expect($chunkTypes[$lastIndex])->toBe(ChunkType::MessageEnd);
-
-    // ── Verify there are multiple text deltas ──
-    $textDeltaCount = count(array_filter($chunkTypes, fn(ChunkType $t): bool => $t === ChunkType::TextDelta));
-    expect($textDeltaCount)->toBeGreaterThan(5, 'Expected many text delta chunks');
-
-    // ── Verify no tool-related chunk types appear ──
-    expect($chunkTypes)->not->toContain(ChunkType::ToolInputStart)
+    expect($chunkTypes)->not->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningEnd)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputStart)
         ->and($chunkTypes)->not->toContain(ChunkType::ToolInputDelta)
         ->and($chunkTypes)->not->toContain(ChunkType::ToolInputEnd);
 });
@@ -372,12 +529,6 @@ test('streaming simple text: text deltas accumulate progressively in contentSoFa
 // ─────────────────────────────────────────────────────────
 
 test('streaming tool calls: chunk types are in the correct order', function (): void {
-    // The function-call-streamed fixture produces this event sequence:
-    // response.created -> response.in_progress
-    //   -> output_item.added(function_call)
-    //   -> function_call_arguments.delta (x12) -> function_call_arguments.done
-    //   -> output_item.done(function_call)
-    //   -> response.completed
     $llm = OpenAIResponses::fake([
         CreateResponse::class => MockResponse::fixture('openai/responses/function-call-streamed'),
     ], 'gpt-4o');
@@ -389,42 +540,34 @@ test('streaming tool calls: chunk types are in the correct order', function (): 
         new UserMessage('What is the weather in Manchester?'),
     ]);
 
-    $chunkTypes = [];
-    $allChunks = [];
-    foreach ($chunks as $chunk) {
-        $chunkTypes[] = $chunk->type;
-        $allChunks[] = $chunk;
-    }
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
 
-    // ── Verify exact ordering ──
+    // Fixture facts from tests/fixtures/sdk/openai/responses/function-call-streamed.json:
+    // - 12 response.function_call_arguments.delta events
+    // - single function_call output item
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::ToolInputStart,
+        ...repeatChunkType(ChunkType::ToolInputDelta, 12),
+        ChunkType::ToolInputEnd,
+        ChunkType::MessageEnd,
+    ];
 
-    // First chunk must be MessageStart (response.created)
-    expect($chunkTypes[0])->toBe(ChunkType::MessageStart);
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'function-call-streamed',
+    );
 
-    // ToolInputStart must appear before ToolInputDelta
-    $toolStartIdx = array_search(ChunkType::ToolInputStart, $chunkTypes, true);
-    $firstToolDeltaIdx = array_search(ChunkType::ToolInputDelta, $chunkTypes, true);
-    expect($toolStartIdx)->not->toBeFalse('ToolInputStart should be present')
-        ->and($firstToolDeltaIdx)->not->toBeFalse('ToolInputDelta should be present')
-        ->and($toolStartIdx)->toBeLessThan($firstToolDeltaIdx);
+    expectValidChunkLifecycleOrder($chunkTypes, 'function-call-streamed');
 
-    // ToolInputDelta should appear multiple times (streaming arguments)
-    $toolDeltaCount = count(array_filter($chunkTypes, fn(ChunkType $t): bool => $t === ChunkType::ToolInputDelta));
-    expect($toolDeltaCount)->toBeGreaterThan(5, 'Expected many tool input delta chunks');
-
-    // ToolInputEnd must appear after all ToolInputDeltas
-    $toolEndPositions = array_keys(array_filter($chunkTypes, fn(ChunkType $t): bool => $t === ChunkType::ToolInputEnd));
-    $lastToolDelta = max(array_keys(array_filter($chunkTypes, fn(ChunkType $t): bool => $t === ChunkType::ToolInputDelta)));
-    expect($toolEndPositions)->not->toBeEmpty();
-    expect(min($toolEndPositions))->toBeGreaterThan($lastToolDelta);
-
-    // Last chunk must be MessageEnd (response.completed with tool calls)
-    expect(end($chunkTypes))->toBe(ChunkType::ToolInputEnd);
-
-    // ── No text-related chunks should appear ──
     expect($chunkTypes)->not->toContain(ChunkType::TextStart)
         ->and($chunkTypes)->not->toContain(ChunkType::TextDelta)
-        ->and($chunkTypes)->not->toContain(ChunkType::TextEnd);
+        ->and($chunkTypes)->not->toContain(ChunkType::TextEnd)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningEnd);
 });
 
 test('streaming tool calls: final chunk has complete tool call data and usage', function (): void {
@@ -507,17 +650,6 @@ test('streaming tool calls: tool call arguments accumulate progressively', funct
 // ─────────────────────────────────────────────────────────
 
 test('streaming with reasoning: chunk types are in the correct order', function (): void {
-    // The reasoning-streamed fixture produces this event sequence:
-    // response.created -> response.in_progress
-    //   -> output_item.added(reasoning) -> output_item.done(reasoning)
-    //   -> output_item.added(message) -> content_part.added
-    //   -> output_text.delta (many) -> output_text.done
-    //   -> content_part.done -> output_item.done(message)
-    //   -> response.completed
-    //
-    // Note: The reasoning item is empty (summary=[]) in this fixture,
-    // so we get MessageStart for the reasoning output_item.added,
-    // then MessageEnd for output_item.done, then text flow starts.
     $llm = OpenAIResponses::fake([
         CreateResponse::class => MockResponse::fixture('openai/responses/reasoning-streamed'),
     ]);
@@ -528,42 +660,32 @@ test('streaming with reasoning: chunk types are in the correct order', function 
         new UserMessage('What is the weight of the moon?'),
     ]);
 
-    $chunkTypes = [];
-    $allChunks = [];
-    foreach ($chunks as $chunk) {
-        $chunkTypes[] = $chunk->type;
-        $allChunks[] = $chunk;
-    }
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
 
-    // ── Verify ordering ──
+    // Fixture facts from tests/fixtures/sdk/openai/responses/reasoning-streamed.json:
+    // - 206 response.output_text.delta events (sequence_number 6..211)
+    // - reasoning output item contains empty summary array, so no reasoning text deltas
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::TextStart,
+        ...repeatChunkType(ChunkType::TextDelta, 206),
+        ChunkType::TextEnd,
+        ChunkType::MessageEnd,
+    ];
 
-    // Must start with MessageStart
-    expect($chunkTypes[0])->toBe(ChunkType::MessageStart);
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'reasoning-streamed',
+    );
 
-    // Must end with MessageEnd
-    expect(end($chunkTypes))->toBe(ChunkType::MessageEnd);
+    expectValidChunkLifecycleOrder($chunkTypes, 'reasoning-streamed');
 
-    // TextStart/TextDelta must appear
-    expect($chunkTypes)->toContain(ChunkType::TextStart)
-        ->and($chunkTypes)->toContain(ChunkType::TextDelta)
-        ->and($chunkTypes)->toContain(ChunkType::TextEnd);
-
-    // TextStart must come before first TextDelta
-    $textStartIdx = array_search(ChunkType::TextStart, $chunkTypes, true);
-    $firstTextDeltaIdx = array_search(ChunkType::TextDelta, $chunkTypes, true);
-    expect($textStartIdx)->toBeLessThan($firstTextDeltaIdx);
-
-    // TextEnd must come after the last TextDelta
-    $allTextDeltaIndices = array_keys(array_filter($chunkTypes, fn(ChunkType $t): bool => $t === ChunkType::TextDelta));
-    $textEndIdx = array_search(ChunkType::TextEnd, $chunkTypes, true);
-    expect($textEndIdx)->toBeGreaterThan(max($allTextDeltaIndices));
-
-    // There should be many text deltas (the fixture has 206 output_text.delta events)
-    $textDeltaCount = count($allTextDeltaIndices);
-    expect($textDeltaCount)->toBeGreaterThan(100, 'Expected many text delta chunks from reasoning-streamed fixture');
-
-    // ── No tool-related chunks ──
-    expect($chunkTypes)->not->toContain(ChunkType::ToolInputStart)
+    expect($chunkTypes)->not->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningEnd)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputStart)
         ->and($chunkTypes)->not->toContain(ChunkType::ToolInputDelta)
         ->and($chunkTypes)->not->toContain(ChunkType::ToolInputEnd);
 });
@@ -686,25 +808,27 @@ test('streaming structured output: produces correct chunk type sequence', functi
 
     expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
 
-    $chunkTypes = [];
-    foreach ($chunks as $chunk) {
-        $chunkTypes[] = $chunk->type;
-    }
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
 
-    // Must start with MessageStart and end with MessageEnd
-    expect($chunkTypes[0])->toBe(ChunkType::MessageStart);
-    expect(end($chunkTypes))->toBe(ChunkType::MessageEnd);
+    // Fixture facts from tests/fixtures/sdk/openai/responses/structured-output-streamed.json:
+    // - 22 response.output_text.delta events (sequence_number 4..25)
+    // - single assistant output item
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::TextStart,
+        ...repeatChunkType(ChunkType::TextDelta, 22),
+        ChunkType::TextEnd,
+        ChunkType::MessageEnd,
+    ];
 
-    // Must have text deltas (the JSON is streamed as text)
-    expect($chunkTypes)->toContain(ChunkType::TextDelta);
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'structured-output-streamed',
+    );
 
-    // Must have TextStart before TextDelta
-    $textStartIdx = array_search(ChunkType::TextStart, $chunkTypes, true);
-    $firstTextDeltaIdx = array_search(ChunkType::TextDelta, $chunkTypes, true);
-
-    if ($textStartIdx !== false) {
-        expect($textStartIdx)->toBeLessThan($firstTextDeltaIdx);
-    }
+    expectValidChunkLifecycleOrder($chunkTypes, 'structured-output-streamed');
 });
 
 // ─────────────────────────────────────────────────────────

@@ -173,6 +173,16 @@ interface LLM extends Pipeable
     public function getParameters(): array;
 
     /**
+     * Get the temperature for the LLM.
+     */
+    public function getTemperature(): ?float;
+
+    /**
+     * Get the max tokens for the LLM.
+     */
+    public function getMaxTokens(): ?int;
+
+    /**
      * Get the structured output config for the LLM.
      */
     public function getStructuredOutputConfig(): ?StructuredOutputConfig;

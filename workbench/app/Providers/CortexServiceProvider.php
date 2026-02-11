@@ -11,6 +11,7 @@ use Cortex\Agents\Prebuilt\SkillsAgent;
 
 use Illuminate\Support\ServiceProvider;
 use Cortex\LLM\Data\Messages\UserMessage;
+use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use function Orchestra\Testbench\package_path;
 
@@ -66,11 +67,17 @@ class CortexServiceProvider extends ServiceProvider
                     new UserMessage('Tell me a joke about {topic}.'),
                 ])
                 ->metadata(
-                    provider: 'anthropic',
-                    model: 'claude-haiku-4-5',
+                    // provider: 'anthropic',
+                    // model: 'claude-haiku-4-5',
+                    provider: 'lmstudio',
+                    model: 'openai/gpt-oss-20b',
+                    // provider: 'ollama',
+                    // model: 'gpt-oss:20b',
                     parameters: [
                         'max_tokens' => 100,
+                        'max_output_tokens' => 100,
                     ],
+                    structuredOutputMode: StructuredOutputMode::Json,
                     structuredOutput: Schema::object()->properties(
                         Schema::string('setup')->required(),
                         Schema::string('punchline')->required(),
@@ -126,8 +133,9 @@ class CortexServiceProvider extends ServiceProvider
             description: 'A helpful assistant that can answer questions.',
             prompt: 'You are a helpful assistant.',
             llm: 'lmstudio/openai/gpt-oss-20b',
+            // llm: 'ollama/gpt-oss:20b',
             tools: [
-                $translationAgent->asTool('translate', 'Translate text from one language to another.'),
+                // $translationAgent->asTool('translate', 'Translate text from one language to another.'),
                 // $storyIdeaGenerator->asTool('generate_story_idea', 'Generate a story idea about a given topic.'),
             ],
         ));
@@ -161,6 +169,7 @@ class CortexServiceProvider extends ServiceProvider
             prompt: 'You are a helpful assistant.',
             // llm: Cortex::llm('anthropic/claude-3-7-sonnet-20250219')
             llm: Cortex::llm('lmstudio/openai/gpt-oss-20b')
+            // llm: Cortex::llm('ollama/gpt-oss:20b')
                 ->withMaxTokens(2048)
                 ->withParameters([
                     'thinking' => [

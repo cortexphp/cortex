@@ -7,6 +7,7 @@ namespace Cortex\SDK\OpenAI\Data\Responses;
 use Generator;
 use IteratorAggregate;
 use Saloon\Http\Response;
+use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\StreamInterface;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\Error;
 use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\Unknown;
@@ -65,9 +66,13 @@ use Cortex\SDK\OpenAI\Data\Responses\Streaming\Events\ResponseImageGenerationCal
  */
 final readonly class ResponseStream implements IteratorAggregate
 {
+    private StreamInterface $body;
+
     public function __construct(
         private Response $response,
-    ) {}
+    ) {
+        $this->body = $response->getPsrResponse()->getBody();
+    }
 
     /**
      * Get an iterator for the stream.
@@ -76,77 +81,80 @@ final readonly class ResponseStream implements IteratorAggregate
      */
     public function getIterator(): Generator
     {
-        $psrResponse = $this->response->getPsrResponse();
         $meta = Meta::from($this->response->headers()->all());
 
-        while (! $psrResponse->getBody()->eof()) {
-            $line = $this->readLine($psrResponse->getBody());
+        try {
+            while (! $this->body->eof()) {
+                $line = Utils::readLine($this->body);
 
-            if (! str_starts_with($line, 'data:')) {
-                continue;
+                if (! str_starts_with($line, 'data:')) {
+                    continue;
+                }
+
+                $data = trim(substr($line, strlen('data:')));
+
+                $payload = json_decode($data, true, flags: JSON_THROW_ON_ERROR);
+
+                $event = match ($payload['type']) {
+                    'response.created' => ResponseCreated::from($payload),
+                    'response.queued' => ResponseQueued::from($payload),
+                    'response.in_progress' => ResponseInProgress::from($payload),
+                    'response.completed' => ResponseCompleted::from($payload),
+                    'response.failed' => ResponseFailed::from($payload),
+                    'response.incomplete' => ResponseIncomplete::from($payload),
+                    'response.output_item.added' => ResponseOutputItemAdded::from($payload),
+                    'response.output_item.done' => ResponseOutputItemDone::from($payload),
+                    'response.content_part.added' => ResponseContentPartAdded::from($payload),
+                    'response.content_part.done' => ResponseContentPartDone::from($payload),
+                    'response.output_text.delta' => ResponseOutputTextDelta::from($payload),
+                    'response.output_text.done' => ResponseOutputTextDone::from($payload),
+                    'response.output_text.annotation.added' => ResponseOutputTextAnnotationAdded::from($payload),
+                    'response.refusal.delta' => ResponseRefusalDelta::from($payload),
+                    'response.refusal.done' => ResponseRefusalDone::from($payload),
+                    'response.function_call_arguments.delta' => ResponseFunctionCallArgumentsDelta::from($payload),
+                    'response.function_call_arguments.done' => ResponseFunctionCallArgumentsDone::from($payload),
+                    'response.file_search_call.in_progress' => ResponseFileSearchCallInProgress::from($payload),
+                    'response.file_search_call.searching' => ResponseFileSearchCallSearching::from($payload),
+                    'response.file_search_call.completed' => ResponseFileSearchCallCompleted::from($payload),
+                    'response.web_search_call.in_progress' => ResponseWebSearchCallInProgress::from($payload),
+                    'response.web_search_call.searching' => ResponseWebSearchCallSearching::from($payload),
+                    'response.web_search_call.completed' => ResponseWebSearchCallCompleted::from($payload),
+                    'response.reasoning_summary_part.added' => ResponseReasoningSummaryPartAdded::from($payload),
+                    'response.reasoning_summary_part.done' => ResponseReasoningSummaryPartDone::from($payload),
+                    'response.reasoning_summary_text.delta' => ResponseReasoningSummaryTextDelta::from($payload),
+                    'response.reasoning_summary_text.done' => ResponseReasoningSummaryTextDone::from($payload),
+                    'response.reasoning_content_part.added' => ResponseReasoningContentPartAdded::from($payload),
+                    'response.reasoning_content_part.done' => ResponseReasoningContentPartDone::from($payload),
+                    'response.reasoning_text.delta' => ResponseReasoningTextDelta::from($payload),
+                    'response.reasoning_text.done' => ResponseReasoningTextDone::from($payload),
+                    'response.image_generation_call.in_progress' => ResponseImageGenerationCallInProgress::from($payload),
+                    'response.image_generation_call.generating' => ResponseImageGenerationCallGenerating::from($payload),
+                    'response.image_generation_call.partial_image' => ResponseImageGenerationCallPartialImage::from($payload),
+                    'response.image_generation_call.completed' => ResponseImageGenerationCallCompleted::from($payload),
+                    'response.code_interpreter_call.in_progress' => ResponseCodeInterpreterCallInProgress::from($payload),
+                    'response.code_interpreter_call.executing' => ResponseCodeInterpreterCallExecuting::from($payload),
+                    'response.code_interpreter_call.interpreting' => ResponseCodeInterpreterCallInterpreting::from($payload),
+                    'response.code_interpreter_call.code.delta' => ResponseCodeInterpreterCallCodeDelta::from($payload),
+                    'response.code_interpreter_call.code.done' => ResponseCodeInterpreterCallCodeDone::from($payload),
+                    'response.code_interpreter_call.completed' => ResponseCodeInterpreterCallCompleted::from($payload),
+                    'response.mcp_call.in_progress' => ResponseMcpCallInProgress::from($payload),
+                    'response.mcp_call.arguments.delta' => ResponseMcpCallArgumentsDelta::from($payload),
+                    'response.mcp_call.arguments.done' => ResponseMcpCallArgumentsDone::from($payload),
+                    'response.mcp_call.completed' => ResponseMcpCallCompleted::from($payload),
+                    'response.mcp_call.failed' => ResponseMcpCallFailed::from($payload),
+                    'response.mcp_list_tools.in_progress' => ResponseMcpListToolsInProgress::from($payload),
+                    'response.mcp_list_tools.completed' => ResponseMcpListToolsCompleted::from($payload),
+                    'response.mcp_list_tools.failed' => ResponseMcpListToolsFailed::from($payload),
+                    'error' => Error::from($payload),
+                    default => Unknown::from($payload),
+                };
+
+                $event->setMeta($meta);
+
+                yield $event;
             }
-
-            $data = trim(substr($line, strlen('data:')));
-
-            $payload = json_decode($data, true, flags: JSON_THROW_ON_ERROR);
-
-            $event = match ($payload['type']) {
-                'response.created' => ResponseCreated::from($payload),
-                'response.queued' => ResponseQueued::from($payload),
-                'response.in_progress' => ResponseInProgress::from($payload),
-                'response.completed' => ResponseCompleted::from($payload),
-                'response.failed' => ResponseFailed::from($payload),
-                'response.incomplete' => ResponseIncomplete::from($payload),
-                'response.output_item.added' => ResponseOutputItemAdded::from($payload),
-                'response.output_item.done' => ResponseOutputItemDone::from($payload),
-                'response.content_part.added' => ResponseContentPartAdded::from($payload),
-                'response.content_part.done' => ResponseContentPartDone::from($payload),
-                'response.output_text.delta' => ResponseOutputTextDelta::from($payload),
-                'response.output_text.done' => ResponseOutputTextDone::from($payload),
-                'response.output_text.annotation.added' => ResponseOutputTextAnnotationAdded::from($payload),
-                'response.refusal.delta' => ResponseRefusalDelta::from($payload),
-                'response.refusal.done' => ResponseRefusalDone::from($payload),
-                'response.function_call_arguments.delta' => ResponseFunctionCallArgumentsDelta::from($payload),
-                'response.function_call_arguments.done' => ResponseFunctionCallArgumentsDone::from($payload),
-                'response.file_search_call.in_progress' => ResponseFileSearchCallInProgress::from($payload),
-                'response.file_search_call.searching' => ResponseFileSearchCallSearching::from($payload),
-                'response.file_search_call.completed' => ResponseFileSearchCallCompleted::from($payload),
-                'response.web_search_call.in_progress' => ResponseWebSearchCallInProgress::from($payload),
-                'response.web_search_call.searching' => ResponseWebSearchCallSearching::from($payload),
-                'response.web_search_call.completed' => ResponseWebSearchCallCompleted::from($payload),
-                'response.reasoning_summary_part.added' => ResponseReasoningSummaryPartAdded::from($payload),
-                'response.reasoning_summary_part.done' => ResponseReasoningSummaryPartDone::from($payload),
-                'response.reasoning_summary_text.delta' => ResponseReasoningSummaryTextDelta::from($payload),
-                'response.reasoning_summary_text.done' => ResponseReasoningSummaryTextDone::from($payload),
-                'response.reasoning_content_part.added' => ResponseReasoningContentPartAdded::from($payload),
-                'response.reasoning_content_part.done' => ResponseReasoningContentPartDone::from($payload),
-                'response.reasoning_text.delta' => ResponseReasoningTextDelta::from($payload),
-                'response.reasoning_text.done' => ResponseReasoningTextDone::from($payload),
-                'response.image_generation_call.in_progress' => ResponseImageGenerationCallInProgress::from($payload),
-                'response.image_generation_call.generating' => ResponseImageGenerationCallGenerating::from($payload),
-                'response.image_generation_call.partial_image' => ResponseImageGenerationCallPartialImage::from($payload),
-                'response.image_generation_call.completed' => ResponseImageGenerationCallCompleted::from($payload),
-                'response.code_interpreter_call.in_progress' => ResponseCodeInterpreterCallInProgress::from($payload),
-                'response.code_interpreter_call.executing' => ResponseCodeInterpreterCallExecuting::from($payload),
-                'response.code_interpreter_call.interpreting' => ResponseCodeInterpreterCallInterpreting::from($payload),
-                'response.code_interpreter_call.code.delta' => ResponseCodeInterpreterCallCodeDelta::from($payload),
-                'response.code_interpreter_call.code.done' => ResponseCodeInterpreterCallCodeDone::from($payload),
-                'response.code_interpreter_call.completed' => ResponseCodeInterpreterCallCompleted::from($payload),
-                'response.mcp_call.in_progress' => ResponseMcpCallInProgress::from($payload),
-                'response.mcp_call.arguments.delta' => ResponseMcpCallArgumentsDelta::from($payload),
-                'response.mcp_call.arguments.done' => ResponseMcpCallArgumentsDone::from($payload),
-                'response.mcp_call.completed' => ResponseMcpCallCompleted::from($payload),
-                'response.mcp_call.failed' => ResponseMcpCallFailed::from($payload),
-                'response.mcp_list_tools.in_progress' => ResponseMcpListToolsInProgress::from($payload),
-                'response.mcp_list_tools.completed' => ResponseMcpListToolsCompleted::from($payload),
-                'response.mcp_list_tools.failed' => ResponseMcpListToolsFailed::from($payload),
-                'error' => Error::from($payload),
-                default => Unknown::from($payload),
-            };
-
-            $event->setMeta($meta);
-
-            yield $event;
+        } finally {
+            $this->body->close();
         }
     }
 
@@ -158,24 +166,5 @@ final readonly class ResponseStream implements IteratorAggregate
     public static function fromResponse(Response $response): self
     {
         return new self($response);
-    }
-
-    private function readLine(StreamInterface $stream): string
-    {
-        $buffer = '';
-
-        while (! $stream->eof()) {
-            if ('' === ($byte = $stream->read(1))) {
-                return $buffer;
-            }
-
-            $buffer .= $byte;
-
-            if ($byte === "\n") {
-                break;
-            }
-        }
-
-        return $buffer;
     }
 }

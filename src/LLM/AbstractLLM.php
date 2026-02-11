@@ -402,6 +402,16 @@ abstract class AbstractLLM implements LLM
         return $this->parameters;
     }
 
+    public function getTemperature(): ?float
+    {
+        return $this->temperature;
+    }
+
+    public function getMaxTokens(): ?int
+    {
+        return $this->maxTokens;
+    }
+
     public function isStreaming(): bool
     {
         return $this->streaming;

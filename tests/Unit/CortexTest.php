@@ -9,11 +9,11 @@ use Cortex\Agents\Agent;
 use Cortex\Prompts\Prompt;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Data\Messages\UserMessage;
-use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
 use Cortex\Prompts\Builders\TextPromptBuilder;
 use Cortex\Agents\Prebuilt\GenericAgentBuilder;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
 use Cortex\Embeddings\Contracts\Embeddings as EmbeddingsContract;
 
 describe('Cortex', function (): void {
@@ -49,20 +49,30 @@ describe('Cortex', function (): void {
 
     describe('llm()', function (): void {
         test('it can get an LLM instance with provider and model', function (): void {
-            expect(Cortex::llm('openai', 'gpt-4o'))->toBeInstanceOf(OpenAIChat::class);
+            expect(Cortex::llm('openai', 'gpt-5'))->toBeInstanceOf(OpenAIResponses::class);
         });
 
         test('it can get an LLM instance via shortcut string', function (): void {
-            expect(Cortex::llm('openai/gpt-4o'))->toBeInstanceOf(OpenAIChat::class);
+            expect(Cortex::llm('openai/gpt-5'))->toBeInstanceOf(OpenAIResponses::class);
         });
 
         test('it can get an LLM instance with a closure', function (): void {
             $llm = Cortex::llm('openai', function (LLM $llm): LLM {
-                return $llm->withModel('gpt-4o');
+                return $llm->withModel('gpt-5');
             });
 
-            expect($llm)->toBeInstanceOf(OpenAIChat::class)
-                ->and($llm->getModel())->toBe('gpt-4o');
+            expect($llm)->toBeInstanceOf(OpenAIResponses::class)
+                ->and($llm->getModel())->toBe('gpt-5');
+        });
+
+        test('it can get an LLM instance with a closure and model', function (): void {
+            $llm = Cortex::llm('openai/gpt-5', function (LLM $llm): LLM {
+                return $llm->withTemperature(0.5);
+            });
+
+            expect($llm)->toBeInstanceOf(OpenAIResponses::class)
+                ->and($llm->getModel())->toBe('gpt-5')
+                ->and($llm->getTemperature())->toBe(0.5);
         });
 
         test('it can get an LLM instance with null provider', function (): void {

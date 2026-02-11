@@ -26,7 +26,7 @@ final readonly class LoggingSubscriber implements InternalEventSubscriber
                 'stage.*',
                 'agent.stream_chunk',
                 'runtime_config.*',
-                'chat_model.*',
+                'chat_model.stream',
                 'output_parser.*',
             ];
 

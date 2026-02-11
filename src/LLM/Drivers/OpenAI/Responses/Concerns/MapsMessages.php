@@ -27,13 +27,13 @@ trait MapsMessages
     protected function mapMessagesForInput(MessageCollection $messages): array
     {
         return $messages
-            ->map(fn(Message $message): array => match (true) {
-                $message instanceof ToolMessage => $this->mapToolMessage($message),
+            ->flatMap(fn(Message $message): array => match (true) {
+                $message instanceof ToolMessage => [$this->mapToolMessage($message)],
                 $message instanceof AssistantMessage && $message->toolCalls?->isNotEmpty() => $this->mapAssistantMessageWithToolCalls($message),
-                default => [
+                default => [[
                     'role' => $message->role()->value,
                     'content' => $this->mapContentForInput($message->content()),
-                ],
+                ]],
             })
             ->values()
             ->toArray();
@@ -44,36 +44,52 @@ trait MapsMessages
      */
     private function mapToolMessage(ToolMessage $message): array
     {
+        $output = $message->text();
+
+        if ($output === null) {
+            $encodedOutput = json_encode($this->mapContentForInput($message->content()));
+            $output = $encodedOutput !== false ? $encodedOutput : '';
+        }
+
         return [
-            'role' => $message->role()->value,
-            'content' => $message->content(),
-            'tool_call_id' => $message->id,
+            'type' => 'function_call_output',
+            'call_id' => $message->id,
+            'output' => $output,
         ];
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<int, array<string, mixed>>
      */
     private function mapAssistantMessageWithToolCalls(AssistantMessage $message): array
     {
-        $mapped = [
-            'role' => $message->role()->value,
-        ];
+        $mapped = [];
 
         $content = $this->mapAssistantContentForInput($message->content());
 
         if ($content !== []) {
-            $mapped['content'] = $content;
+            $mapped[] = [
+                'role' => $message->role()->value,
+                'content' => $content,
+            ];
         }
 
-        $mapped['tool_calls'] = $message->toolCalls->map(fn(ToolCall $toolCall): array => [
-            'id' => $toolCall->id,
-            'type' => 'function',
-            'function' => [
+        foreach ($message->toolCalls as $toolCall) {
+            /** @var ToolCall $toolCall */
+            $arguments = $toolCall->function->delta;
+
+            if ($arguments === null) {
+                $encodedArguments = json_encode($toolCall->function->arguments);
+                $arguments = $encodedArguments !== false ? $encodedArguments : '{}';
+            }
+
+            $mapped[] = [
+                'type' => 'function_call',
+                'call_id' => $toolCall->id,
                 'name' => $toolCall->function->name,
-                'arguments' => json_encode($toolCall->function->arguments),
-            ],
-        ])->toArray();
+                'arguments' => $arguments,
+            ];
+        }
 
         return $mapped;
     }

@@ -7,6 +7,7 @@ namespace Cortex\SDK\Anthropic\Data\Messages;
 use Generator;
 use IteratorAggregate;
 use Saloon\Http\Response;
+use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\StreamInterface;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\Ping;
 use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\Unknown;
@@ -22,9 +23,13 @@ use Cortex\SDK\Anthropic\Data\Messages\Streaming\Events\ContentBlockStart;
  */
 final readonly class MessageStream implements IteratorAggregate
 {
+    private StreamInterface $body;
+
     public function __construct(
         private Response $response,
-    ) {}
+    ) {
+        $this->body = $response->getPsrResponse()->getBody();
+    }
 
     /**
      * Get an iterator for the stream.
@@ -33,34 +38,37 @@ final readonly class MessageStream implements IteratorAggregate
      */
     public function getIterator(): Generator
     {
-        $psrResponse = $this->response->getPsrResponse();
         $meta = Meta::from($this->response->headers()->all());
 
-        while (! $psrResponse->getBody()->eof()) {
-            $line = $this->readLine($psrResponse->getBody());
+        try {
+            while (! $this->body->eof()) {
+                $line = Utils::readLine($this->body);
 
-            if (! str_starts_with($line, 'data:')) {
-                continue;
+                if (! str_starts_with($line, 'data:')) {
+                    continue;
+                }
+
+                $data = trim(substr($line, strlen('data:')));
+
+                $payload = json_decode($data, true, flags: JSON_THROW_ON_ERROR);
+
+                $event = match ($payload['type']) {
+                    'message_start' => MessageStart::from($payload),
+                    'message_delta' => MessageDelta::from($payload),
+                    'message_stop' => MessageStop::from($payload),
+                    'content_block_start' => ContentBlockStart::from($payload),
+                    'content_block_delta' => ContentBlockDelta::from($payload),
+                    'content_block_stop' => ContentBlockStop::from($payload),
+                    'ping' => Ping::from($payload),
+                    default => Unknown::from($payload),
+                };
+
+                $event->setMeta($meta);
+
+                yield $event;
             }
-
-            $data = trim(substr($line, strlen('data:')));
-
-            $payload = json_decode($data, true, flags: JSON_THROW_ON_ERROR);
-
-            $event = match ($payload['type']) {
-                'message_start' => MessageStart::from($payload),
-                'message_delta' => MessageDelta::from($payload),
-                'message_stop' => MessageStop::from($payload),
-                'content_block_start' => ContentBlockStart::from($payload),
-                'content_block_delta' => ContentBlockDelta::from($payload),
-                'content_block_stop' => ContentBlockStop::from($payload),
-                'ping' => Ping::from($payload),
-                default => Unknown::from($payload),
-            };
-
-            $event->setMeta($meta);
-
-            yield $event;
+        } finally {
+            $this->body->close();
         }
     }
 
@@ -72,24 +80,5 @@ final readonly class MessageStream implements IteratorAggregate
     public static function fromResponse(Response $response): self
     {
         return new self($response);
-    }
-
-    private function readLine(StreamInterface $stream): string
-    {
-        $buffer = '';
-
-        while (! $stream->eof()) {
-            if ('' === ($byte = $stream->read(1))) {
-                return $buffer;
-            }
-
-            $buffer .= $byte;
-
-            if ($byte === "\n") {
-                break;
-            }
-        }
-
-        return $buffer;
     }
 }

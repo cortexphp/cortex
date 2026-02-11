@@ -95,13 +95,13 @@ trait MapsStreamResponse
 
                 $this->processStreamEvent($event);
 
+                $messageId = $this->extractMessageId($event, $messageId);
+
                 $chunkType = $this->mapChunkType($event);
 
                 if ($chunkType === null) {
                     continue;
                 }
-
-                $messageId = $this->extractMessageId($event, $messageId);
 
                 $chatGenerationChunk = $this->applyOutputParserIfApplicable(
                     $this->buildChunk($event, $chunkType, $messageId),
@@ -159,6 +159,22 @@ trait MapsStreamResponse
 
     private bool $isNewToolCall = false;
 
+    private bool $hasEmittedMessageStart = false;
+
+    private bool $hasEmittedMessageEnd = false;
+
+    private bool $hasOpenTextChunk = false;
+
+    /**
+     * @var array<string, bool>
+     */
+    private array $openToolCallChunks = [];
+
+    /**
+     * @var array<string, bool>
+     */
+    private array $openReasoningChunks = [];
+
     private function resetStreamState(): void
     {
         $this->completedContent = [];
@@ -173,6 +189,11 @@ trait MapsStreamResponse
         $this->responseUsage = null;
         $this->responseStatus = null;
         $this->isNewToolCall = false;
+        $this->hasEmittedMessageStart = false;
+        $this->hasEmittedMessageEnd = false;
+        $this->hasOpenTextChunk = false;
+        $this->openToolCallChunks = [];
+        $this->openReasoningChunks = [];
     }
 
     private function processStreamEvent(StreamEvent $event): void
@@ -237,6 +258,7 @@ trait MapsStreamResponse
                 'name' => $item->name,
                 'arguments' => $item->arguments ?? '',
             ];
+            $this->openToolCallChunks[$item->id] = true;
         }
 
         if ($item instanceof ReasoningOutputItem) {
@@ -436,32 +458,37 @@ trait MapsStreamResponse
             $event instanceof Error => ChunkType::Error,
             $event instanceof ResponseCreated,
             $event instanceof ResponseQueued,
-            $event instanceof ResponseInProgress => ChunkType::MessageStart,
+            $event instanceof ResponseInProgress => $this->emitMessageStartOnce(),
             $event instanceof ResponseCompleted,
             $event instanceof ResponseFailed,
             $event instanceof ResponseIncomplete => $this->resolveTerminalChunkType(),
             $event instanceof ResponseOutputItemAdded => $this->resolveOutputItemAddedType($event),
-            $event instanceof ResponseOutputItemDone => ChunkType::MessageEnd,
-            $event instanceof ResponseContentPartAdded => ChunkType::TextStart,
-            $event instanceof ResponseContentPartDone => ChunkType::TextEnd,
-            $event instanceof ResponseOutputTextDelta => $this->pendingTextContent !== null
-                && $this->pendingTextContent->text === $event->delta
-                ? ChunkType::TextStart
-                : ChunkType::TextDelta,
-            $event instanceof ResponseOutputTextDone => ChunkType::TextEnd,
+            $event instanceof ResponseOutputItemDone => null,
+            $event instanceof ResponseContentPartAdded => $this->openTextChunk(),
+            $event instanceof ResponseContentPartDone => $this->closeTextChunk(),
+            $event instanceof ResponseOutputTextDelta => $this->hasOpenTextChunk
+                ? ChunkType::TextDelta
+                : $this->openTextChunk(),
+            $event instanceof ResponseOutputTextDone => $this->closeTextChunk(),
             $event instanceof ResponseOutputTextAnnotationAdded => ChunkType::TextDelta,
-            $event instanceof ResponseRefusalDelta => ChunkType::TextDelta,
-            $event instanceof ResponseRefusalDone => ChunkType::MessageEnd,
+            $event instanceof ResponseRefusalDelta => $this->hasOpenTextChunk
+                ? ChunkType::TextDelta
+                : $this->openTextChunk(),
+            $event instanceof ResponseRefusalDone => $this->closeTextChunk(),
             $event instanceof ResponseFunctionCallArgumentsDelta => ChunkType::ToolInputDelta,
-            $event instanceof ResponseFunctionCallArgumentsDone => ChunkType::ToolInputEnd,
-            $event instanceof ResponseReasoningSummaryPartAdded => ChunkType::ReasoningStart,
-            $event instanceof ResponseReasoningSummaryPartDone => ChunkType::ReasoningEnd,
-            $event instanceof ResponseReasoningSummaryTextDelta => ChunkType::ReasoningDelta,
-            $event instanceof ResponseReasoningSummaryTextDone => ChunkType::ReasoningEnd,
-            $event instanceof ResponseReasoningContentPartAdded => ChunkType::ReasoningStart,
-            $event instanceof ResponseReasoningContentPartDone => ChunkType::ReasoningEnd,
-            $event instanceof ResponseReasoningTextDelta => ChunkType::ReasoningDelta,
-            $event instanceof ResponseReasoningTextDone => ChunkType::ReasoningEnd,
+            $event instanceof ResponseFunctionCallArgumentsDone => $this->closeToolCallChunk($event->itemId),
+            $event instanceof ResponseReasoningSummaryPartAdded => $this->openReasoningChunk($event),
+            $event instanceof ResponseReasoningSummaryPartDone => $this->closeReasoningChunk($event),
+            $event instanceof ResponseReasoningSummaryTextDelta => $this->isReasoningChunkOpen($event)
+                ? ChunkType::ReasoningDelta
+                : $this->openReasoningChunk($event),
+            $event instanceof ResponseReasoningSummaryTextDone => $this->closeReasoningChunk($event),
+            $event instanceof ResponseReasoningContentPartAdded => $this->openReasoningChunk($event),
+            $event instanceof ResponseReasoningContentPartDone => $this->closeReasoningChunk($event),
+            $event instanceof ResponseReasoningTextDelta => $this->isReasoningChunkOpen($event)
+                ? ChunkType::ReasoningDelta
+                : $this->openReasoningChunk($event),
+            $event instanceof ResponseReasoningTextDone => $this->closeReasoningChunk($event),
             $event instanceof ResponseFileSearchCallInProgress,
             $event instanceof ResponseFileSearchCallSearching => ChunkType::ToolInputDelta,
             $event instanceof ResponseFileSearchCallCompleted => ChunkType::ToolInputEnd,
@@ -496,23 +523,137 @@ trait MapsStreamResponse
         return $type;
     }
 
-    private function resolveTerminalChunkType(): ChunkType
+    private function resolveTerminalChunkType(): ?ChunkType
     {
-        $finishReason = $this->mapFinishReason($this->responseStatus);
-
-        if ($finishReason !== null && $this->toolCallsSoFar !== []) {
-            return ChunkType::ToolInputEnd;
+        if ($this->hasEmittedMessageEnd) {
+            return null;
         }
+
+        $this->hasEmittedMessageEnd = true;
 
         return ChunkType::MessageEnd;
     }
 
-    private function resolveOutputItemAddedType(ResponseOutputItemAdded $event): ChunkType
+    private function resolveOutputItemAddedType(ResponseOutputItemAdded $event): ?ChunkType
     {
         if ($this->isNewToolCall && $event->item instanceof FunctionToolCallOutputItem) {
+            $this->openToolCallChunks[$event->item->id] = true;
+
             return ChunkType::ToolInputStart;
         }
 
+        return null;
+    }
+
+    private function emitMessageStartOnce(): ?ChunkType
+    {
+        if ($this->hasEmittedMessageStart) {
+            return null;
+        }
+
+        $this->hasEmittedMessageStart = true;
+
         return ChunkType::MessageStart;
+    }
+
+    private function openTextChunk(): ?ChunkType
+    {
+        if ($this->hasOpenTextChunk) {
+            return null;
+        }
+
+        $this->hasOpenTextChunk = true;
+
+        return ChunkType::TextStart;
+    }
+
+    private function closeTextChunk(): ?ChunkType
+    {
+        if (! $this->hasOpenTextChunk) {
+            return null;
+        }
+
+        $this->hasOpenTextChunk = false;
+
+        return ChunkType::TextEnd;
+    }
+
+    private function closeToolCallChunk(string $itemId): ?ChunkType
+    {
+        if (! ($this->openToolCallChunks[$itemId] ?? false)) {
+            return null;
+        }
+
+        $this->openToolCallChunks[$itemId] = false;
+
+        return ChunkType::ToolInputEnd;
+    }
+
+    private function openReasoningChunk(StreamEvent $event): ?ChunkType
+    {
+        $key = $this->reasoningChunkKey($event);
+
+        if ($key === null) {
+            return ChunkType::ReasoningStart;
+        }
+
+        if ($this->openReasoningChunks[$key] ?? false) {
+            return null;
+        }
+
+        $this->openReasoningChunks[$key] = true;
+
+        return ChunkType::ReasoningStart;
+    }
+
+    private function closeReasoningChunk(StreamEvent $event): ?ChunkType
+    {
+        $key = $this->reasoningChunkKey($event);
+
+        if ($key === null) {
+            return null;
+        }
+
+        if (! ($this->openReasoningChunks[$key] ?? false)) {
+            return null;
+        }
+
+        $this->openReasoningChunks[$key] = false;
+
+        return ChunkType::ReasoningEnd;
+    }
+
+    private function isReasoningChunkOpen(StreamEvent $event): bool
+    {
+        $key = $this->reasoningChunkKey($event);
+
+        if ($key === null) {
+            return false;
+        }
+
+        return (bool) ($this->openReasoningChunks[$key] ?? false);
+    }
+
+    private function reasoningChunkKey(StreamEvent $event): ?string
+    {
+        return match (true) {
+            $event instanceof ResponseReasoningSummaryPartAdded,
+            $event instanceof ResponseReasoningSummaryPartDone,
+            $event instanceof ResponseReasoningSummaryTextDelta,
+            $event instanceof ResponseReasoningSummaryTextDone => sprintf(
+                'summary:%s:%d',
+                $event->itemId,
+                $event->summaryIndex,
+            ),
+            $event instanceof ResponseReasoningContentPartAdded,
+            $event instanceof ResponseReasoningContentPartDone,
+            $event instanceof ResponseReasoningTextDelta,
+            $event instanceof ResponseReasoningTextDone => sprintf(
+                'content:%s:%d',
+                $event->itemId,
+                $event->contentIndex,
+            ),
+            default => null,
+        };
     }
 }

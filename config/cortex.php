@@ -30,8 +30,7 @@ return [
         ],
 
         'openai' => [
-            'driver' => LLMDriver::OpenAIChat,
-            // 'driver' => LLMDriver::OpenAIResponses,
+            'driver' => LLMDriver::OpenAIResponses,
             'options' => [
                 'api_key' => env('OPENAI_API_KEY', ''),
                 'base_uri' => env('OPENAI_BASE_URI'),
@@ -75,9 +74,7 @@ return [
         ],
 
         'lmstudio' => [
-            // 'driver' => LLMDriver::OpenAIChat,
             'driver' => LLMDriver::OpenAIResponses,
-            // 'driver' => LLMDriver::Anthropic,
             'options' => [
                 'api_key' => 'lmstudio',
                 'base_uri' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234/v1'),

@@ -26,6 +26,8 @@ readonly class ChatModelStart implements ChatModelEvent
 
     public function toArray(): array
     {
-        return [];
+        return [
+            'parameters' => $this->parameters,
+        ];
     }
 }
