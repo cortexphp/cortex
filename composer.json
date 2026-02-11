@@ -21,7 +21,7 @@
         "cortexphp/json-schema": "^1.0",
         "cortexphp/model-info": "^0.3",
         "guzzlehttp/psr7": "^2.8",
-        "illuminate/collections": "^12.0",
+        "illuminate/collections": "^12.49",
         "laravel/prompts": "^0.3.8",
         "openai-php/client": "^0.18",
         "php-mcp/client": "^1.0",
@@ -67,7 +67,7 @@
         }
     },
     "scripts": {
-        "test": "pest",
+        "test": "pest --parallel",
         "ecs": "ecs check --fix",
         "rector": "rector process",
         "stan": "phpstan analyse",
