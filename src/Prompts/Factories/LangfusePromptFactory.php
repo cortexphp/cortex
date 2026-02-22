@@ -191,7 +191,7 @@ class LangfusePromptFactory implements PromptFactory
         try {
             $result = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            throw new PromptException('Invalid JSON response from Langfuse: ' . $e->getMessage());
+            throw new PromptException('Invalid JSON response from Langfuse: ' . $e->getMessage(), $e->getCode(), $e);
         }
 
         if ($cache !== null) {

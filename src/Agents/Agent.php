@@ -645,7 +645,7 @@ class Agent implements Pipeable
             try {
                 collect($output)->ensure(JsonSchema::class);
             } catch (UnexpectedValueException $e) {
-                throw new GenericException('Invalid output schema: ' . $e->getMessage(), previous: $e);
+                throw new GenericException('Invalid output schema: ' . $e->getMessage(), $e->getCode(), previous: $e);
             }
 
             return Schema::object()->properties(...$output);
