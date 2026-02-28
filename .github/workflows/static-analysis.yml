@@ -1,5 +1,9 @@
 name: Static Analysis
 
+permissions:
+  contents: read
+  pull-requests: write
+
 on: [push]
 
 concurrency:
@@ -65,5 +69,8 @@ jobs:
           restore-keys: |
             ecs-cache-
 
-      - name: Run format checks
-        run: composer format --no-progress-bar
+      - name: Run Rector
+        run: ./vendor/bin/rector process --dry-run --no-progress-bar --no-diffs --output-format=github
+
+      - name: Run ECS
+        run: ./vendor/bin/ecs check --no-progress-bar --no-diffs --output-format=checkstyle

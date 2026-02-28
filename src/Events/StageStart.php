@@ -18,4 +18,18 @@ readonly class StageStart implements StageEvent
         public mixed $payload,
         public RuntimeConfig $config,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'stage.start';
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'run_id' => $this->config->runId,
+            'thread_id' => $this->config->threadId,
+            'stage' => $this->stage::class,
+        ];
+    }
 }

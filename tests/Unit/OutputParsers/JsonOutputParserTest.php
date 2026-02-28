@@ -100,15 +100,58 @@ test('it can parse partial strings', function (string $output, array $expected):
         '{"foo": "bar", "baz": {"hel',
         [
             'foo' => 'bar',
-            'baz' => [
-                'hel' => null,
-            ],
+            'baz' => [],
         ],
     ],
     [
         '{"hello": {"world"}}',
         [
             'hello' => [],
+        ],
+    ],
+    [
+        '{"foo": "bar", "baz": 1',
+        [
+            'foo' => 'bar',
+            'baz' => 1,
+        ],
+    ],
+    [
+        '{"array": [1, 2, 3',
+        [
+            'array' => [1, 2, 3],
+        ],
+    ],
+    [
+        '{"numbers": [1, 2, ',
+        [
+            'numbers' => [1, 2],
+        ],
+    ],
+    [
+        '{"open_object": {',
+        [
+            'open_object' => [],
+        ],
+    ],
+    [
+        '{"nested": {"key": "val',
+        [
+            'nested' => [
+                'key' => 'val',
+            ],
+        ],
+    ],
+    [
+        '{"array": [',
+        [
+            'array' => [],
+        ],
+    ],
+    [
+        '{"missing_colon" "oops"}',
+        [
+            'missing_colon' => 'oops',
         ],
     ],
 ]);

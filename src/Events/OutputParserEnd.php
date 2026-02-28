@@ -13,4 +13,14 @@ readonly class OutputParserEnd implements OutputParserEvent
         public OutputParser $outputParser,
         public mixed $parsed,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'output_parser.end';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

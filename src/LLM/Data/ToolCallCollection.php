@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Cortex\LLM\Data;
 
+use Cortex\Events\ToolCallEnd;
 use Cortex\LLM\Contracts\Tool;
+use Cortex\Events\ToolCallStart;
 use Cortex\Pipeline\RuntimeConfig;
 use Illuminate\Support\Collection;
 use Cortex\LLM\Data\Messages\MessageCollection;
@@ -37,7 +39,7 @@ class ToolCallCollection extends Collection
             if ($matchingTool === null) {
                 // If we didn't find a matching tool, and there is only one tool and
                 // one tool call, we will assume it's the correct tool.
-                if ($availableTools->containsOneItem() && $this->containsOneItem()) {
+                if ($availableTools->hasSole() && $this->hasSole()) {
                     /** @var \Cortex\LLM\Contracts\Tool $matchingTool */
                     $matchingTool = $availableTools->first();
                 } else {
@@ -46,7 +48,11 @@ class ToolCallCollection extends Collection
                 }
             }
 
-            return $matchingTool->invokeAsToolMessage($toolCall, $config);
+            $config->dispatchEvent(new ToolCallStart($toolCall, $config));
+            $toolMessage = $matchingTool->invokeAsToolMessage($toolCall, $config);
+            $config->dispatchEvent(new ToolCallEnd($toolMessage, $config));
+
+            return $toolMessage;
         })
             ->filter()
             ->values()

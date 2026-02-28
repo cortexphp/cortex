@@ -18,4 +18,16 @@ readonly class ChatModelStart implements ChatModelEvent
         public MessageCollection $messages,
         public array $parameters = [],
     ) {}
+
+    public function eventId(): string
+    {
+        return 'chat_model.start';
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'parameters' => $this->parameters,
+        ];
+    }
 }

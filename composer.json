@@ -17,24 +17,31 @@
     ],
     "require": {
         "php": "^8.4",
-        "adhocore/json-fixer": "^1.0",
-        "cortexphp/json-schema": "dev-main",
+        "cortexphp/json-repair": "^0.4",
+        "cortexphp/json-schema": "^1.0",
         "cortexphp/model-info": "^0.3",
-        "illuminate/collections": "^12.0",
+        "guzzlehttp/psr7": "^2.8",
+        "illuminate/collections": "^12.49",
         "laravel/prompts": "^0.3.8",
-        "mozex/anthropic-php": "^1.1",
         "openai-php/client": "^0.18",
         "php-mcp/client": "^1.0",
         "psr-discovery/cache-implementations": "^1.2",
         "psr-discovery/event-dispatcher-implementations": "^1.1",
         "react/async": "^4.3",
-        "spatie/laravel-package-tools": "^1.17"
+        "saloonphp/cache-plugin": "^3.0",
+        "saloonphp/saloon": "^3.14",
+        "spatie/laravel-package-tools": "^1.17",
+        "spatie/yaml-front-matter": "^2.1"
     },
     "require-dev": {
+        "beyondcode/laravel-dump-server": "^2.1",
         "guzzlehttp/guzzle": "^7.9",
         "hkulekci/qdrant": "^0.5.8",
+        "inertiajs/inertia-laravel": "^2.0",
+        "laravel/wayfinder": "^0.1.13",
         "league/event": "^3.0",
         "mockery/mockery": "^1.6",
+        "monolog/monolog": "^3.10",
         "orchestra/testbench": "^10.6",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-type-coverage": "^4.0",
@@ -60,7 +67,7 @@
         }
     },
     "scripts": {
-        "test": "pest",
+        "test": "pest --parallel",
         "ecs": "ecs check --fix",
         "rector": "rector process",
         "stan": "phpstan analyse",
@@ -86,6 +93,10 @@
             "Composer\\Config::disableProcessTimeout",
             "@build",
             "@php vendor/bin/testbench serve --ansi"
+        ],
+        "dev": [
+            "Composer\\Config::disableProcessTimeout",
+            "npx concurrently 'composer serve' 'npm run dev' -c '#a78bfa,#34d399' --names=server,vite --kill-others"
         ]
     },
     "config": {

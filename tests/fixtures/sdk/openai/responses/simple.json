@@ -1,0 +1,33 @@
+{
+    "statusCode": 200,
+    "headers": {
+        "Date": "Thu, 15 Jan 2026 16:50:23 GMT",
+        "Content-Type": "application\/json",
+        "Content-Length": "1576",
+        "Connection": "keep-alive",
+        "x-ratelimit-limit-requests": "5000",
+        "x-ratelimit-limit-tokens": "4000000",
+        "x-ratelimit-remaining-requests": "4999",
+        "x-ratelimit-remaining-tokens": "3999968",
+        "x-ratelimit-reset-requests": "12ms",
+        "x-ratelimit-reset-tokens": "0s",
+        "openai-version": "2020-10-01",
+        "openai-organization": "user-kh6mcena3vodflcmdl35kovz",
+        "openai-project": "proj_lMW3RmfgZCZ7JPoXeXik9Etv",
+        "x-request-id": "req_4944d4a45fff4d89974f65dbf1b86dd5",
+        "openai-processing-ms": "1678",
+        "x-envoy-upstream-service-time": "1682",
+        "cf-cache-status": "DYNAMIC",
+        "Set-Cookie": [
+            "__cf_bm=PNOAk.39kkVqAiS8LZbFb_qjusYBUqKHUnPbhixgmZc-1768495823-1.0.1.1-HyRua8_HVE1auH4x9SZfqwRsW_fwIHbVBeYuSiYcIBCyhk1TYsRHbUsgldToWv.qFusEZBRDg73Nu0qgzXji6ZcMi5AoU9KC.j2TX9YBfIE; path=\/; expires=Thu, 15-Jan-26 17:20:23 GMT; domain=.api.openai.com; HttpOnly; Secure; SameSite=None",
+            "_cfuvid=G1wQwFkE6QWrBkMgjUS3WWYmn_G.v7LyBrskj7_mGT4-1768495823921-0.0.1.1-604800000; path=\/; domain=.api.openai.com; HttpOnly; Secure; SameSite=None"
+        ],
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        "X-Content-Type-Options": "nosniff",
+        "Server": "cloudflare",
+        "CF-RAY": "9be6df280b2ac0d8-LHR",
+        "alt-svc": "h3=\":443\"; ma=86400"
+    },
+    "data": "{\n  \"id\": \"resp_0a7a80a18fa483400069691ace2f108198823546480110e66b\",\n  \"object\": \"response\",\n  \"created_at\": 1768495822,\n  \"status\": \"completed\",\n  \"background\": false,\n  \"billing\": {\n    \"payer\": \"developer\"\n  },\n  \"completed_at\": 1768495823,\n  \"error\": null,\n  \"frequency_penalty\": 0.0,\n  \"incomplete_details\": null,\n  \"instructions\": null,\n  \"max_output_tokens\": 1024,\n  \"max_tool_calls\": null,\n  \"model\": \"gpt-4o-mini-2024-07-18\",\n  \"output\": [\n    {\n      \"id\": \"msg_0a7a80a18fa483400069691acf6ec081988bc87384ba1e0322\",\n      \"type\": \"message\",\n      \"status\": \"completed\",\n      \"content\": [\n        {\n          \"type\": \"output_text\",\n          \"annotations\": [],\n          \"logprobs\": [],\n          \"text\": \"Hello! I'm doing well, thank you. How about you?\"\n        }\n      ],\n      \"role\": \"assistant\"\n    }\n  ],\n  \"parallel_tool_calls\": true,\n  \"presence_penalty\": 0.0,\n  \"previous_response_id\": null,\n  \"prompt_cache_key\": null,\n  \"prompt_cache_retention\": null,\n  \"reasoning\": {\n    \"effort\": null,\n    \"summary\": null\n  },\n  \"safety_identifier\": null,\n  \"service_tier\": \"default\",\n  \"store\": true,\n  \"temperature\": 1.0,\n  \"text\": {\n    \"format\": {\n      \"type\": \"text\"\n    },\n    \"verbosity\": \"medium\"\n  },\n  \"tool_choice\": \"auto\",\n  \"tools\": [],\n  \"top_logprobs\": 0,\n  \"top_p\": 1.0,\n  \"truncation\": \"disabled\",\n  \"usage\": {\n    \"input_tokens\": 13,\n    \"input_tokens_details\": {\n      \"cached_tokens\": 0\n    },\n    \"output_tokens\": 14,\n    \"output_tokens_details\": {\n      \"reasoning_tokens\": 0\n    },\n    \"total_tokens\": 27\n  },\n  \"user\": null,\n  \"metadata\": {}\n}",
+    "context": []
+}

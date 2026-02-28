@@ -4,20 +4,33 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
+use Illuminate\Contracts\Support\Arrayable;
 
-final class RunStarted extends AbstractEvent
+/**
+ * @implements Arrayable<string, mixed>
+ */
+final class RunStarted extends AbstractEvent implements Arrayable
 {
+    public EventType $type = EventType::RunStarted;
+
     public function __construct(
-        ?DateTimeImmutable $timestamp = null,
-        mixed $rawEvent = null,
         public string $threadId = '',
         public string $runId = '',
         public ?string $parentRunId = null,
         public mixed $input = null,
-    ) {
-        parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::RunStarted;
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->buildArray([
+            'threadId' => $this->threadId,
+            'runId' => $this->runId,
+            'parentRunId' => $this->parentRunId,
+            'input' => $this->input,
+        ]);
     }
 }

@@ -10,7 +10,7 @@ use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\SystemMessage;
-use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
+use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 
 $prompt = Cortex::prompt([
     new SystemMessage('You are an expert at geography.'),
@@ -45,7 +45,7 @@ $prompt = Cortex::prompt([
 ]);
 
 // Get a generic agent builder from the prompt
-$agentBuilder = $prompt->agentBuilder();
+$agentBuilder = $prompt->agent();
 
 $result = $agentBuilder->invoke(input: [
     'country' => 'France',
@@ -67,6 +67,10 @@ $prompt = Prompt::factory()->make('test-prompt');
 $prompt = Prompt::builder()->messages([
     new SystemMessage('You are an expert at geography.'),
     new UserMessage('What is the capital of {country}?'),
+]);
+
+$result = $prompt->agent()->invoke(input: [
+    'country' => 'France',
 ]);
 
 // Uses default llm driver
@@ -93,7 +97,7 @@ $result = Cortex::llm('anthropic', 'claude-3-5-sonnet-20240620')
     ]);
 
 $jokeAgent = new Agent(
-    name: 'joke_generator',
+    id: 'joke_generator',
     prompt: 'You are a joke generator. You generate jokes about {topic}.',
     llm: 'ollama:gpt-oss:20b',
 );
@@ -117,11 +121,11 @@ Cortex::agent('weather_agent')->invoke(input: [
 // ]));
 
 $agent = Cortex::agent()
-    ->withName('weather_agent')
+    ->withId('weather_agent')
     ->withPrompt('You are a weather agent. You tell the weather in {location}.')
     ->withLLM('lmstudio/openai/gpt-oss-20b')
     ->withTools([
-        OpenMeteoWeatherTool::class,
+        GetCurrentWeatherTool::class,
     ])
     ->withOutput([
         Schema::string('location')->required(),

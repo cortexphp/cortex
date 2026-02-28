@@ -15,4 +15,14 @@ readonly class ChatModelEnd implements ChatModelEvent
         public LLM $llm,
         public ChatResult|ChatStreamResult $result,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'chat_model.end';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

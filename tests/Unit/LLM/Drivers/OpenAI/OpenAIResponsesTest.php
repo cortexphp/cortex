@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cortex\Tests\Unit\LLM\Drivers\OpenAI;
 
-use Exception;
+use Throwable;
 use Cortex\LLM\Data\Usage;
 use Cortex\Attributes\Tool;
 use Cortex\JsonSchema\Schema;
@@ -16,53 +16,169 @@ use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Data\FunctionCall;
 use Cortex\Events\ChatModelStream;
-use Cortex\Exceptions\LLMException;
+use Cortex\LLM\Enums\FinishReason;
+use Saloon\Http\Faking\MockClient;
 use Cortex\LLM\Data\ChatGeneration;
+use Saloon\Http\Faking\MockResponse;
 use Cortex\Events\ChatModelStreamEnd;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\ModelInfo\Enums\ModelFeature;
+use Cortex\LLM\Data\Messages\ToolMessage;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Data\Messages\AssistantMessage;
-use OpenAI\Responses\Responses\CreateResponse;
+use Cortex\SDK\OpenAI\Requests\CreateResponse;
 use Cortex\LLM\Data\Messages\MessageCollection;
-use OpenAI\Responses\Responses\CreateStreamedResponse;
+use Cortex\LLM\Data\Messages\Content\TextContent;
+use Cortex\LLM\Data\Messages\Content\ReasoningContent;
 use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
+
+/**
+ * @return array<int, ChatGenerationChunk>
+ */
+function collectOpenAIResponseStreamChunks(ChatStreamResult $chunks): array
+{
+    $collected = [];
+
+    foreach ($chunks as $chunk) {
+        expect($chunk)->toBeInstanceOf(ChatGenerationChunk::class)
+            ->and($chunk->message)->toBeInstanceOf(AssistantMessage::class)
+            ->and($chunk->contentSoFar)->toBeArray();
+
+        $collected[] = $chunk;
+    }
+
+    return $collected;
+}
+
+/**
+ * @param array<int, ChatGenerationChunk> $chunks
+ *
+ * @return array<int, ChunkType>
+ */
+function collectChunkTypes(array $chunks): array
+{
+    return array_values(array_map(
+        static fn(ChatGenerationChunk $chunk): ChunkType => $chunk->type,
+        $chunks,
+    ));
+}
+
+/**
+ * @return array<int, ChunkType>
+ */
+function repeatChunkType(ChunkType $type, int $count): array
+{
+    return array_fill(0, $count, $type);
+}
+
+/**
+ * @param array<int, ChunkType> $actual
+ * @param array<int, ChunkType> $expected
+ */
+function expectExactChunkTypeSequence(array $actual, array $expected, string $scenario): void
+{
+    $actualValues = array_map(static fn(ChunkType $type): string => $type->value, $actual);
+    $expectedValues = array_map(static fn(ChunkType $type): string => $type->value, $expected);
+
+    expect($actualValues)->toBe(
+        $expectedValues,
+        sprintf(
+            '[%s] exact chunk sequence mismatch. actual=%s expected=%s',
+            $scenario,
+            json_encode($actualValues),
+            json_encode($expectedValues),
+        ),
+    );
+}
+
+/**
+ * @param array<int, ChunkType> $chunkTypes
+ */
+function expectValidChunkLifecycleOrder(array $chunkTypes, string $scenario): void
+{
+    $isMessageOpen = false;
+    $isTextOpen = false;
+    $isReasoningOpen = false;
+    $isToolInputOpen = false;
+
+    foreach ($chunkTypes as $index => $chunkType) {
+        switch ($chunkType) {
+            case ChunkType::MessageStart:
+                expect($isMessageOpen)->toBeFalse(
+                    sprintf('[%s] duplicate MessageStart at index %d', $scenario, $index),
+                );
+                $isMessageOpen = true;
+                break;
+
+            case ChunkType::MessageEnd:
+                expect($isMessageOpen)->toBeTrue(
+                    sprintf('[%s] MessageEnd without MessageStart at index %d', $scenario, $index),
+                );
+                $isMessageOpen = false;
+                break;
+
+            case ChunkType::TextStart:
+                expect($isTextOpen)->toBeFalse(
+                    sprintf('[%s] duplicate TextStart at index %d', $scenario, $index),
+                );
+                $isTextOpen = true;
+                break;
+
+            case ChunkType::TextEnd:
+                expect($isTextOpen)->toBeTrue(
+                    sprintf('[%s] TextEnd without TextStart at index %d', $scenario, $index),
+                );
+                $isTextOpen = false;
+                break;
+
+            case ChunkType::ReasoningStart:
+                expect($isReasoningOpen)->toBeFalse(
+                    sprintf('[%s] duplicate ReasoningStart at index %d', $scenario, $index),
+                );
+                $isReasoningOpen = true;
+                break;
+
+            case ChunkType::ReasoningEnd:
+                expect($isReasoningOpen)->toBeTrue(
+                    sprintf('[%s] ReasoningEnd without ReasoningStart at index %d', $scenario, $index),
+                );
+                $isReasoningOpen = false;
+                break;
+
+            case ChunkType::ToolInputStart:
+                expect($isToolInputOpen)->toBeFalse(
+                    sprintf('[%s] duplicate ToolInputStart at index %d', $scenario, $index),
+                );
+                $isToolInputOpen = true;
+                break;
+
+            case ChunkType::ToolInputEnd:
+                expect($isToolInputOpen)->toBeTrue(
+                    sprintf('[%s] ToolInputEnd without ToolInputStart at index %d', $scenario, $index),
+                );
+                $isToolInputOpen = false;
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    expect($isMessageOpen)->toBeFalse(sprintf('[%s] unclosed MessageStart at end of stream', $scenario));
+    expect($isTextOpen)->toBeFalse(sprintf('[%s] unclosed TextStart at end of stream', $scenario));
+    expect($isReasoningOpen)->toBeFalse(sprintf('[%s] unclosed ReasoningStart at end of stream', $scenario));
+    expect($isToolInputOpen)->toBeFalse(sprintf('[%s] unclosed ToolInputStart at end of stream', $scenario));
+}
+
+// ─────────────────────────────────────────────────────────
+// Non-streaming tests
+// ─────────────────────────────────────────────────────────
 
 test('it responds to messages', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'I am doing well, thank you for asking!',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
     ]);
 
     $result = $llm->includeRaw()->invoke([
@@ -73,61 +189,27 @@ test('it responds to messages', function (): void {
         ->and($result->rawResponse)->toBeArray()->not->toBeEmpty()
         ->and($result->generation)->toBeInstanceOf(ChatGeneration::class)
         ->and($result->generation->message)->toBeInstanceOf(AssistantMessage::class)
-        ->and($result->generation->message->text())->toContain('I am doing well, thank you for asking!');
+        ->and($result->generation->message->text())->toBe("Hello! I'm doing well, thank you. How about you?")
+        ->and($result->generation->message->id)->not->toBeNull()
+        ->and($result->generation->message->metadata->id)->not->toBeNull()
+        ->and($result->generation->message->metadata->model)->toBe('gpt-4o-mini-2024-07-18')
+        ->and($result->generation->finishReason)->toBe(FinishReason::Stop);
 });
 
 test('it can use tools', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => '',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-                [
-                    'type' => 'function_call',
-                    'id' => 'call_123',
-                    'call_id' => 'call_123',
-                    'name' => 'multiply',
-                    'arguments' => '{"x":3,"y":4}',
-                    'status' => 'completed',
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
+        CreateResponse::class => MockResponse::fixture('openai/responses/function-call'),
     ], 'gpt-4o');
 
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $llm->withTools([
-        #[Tool(name: 'multiply', description: 'Multiply two numbers')]
-        fn(int $x, int $y): int => $x * $y,
+        #[Tool(name: 'get_weather', description: 'Get the current weather in a given location')]
+        fn(string $location, string $unit = 'celsius'): string => 'sunny',
     ]);
 
     $result = $llm->invoke([
-        new UserMessage('What is 3 times 4?'),
+        new UserMessage('What is the weather in Manchester?'),
     ]);
 
     expect($result->generation->message->toolCalls)
@@ -139,47 +221,65 @@ test('it can use tools', function (): void {
         ->and($result->generation->message->toolCalls[0]->function)
         ->toBeInstanceOf(FunctionCall::class)
         ->and($result->generation->message->toolCalls[0]->function->name)
-        ->toBe('multiply')
+        ->toBe('get_weather')
         ->and($result->generation->message->toolCalls[0]->function->arguments)
         ->toBe([
-            'x' => 3,
-            'y' => 4,
-        ]);
+            'location' => 'Manchester, UK',
+            'unit' => 'celsius',
+        ])
+        ->and($result->generation->finishReason)->toBe(FinishReason::Stop);
+});
+
+test('it maps assistant tool calls and tool outputs for the responses api input schema', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $llm->invoke([
+        new UserMessage('What is the weather in London?'),
+        new AssistantMessage(
+            content: null,
+            toolCalls: new ToolCallCollection([
+                new ToolCall(
+                    'call_weather_london',
+                    new FunctionCall('get_weather', [
+                        'location' => 'London, UK',
+                        'unit' => 'celsius',
+                    ]),
+                ),
+            ]),
+        ),
+        new ToolMessage(
+            'The weather in London is cloudy and 8 C',
+            'call_weather_london',
+        ),
+    ]);
+
+    MockClient::getGlobal()->assertSent(function (CreateResponse $request): bool {
+        $input = $request->body()->get('input');
+
+        if (! is_array($input) || ! isset($input[1], $input[2])) {
+            return false;
+        }
+
+        $functionCallInput = $input[1];
+        $functionCallOutputInput = $input[2];
+
+        return ($functionCallInput['type'] ?? null) === 'function_call'
+            && ($functionCallInput['call_id'] ?? null) === 'call_weather_london'
+            && ($functionCallInput['name'] ?? null) === 'get_weather'
+            && ($functionCallInput['arguments'] ?? null) === '{"location":"London, UK","unit":"celsius"}'
+            && ($functionCallOutputInput['type'] ?? null) === 'function_call_output'
+            && ($functionCallOutputInput['call_id'] ?? null) === 'call_weather_london'
+            && ($functionCallOutputInput['output'] ?? null) === 'The weather in London is cloudy and 8 C';
+    });
 });
 
 test('it can use structured output', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => $expected = '{"name":"John Doe","age":30}',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
+        CreateResponse::class => MockResponse::fixture('openai/responses/structured-output'),
     ], 'gpt-4o');
 
     $llm->addFeature(ModelFeature::StructuredOutput);
@@ -187,57 +287,31 @@ test('it can use structured output', function (): void {
     $llm->withStructuredOutput(
         Schema::object()->properties(
             Schema::string('name'),
-            Schema::integer('age'),
+            Schema::string('email'),
+            Schema::string('plan_interest'),
+            Schema::boolean('demo_requested'),
         ),
-        name: 'Person',
-        description: 'A person with a name and age',
+        name: 'contact_info',
+        description: 'Extract contact info',
     );
 
     $result = $llm->invoke([
-        new UserMessage('Tell me about a person'),
+        new UserMessage('Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan.'),
     ]);
 
     expect($result->generation->message->text())
-        ->toContain('John Doe')
+        ->toContain('John Smith')
         ->and($result->generation->parsedOutput)->toBe([
-            'name' => 'John Doe',
-            'age' => 30,
+            'name' => 'John Smith',
+            'email' => 'john@example.com',
+            'plan_interest' => 'Enterprise',
+            'demo_requested' => true,
         ]);
 });
 
-test('it tracks token usage with reasoning tokens', function (): void {
+test('it tracks token usage', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'Hello!',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 25,
-                'total_tokens' => 35,
-                'input_token_details' => [
-                    'cached_tokens' => 5,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 15,
-                ],
-            ],
-        ]),
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
     ]);
 
     $result = $llm->invoke([
@@ -246,190 +320,36 @@ test('it tracks token usage with reasoning tokens', function (): void {
 
     expect($result->usage)
         ->toBeInstanceOf(Usage::class)
-        ->and($result->usage->promptTokens)->toBe(10)
-        ->and($result->usage->completionTokens)->toBe(25)
-        ->and($result->usage->totalTokens)->toBe(35)
-        // Note: The OpenAI fake response doesn't properly set nested token details
-        // This would work with real API responses where inputTokensDetails and outputTokensDetails are properly set
-        ->and($result->usage->cachedTokens)->toBeInt()
-        ->and($result->usage->reasoningTokens)->toBeInt();
+        ->and($result->usage->promptTokens)->toBe(13)
+        ->and($result->usage->completionTokens)->toBe(14)
+        ->and($result->usage->totalTokens)->toBe(27)
+        ->and($result->usage->cachedTokens)->toBe(0)
+        ->and($result->usage->reasoningTokens)->toBe(0);
 });
 
-test('it handles reasoning content', function (): void {
+test('it handles reasoning content in non-streaming response', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'reasoning',
-                    'id' => 'reasoning_123',
-                    'summary' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'Let me think about this step by step...',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'The answer is 42.',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 10,
-                ],
-            ],
-        ]),
+        CreateResponse::class => MockResponse::fixture('openai/responses/reasoning'),
     ]);
 
     $result = $llm->invoke([
-        new UserMessage('What is the meaning of life?'),
+        new UserMessage('What is the weight of the moon?'),
     ]);
 
-    expect($result->generation->message->content())->toBeArray()
-        ->and($result->generation->message->content())->toHaveCount(2)
-        ->and($result->generation->message->text())->toContain('The answer is 42.');
-});
+    $content = $result->generation->message->content();
 
-test('it handles refusal responses', function (): void {
-    $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'refusal',
-                            'refusal' => 'I cannot help with that request.',
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 5,
-                'total_tokens' => 15,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
-    ]);
-
-    expect(fn(): ChatResult|ChatStreamResult => $llm->invoke([
-        new UserMessage('Help me do something bad'),
-    ]))->toThrow(LLMException::class, 'LLM refusal');
-});
-
-test('it converts max_tokens to max_output_tokens', function (): void {
-    $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'Hello!',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 5,
-                'total_tokens' => 15,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
-    ]);
-
-    $llm->withMaxTokens(100)->invoke([
-        new UserMessage('Hello'),
-    ]);
-
-    /** @var \OpenAI\Testing\ClientFake $client */
-    $client = $llm->getClient();
-
-    $client->responses()->assertSent(function (string $method, array $parameters): bool {
-        return $parameters['max_output_tokens'] === 100
-            && ! array_key_exists('max_tokens', $parameters);
-    });
+    expect($content)->toBeArray()
+        ->and($content)->toHaveCount(2)
+        ->and($content[0])->toBeInstanceOf(ReasoningContent::class)
+        ->and($content[0]->metadata)->toHaveKey('id')
+        ->and($content[0]->metadata)->toHaveKey('status')
+        ->and($content[1])->toBeInstanceOf(TextContent::class)
+        ->and($result->generation->message->text())->toContain('Mass of the Moon');
 });
 
 test('LLM instance-specific listeners work correctly', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'Hello World!',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple'),
     ]);
 
     $startCalled = false;
@@ -458,7 +378,7 @@ test('LLM instance-specific listeners work correctly', function (): void {
 
 test('LLM instance-specific error listeners work correctly', function (): void {
     $llm = OpenAIResponses::fake([
-        new Exception('API Error'),
+        CreateResponse::class => MockResponse::make('', 500),
     ]);
 
     $errorCalled = false;
@@ -466,279 +386,490 @@ test('LLM instance-specific error listeners work correctly', function (): void {
     $llm->onError(function (ChatModelError $event) use ($llm, &$errorCalled): void {
         $errorCalled = true;
         expect($event->llm)->toBe($llm);
-        expect($event->exception)->toBeInstanceOf(Exception::class);
-        expect($event->exception->getMessage())->toBe('API Error');
     });
 
     try {
         $llm->invoke([new UserMessage('Hello')]);
-    } catch (Exception) {
+    } catch (Throwable) {
         // Expected
     }
 
     expect($errorCalled)->toBeTrue();
 });
 
-test('LLM instance-specific stream listeners work correctly', function (): void {
+// ─────────────────────────────────────────────────────────
+// Streaming: simple text response
+// ─────────────────────────────────────────────────────────
+
+test('streaming simple text: chunk types are in the correct order', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/responses-stream.txt', 'r')),
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
     ]);
 
     $llm->withStreaming();
 
-    $streamCalls = [];
-    $streamEndCalled = false;
-    $eventOrder = [];
-
-    $llm->onStream(function (ChatModelStream $event) use ($llm, &$streamCalls, &$eventOrder): void {
-        expect($event->llm)->toBe($llm);
-        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
-        $streamCalls[] = $event->chunk;
-        $eventOrder[] = 'stream';
-    });
-
-    $llm->onStreamEnd(function (ChatModelStreamEnd $event) use ($llm, &$streamEndCalled, &$eventOrder): void {
-        $streamEndCalled = true;
-        expect($event->llm)->toBe($llm);
-        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
-        $eventOrder[] = 'streamEnd';
-    });
-
-    $result = $llm->invoke([
-        new UserMessage('Hello'),
+    $chunks = $llm->invoke([
+        new UserMessage('Hello, how are you?'),
     ]);
 
-    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+    expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
 
-    // Iterate over the stream to trigger stream events
-    $chunkTypes = [];
-    foreach ($result as $chunk) {
-        $chunkTypes[] = $chunk->type;
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
+
+    // Fixture facts from tests/fixtures/sdk/openai/responses/simple-streamed.json:
+    // - 38 response.output_text.delta events
+    // - single assistant output item
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::TextStart,
+        ...repeatChunkType(ChunkType::TextDelta, 38),
+        ChunkType::TextEnd,
+        ChunkType::MessageEnd,
+    ];
+
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'simple-streamed',
+    );
+
+    expectValidChunkLifecycleOrder($chunkTypes, 'simple-streamed');
+
+    expect($chunkTypes)->not->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningEnd)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputEnd);
+});
+
+test('streaming simple text: final chunk has complete accumulated content and usage', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('Hello, how are you?'),
+    ]);
+
+    $allChunks = [];
+    foreach ($chunks as $chunk) {
+        $allChunks[] = $chunk;
     }
 
-    // Verify stream events were dispatched
-    expect($streamCalls)->not->toBeEmpty()
-        ->and($streamCalls)->toBeArray()
-        ->and(count($streamCalls))->toBeGreaterThan(0);
+    // Find the final chunk
+    $finalChunk = collect($allChunks)->last(fn(ChatGenerationChunk $c): bool => $c->isFinal);
+    expect($finalChunk)->not->toBeNull();
 
-    // Verify stream end event was dispatched after streaming completes
-    expect($streamEndCalled)->toBeTrue();
+    // Final chunk should have usage
+    expect($finalChunk->usage)->toBeInstanceOf(Usage::class)
+        ->and($finalChunk->usage->promptTokens)->toBe(12)
+        ->and($finalChunk->usage->completionTokens)->toBe(300)
+        ->and($finalChunk->usage->totalTokens)->toBe(312);
 
-    // Verify chunk types are correctly mapped
-    expect($chunkTypes)->toContain(ChunkType::MessageStart)
-        ->and($chunkTypes)->toContain(ChunkType::TextDelta)
-        ->and($chunkTypes)->toContain(ChunkType::Done);
+    // Final chunk should have finish reason
+    expect($finalChunk->finishReason)->toBe(FinishReason::Stop);
 
-    // Verify that stream end event is the final event
-    expect($eventOrder)->not->toBeEmpty()
-        ->and(end($eventOrder))->toBe('streamEnd');
+    // Final contentSoFar should have assembled text
+    $textContents = collect($finalChunk->contentSoFar)
+        ->filter(fn(mixed $c): bool => $c instanceof TextContent)
+        ->values();
+    expect($textContents)->toHaveCount(1);
+    expect($textContents[0]->text)->toContain('Hello!')
+        ->and($textContents[0]->text)->toContain('How can I assist you today?');
+
+    // Metadata should be populated
+    expect($finalChunk->message->metadata->id)->not->toBeNull()
+        ->and($finalChunk->message->metadata->model)->toBe('gpt-5-nano-2025-08-07');
 });
 
-test('multiple LLM instances have separate listeners', function (): void {
-    $llm1 = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_1',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_1',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'Response 1',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
-    ]);
-
-    $llm2 = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_2',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_2',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'Response 2',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
-    ]);
-
-    $llm1StartCalled = false;
-    $llm1EndCalled = false;
-    $llm2StartCalled = false;
-    $llm2EndCalled = false;
-
-    $llm1->onStart(function (ChatModelStart $event) use ($llm1, &$llm1StartCalled): void {
-        expect($event->llm)->toBe($llm1);
-        $llm1StartCalled = true;
-    });
-
-    $llm1->onEnd(function (ChatModelEnd $event) use ($llm1, &$llm1EndCalled): void {
-        expect($event->llm)->toBe($llm1);
-        $llm1EndCalled = true;
-    });
-
-    $llm2->onStart(function (ChatModelStart $event) use ($llm2, &$llm2StartCalled): void {
-        expect($event->llm)->toBe($llm2);
-        $llm2StartCalled = true;
-    });
-
-    $llm2->onEnd(function (ChatModelEnd $event) use ($llm2, &$llm2EndCalled): void {
-        expect($event->llm)->toBe($llm2);
-        $llm2EndCalled = true;
-    });
-
-    $result1 = $llm1->invoke([new UserMessage('Hello')]);
-    $result2 = $llm2->invoke([new UserMessage('Hello')]);
-
-    expect($result1)->toBeInstanceOf(ChatResult::class);
-    expect($result2)->toBeInstanceOf(ChatResult::class);
-    expect($llm1StartCalled)->toBeTrue();
-    expect($llm1EndCalled)->toBeTrue();
-    expect($llm2StartCalled)->toBeTrue();
-    expect($llm2EndCalled)->toBeTrue();
-});
-
-test('LLM can chain multiple instance-specific listeners', function (): void {
+test('streaming simple text: text deltas accumulate progressively in contentSoFar', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateResponse::fake([
-            'id' => 'resp_123',
-            'model' => 'gpt-4o',
-            'created_at' => 1234567890,
-            'status' => 'completed',
-            'output' => [
-                [
-                    'type' => 'message',
-                    'id' => 'msg_123',
-                    'role' => 'assistant',
-                    'content' => [
-                        [
-                            'type' => 'output_text',
-                            'text' => 'Hello World!',
-                            'annotations' => [],
-                        ],
-                    ],
-                ],
-            ],
-            'usage' => [
-                'input_tokens' => 10,
-                'output_tokens' => 20,
-                'total_tokens' => 30,
-                'input_token_details' => [
-                    'cached_tokens' => 0,
-                ],
-                'output_token_details' => [
-                    'reasoning_tokens' => 0,
-                ],
-            ],
-        ]),
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
     ]);
 
-    $callOrder = [];
+    $llm->withStreaming();
 
-    $llm
-        ->onStart(function (ChatModelStart $event) use (&$callOrder): void {
-            $callOrder[] = 'start1';
-        })
-        ->onStart(function (ChatModelStart $event) use (&$callOrder): void {
-            $callOrder[] = 'start2';
-        })
-        ->onEnd(function (ChatModelEnd $event) use (&$callOrder): void {
-            $callOrder[] = 'end1';
-        })
-        ->onEnd(function (ChatModelEnd $event) use (&$callOrder): void {
-            $callOrder[] = 'end2';
-        });
+    $chunks = $llm->invoke([new UserMessage('Hello')]);
 
-    $llm->invoke([new UserMessage('Hello')]);
+    $previousTextLength = 0;
+    $textDeltasSeen = 0;
 
-    expect($callOrder)->toBe(['start1', 'start2', 'end1', 'end2']);
+    foreach ($chunks as $chunk) {
+        if ($chunk->type !== ChunkType::TextDelta && $chunk->type !== ChunkType::TextStart) {
+            continue;
+        }
+
+        $textDeltasSeen++;
+
+        // Extract current accumulated text from contentSoFar
+        $currentText = collect($chunk->contentSoFar)
+            ->filter(fn(mixed $c): bool => $c instanceof TextContent)
+            ->map(fn(TextContent $c): string => $c->text)
+            ->implode('');
+
+        // Text should be growing with each delta
+        $currentLength = mb_strlen($currentText);
+        expect($currentLength)->toBeGreaterThanOrEqual(
+            $previousTextLength,
+            sprintf('contentSoFar text should grow monotonically (was %d, now %d)', $previousTextLength, $currentLength),
+        );
+
+        $previousTextLength = $currentLength;
+    }
+
+    expect($textDeltasSeen)->toBeGreaterThan(5);
 });
 
-test('it correctly maps chunk types for streaming with tool calls', function (): void {
+// ─────────────────────────────────────────────────────────
+// Streaming: tool calls
+// ─────────────────────────────────────────────────────────
+
+test('streaming tool calls: chunk types are in the correct order', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/responses-stream-tool-calls.txt', 'r')),
+        CreateResponse::class => MockResponse::fixture('openai/responses/function-call-streamed'),
     ], 'gpt-4o');
 
     $llm->addFeature(ModelFeature::ToolCalling);
     $llm->withStreaming();
 
     $chunks = $llm->invoke([
-        new UserMessage('What is 3 times 4?'),
+        new UserMessage('What is the weather in Manchester?'),
     ]);
 
-    $chunkTypes = [];
-    foreach ($chunks as $chunk) {
-        $chunkTypes[] = $chunk->type;
-    }
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
 
-    // Verify chunk types for tool calls
-    expect($chunkTypes)->toContain(ChunkType::ToolInputStart)  // When output_item.added with function_call
-        ->and($chunkTypes)->toContain(ChunkType::ToolInputDelta)  // function_call_arguments.delta
-        ->and($chunkTypes)->toContain(ChunkType::ToolInputEnd)  // function_call_arguments.done
-        ->and($chunkTypes)->toContain(ChunkType::Done);  // response.completed
+    // Fixture facts from tests/fixtures/sdk/openai/responses/function-call-streamed.json:
+    // - 12 response.function_call_arguments.delta events
+    // - single function_call output item
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::ToolInputStart,
+        ...repeatChunkType(ChunkType::ToolInputDelta, 12),
+        ChunkType::ToolInputEnd,
+        ChunkType::MessageEnd,
+    ];
+
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'function-call-streamed',
+    );
+
+    expectValidChunkLifecycleOrder($chunkTypes, 'function-call-streamed');
+
+    expect($chunkTypes)->not->toContain(ChunkType::TextStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::TextDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::TextEnd)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningEnd);
 });
 
-test('it correctly maps chunk types for streaming with reasoning', function (): void {
+test('streaming tool calls: final chunk has complete tool call data and usage', function (): void {
     $llm = OpenAIResponses::fake([
-        CreateStreamedResponse::fake(fopen(__DIR__ . '/../../../../fixtures/openai/responses-stream-reasoning.txt', 'r')),
+        CreateResponse::class => MockResponse::fixture('openai/responses/function-call-streamed'),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('What is the weather in Manchester?'),
+    ]);
+
+    $allChunks = [];
+    foreach ($chunks as $chunk) {
+        $allChunks[] = $chunk;
+    }
+
+    $finalChunk = collect($allChunks)->last(fn(ChatGenerationChunk $c): bool => $c->isFinal);
+    expect($finalChunk)->not->toBeNull();
+
+    // Tool calls should be fully assembled
+    expect($finalChunk->message->toolCalls)->toBeInstanceOf(ToolCallCollection::class)
+        ->and($finalChunk->message->toolCalls)->toHaveCount(1)
+        ->and($finalChunk->message->toolCalls[0]->function->name)->toBe('get_weather')
+        ->and($finalChunk->message->toolCalls[0]->function->arguments)->toBe([
+            'location' => 'Manchester, UK',
+            'unit' => 'celsius',
+        ])
+        ->and($finalChunk->message->toolCalls[0]->function->delta)->toBe('{"location":"Manchester, UK","unit":"celsius"}');
+
+    // Usage should be present
+    expect($finalChunk->usage)->toBeInstanceOf(Usage::class)
+        ->and($finalChunk->usage->promptTokens)->toBe(86)
+        ->and($finalChunk->usage->completionTokens)->toBe(22)
+        ->and($finalChunk->usage->totalTokens)->toBe(108);
+
+    // Finish reason should indicate tool calls
+    expect($finalChunk->finishReason)->toBe(FinishReason::ToolCalls);
+});
+
+test('streaming tool calls: tool call arguments accumulate progressively', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/function-call-streamed'),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([new UserMessage('What is the weather?')]);
+
+    $previousArgsLength = 0;
+
+    foreach ($chunks as $chunk) {
+        if ($chunk->type !== ChunkType::ToolInputDelta) {
+            continue;
+        }
+
+        // Tool calls should be present and growing
+        expect($chunk->message->toolCalls)->toBeInstanceOf(ToolCallCollection::class)
+            ->and($chunk->message->toolCalls)->toHaveCount(1);
+
+        $rawArgs = $chunk->message->toolCalls[0]->function->delta;
+        $currentLength = strlen((string) $rawArgs);
+
+        expect($currentLength)->toBeGreaterThanOrEqual(
+            $previousArgsLength,
+            'Tool call arguments should grow monotonically',
+        );
+
+        $previousArgsLength = $currentLength;
+    }
+
+    expect($previousArgsLength)->toBeGreaterThan(0, 'Should have seen tool call arguments');
+});
+
+// ─────────────────────────────────────────────────────────
+// Streaming: reasoning + text
+// ─────────────────────────────────────────────────────────
+
+test('streaming with reasoning: chunk types are in the correct order', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/reasoning-streamed'),
     ]);
 
     $llm->withStreaming();
 
     $chunks = $llm->invoke([
-        new UserMessage('What is the meaning of life?'),
+        new UserMessage('What is the weight of the moon?'),
     ]);
 
-    $chunkTypes = [];
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
+
+    // Fixture facts from tests/fixtures/sdk/openai/responses/reasoning-streamed.json:
+    // - 206 response.output_text.delta events (sequence_number 6..211)
+    // - reasoning output item contains empty summary array, so no reasoning text deltas
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::TextStart,
+        ...repeatChunkType(ChunkType::TextDelta, 206),
+        ChunkType::TextEnd,
+        ChunkType::MessageEnd,
+    ];
+
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'reasoning-streamed',
+    );
+
+    expectValidChunkLifecycleOrder($chunkTypes, 'reasoning-streamed');
+
+    expect($chunkTypes)->not->toContain(ChunkType::ReasoningStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ReasoningEnd)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputStart)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputDelta)
+        ->and($chunkTypes)->not->toContain(ChunkType::ToolInputEnd);
+});
+
+test('streaming with reasoning: final chunk has complete content, usage and reasoning tokens', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/reasoning-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([
+        new UserMessage('What is the weight of the moon?'),
+    ]);
+
+    $allChunks = [];
     foreach ($chunks as $chunk) {
-        $chunkTypes[] = $chunk->type;
+        $allChunks[] = $chunk;
     }
 
-    // Verify chunk types for reasoning
-    expect($chunkTypes)->toContain(ChunkType::ReasoningStart)  // reasoning_summary_part.added
-        ->and($chunkTypes)->toContain(ChunkType::ReasoningDelta)  // reasoning_summary_text.delta
-        ->and($chunkTypes)->toContain(ChunkType::ReasoningEnd)  // reasoning_summary_text.done
-        ->and($chunkTypes)->toContain(ChunkType::TextDelta)  // output_text.delta
-        ->and($chunkTypes)->toContain(ChunkType::Done);  // response.completed
+    $finalChunk = collect($allChunks)->last(fn(ChatGenerationChunk $c): bool => $c->isFinal);
+    expect($finalChunk)->not->toBeNull();
+
+    // Usage with reasoning tokens
+    expect($finalChunk->usage)->toBeInstanceOf(Usage::class)
+        ->and($finalChunk->usage->promptTokens)->toBe(14)
+        ->and($finalChunk->usage->completionTokens)->toBe(727)
+        ->and($finalChunk->usage->totalTokens)->toBe(741);
+
+    // Content should contain assembled text
+    $textContents = collect($finalChunk->contentSoFar)
+        ->filter(fn(mixed $c): bool => $c instanceof TextContent)
+        ->values();
+    expect($textContents)->not->toBeEmpty();
+    expect($textContents[0]->text)->toContain('Mass of the Moon')
+        ->and($textContents[0]->text)->toContain('7.35');
+
+    // Finish reason
+    expect($finalChunk->finishReason)->toBe(FinishReason::Stop);
+});
+
+// ─────────────────────────────────────────────────────────
+// Streaming: listeners
+// ─────────────────────────────────────────────────────────
+
+test('stream listeners fire in correct order and receive correct data', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $streamChunkTypes = [];
+    $streamEndCalled = false;
+    $streamEndChunk = null;
+    $eventOrder = [];
+
+    $llm->onStream(function (ChatModelStream $event) use ($llm, &$streamChunkTypes, &$eventOrder): void {
+        expect($event->llm)->toBe($llm);
+        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
+        $streamChunkTypes[] = $event->chunk->type;
+        $eventOrder[] = 'stream';
+    });
+
+    $llm->onStreamEnd(function (ChatModelStreamEnd $event) use ($llm, &$streamEndCalled, &$streamEndChunk, &$eventOrder): void {
+        $streamEndCalled = true;
+        $streamEndChunk = $event->chunk;
+        expect($event->llm)->toBe($llm);
+        expect($event->chunk)->toBeInstanceOf(ChatGenerationChunk::class);
+        $eventOrder[] = 'streamEnd';
+    });
+
+    $result = $llm->invoke([new UserMessage('Hello')]);
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Must iterate to trigger events
+    $yieldedChunkTypes = [];
+    foreach ($result as $chunk) {
+        $yieldedChunkTypes[] = $chunk->type;
+    }
+
+    // Stream events should match yielded chunks exactly
+    expect($streamChunkTypes)->toBe($yieldedChunkTypes);
+
+    // Stream end must fire exactly once, as the very last event
+    expect($streamEndCalled)->toBeTrue();
+    expect(end($eventOrder))->toBe('streamEnd');
+    expect(count(array_filter($eventOrder, fn($e): bool => $e === 'streamEnd')))->toBe(1);
+
+    // Stream end chunk should be the final chunk
+    expect($streamEndChunk->type)->toBe(ChunkType::MessageEnd);
+});
+
+// ─────────────────────────────────────────────────────────
+// Streaming: structured output
+// ─────────────────────────────────────────────────────────
+
+test('streaming structured output: produces correct chunk type sequence', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/structured-output-streamed'),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::StructuredOutput);
+    $llm->withStreaming();
+
+    $llm->withStructuredOutput(
+        Schema::object()->properties(
+            Schema::string('name'),
+            Schema::string('email'),
+            Schema::string('plan_interest'),
+            Schema::boolean('demo_requested'),
+        ),
+        name: 'contact_info',
+        description: 'Extract contact info',
+    );
+
+    $chunks = $llm->invoke([
+        new UserMessage('Extract the key information from this email: John Smith (john@example.com) is interested in our Enterprise plan.'),
+    ]);
+
+    expect($chunks)->toBeInstanceOf(ChatStreamResult::class);
+
+    $collectedChunks = collectOpenAIResponseStreamChunks($chunks);
+    $chunkTypes = collectChunkTypes($collectedChunks);
+
+    // Fixture facts from tests/fixtures/sdk/openai/responses/structured-output-streamed.json:
+    // - 22 response.output_text.delta events (sequence_number 4..25)
+    // - single assistant output item
+    $expectedSequence = [
+        ChunkType::MessageStart,
+        ChunkType::TextStart,
+        ...repeatChunkType(ChunkType::TextDelta, 22),
+        ChunkType::TextEnd,
+        ChunkType::MessageEnd,
+    ];
+
+    expectExactChunkTypeSequence(
+        actual: $chunkTypes,
+        expected: $expectedSequence,
+        scenario: 'structured-output-streamed',
+    );
+
+    expectValidChunkLifecycleOrder($chunkTypes, 'structured-output-streamed');
+});
+
+// ─────────────────────────────────────────────────────────
+// Streaming: includeRaw
+// ─────────────────────────────────────────────────────────
+
+test('streaming with includeRaw populates rawChunk on every chunk', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
+    ]);
+
+    $llm->withStreaming()->includeRaw();
+
+    $chunks = $llm->invoke([new UserMessage('Hello')]);
+
+    $chunksWithRaw = 0;
+    $chunksWithoutRaw = 0;
+
+    foreach ($chunks as $chunk) {
+        if ($chunk->rawChunk !== null) {
+            expect($chunk->rawChunk)->toBeArray()->not->toBeEmpty();
+            $chunksWithRaw++;
+        } else {
+            $chunksWithoutRaw++;
+        }
+    }
+
+    expect($chunksWithRaw)->toBeGreaterThan(0, 'At least some chunks should have rawChunk when includeRaw is enabled');
+    expect($chunksWithoutRaw)->toBe(0, 'All chunks should have rawChunk when includeRaw is enabled');
+});
+
+test('streaming without includeRaw has null rawChunk', function (): void {
+    $llm = OpenAIResponses::fake([
+        CreateResponse::class => MockResponse::fixture('openai/responses/simple-streamed'),
+    ]);
+
+    $llm->withStreaming();
+
+    $chunks = $llm->invoke([new UserMessage('Hello')]);
+
+    foreach ($chunks as $chunk) {
+        expect($chunk->rawChunk)->toBeNull();
+    }
 });

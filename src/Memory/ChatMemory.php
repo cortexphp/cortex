@@ -99,4 +99,11 @@ class ChatMemory implements ChatMemoryContract
     {
         return $this->store->getThreadId();
     }
+
+    public function setThreadId(string $threadId): static
+    {
+        $this->store->setThreadId($threadId);
+
+        return $this;
+    }
 }

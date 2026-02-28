@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\OutputParsers;
 
 use Cortex\JsonSchema\Schema;
-use Cortex\Exceptions\OutputParserException;
 use Cortex\OutputParsers\StructuredOutputParser;
 use Cortex\JsonSchema\Exceptions\SchemaException;
 
@@ -86,12 +85,13 @@ test('it can parse arrays of objects', function (): void {
     expect($result['items'][1]['value'])->toBe('second');
 });
 
-test('it throws exception for invalid JSON', function (): void {
+test('it handles invalid JSON', function (): void {
     $parser = new StructuredOutputParser(
         Schema::object()->properties(
             Schema::string('foo'),
         ),
     );
+
     $output = <<<'OUTPUT'
         ```json
         {
@@ -101,7 +101,9 @@ test('it throws exception for invalid JSON', function (): void {
         ```
         OUTPUT;
 
-    expect(fn(): array => $parser->parse($output))->toThrow(OutputParserException::class);
+    $result = $parser->parse($output);
+
+    expect($result['foo'])->toBe('bar');
 });
 
 test('it handles different data types correctly', function (): void {

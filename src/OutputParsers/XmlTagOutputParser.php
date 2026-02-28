@@ -34,7 +34,7 @@ class XmlTagOutputParser extends AbstractOutputParser
     public function parse(ChatGeneration|ChatGenerationChunk|string $output): string
     {
         $output = match (true) {
-            $output instanceof ChatGenerationChunk => $output->contentSoFar,
+            $output instanceof ChatGenerationChunk => $output->textSoFar(),
             $output instanceof ChatGeneration => $output->message->text() ?? '',
             default => $output,
         };
@@ -44,7 +44,7 @@ class XmlTagOutputParser extends AbstractOutputParser
             // Try closed tag first
             $pattern = '/<' . preg_quote($this->tagName, '/') . '>((?:(?!<' . preg_quote($this->tagName, '/') . ').)*?)<\/' . preg_quote($this->tagName, '/') . '>/s';
 
-            if (preg_match($pattern, $output, $matches)) {
+            if (preg_match($pattern, (string) $output, $matches)) {
                 return trim($matches[1]);
             }
 
@@ -52,7 +52,7 @@ class XmlTagOutputParser extends AbstractOutputParser
             if ($this->allowUnclosedTags) {
                 $pattern = '/<' . preg_quote($this->tagName, '/') . '>([^<]*?)(?:<\/' . preg_quote($this->tagName, '/') . '>|\s*$)/s';
 
-                if (preg_match($pattern, $output, $matches)) {
+                if (preg_match($pattern, (string) $output, $matches)) {
                     return trim($matches[1]);
                 }
             }
@@ -65,7 +65,7 @@ class XmlTagOutputParser extends AbstractOutputParser
 
         // Try closed tags first
         foreach (self::CLOSED_TAG_PATTERNS as $pattern) {
-            if (preg_match($pattern, $output, $matches)) {
+            if (preg_match($pattern, (string) $output, $matches)) {
                 return trim($matches[2]);
             }
         }
@@ -73,7 +73,7 @@ class XmlTagOutputParser extends AbstractOutputParser
         // If unclosed tags are allowed, try those patterns
         if ($this->allowUnclosedTags) {
             foreach (self::UNCLOSED_TAG_PATTERNS as $pattern) {
-                if (preg_match($pattern, $output, $matches)) {
+                if (preg_match($pattern, (string) $output, $matches)) {
                     return trim($matches[2]);
                 }
             }

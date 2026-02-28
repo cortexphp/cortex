@@ -91,7 +91,7 @@ class McpPromptFactory implements PromptFactory
             /** @var array<array-key, \PhpMcp\Client\Model\Definitions\PromptDefinition> $prompts */
             $prompts = $this->client->listPrompts();
         } catch (Throwable $e) {
-            throw new PromptException('Failed to list prompts: ' . $e->getMessage(), previous: $e);
+            throw new PromptException('Failed to list prompts: ' . $e->getMessage(), $e->getCode(), previous: $e);
         }
 
         $prompt = collect($prompts)->firstWhere('name', $name);

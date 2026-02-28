@@ -26,7 +26,7 @@ class XmlOutputParser extends AbstractOutputParser
     public function parse(ChatGeneration|ChatGenerationChunk|string $output): array
     {
         $output = match (true) {
-            $output instanceof ChatGenerationChunk => $output->contentSoFar,
+            $output instanceof ChatGenerationChunk => $output->textSoFar(),
             $output instanceof ChatGeneration => $output->message->text() ?? '',
             default => $output,
         };
@@ -35,7 +35,7 @@ class XmlOutputParser extends AbstractOutputParser
             return $this->parseXml($output);
         } catch (Exception) {
             foreach (self::PATTERNS as $pattern) {
-                preg_match($pattern, $output, $matches);
+                preg_match($pattern, (string) $output, $matches);
 
                 if (isset($matches[1])) {
                     return $this->parseXml($matches[1]);

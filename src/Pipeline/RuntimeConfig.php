@@ -44,11 +44,14 @@ class RuntimeConfig implements Arrayable
 
     /**
      * @param Closure(string $threadId): Store|null $storeFactory Factory to create stores for the given threadId
+     * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string> $tools
      */
     public function __construct(
         public Context $context = new Context(),
         public Metadata $metadata = new Metadata(),
+        public State $state = new State(),
         public StreamBuffer $stream = new StreamBuffer(),
+        public array $tools = [],
         public ?Throwable $exception = null,
         ?string $threadId = null,
         ?string $runId = null,

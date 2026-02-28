@@ -1,0 +1,31 @@
+{
+    "statusCode": 200,
+    "headers": {
+        "Date": "Mon, 22 Dec 2025 12:48:29 GMT",
+        "Content-Type": "application\/json",
+        "Content-Length": "3217",
+        "Connection": "keep-alive",
+        "anthropic-ratelimit-input-tokens-limit": "30000",
+        "anthropic-ratelimit-input-tokens-remaining": "30000",
+        "anthropic-ratelimit-input-tokens-reset": "2025-12-22T12:48:22Z",
+        "anthropic-ratelimit-output-tokens-limit": "8000",
+        "anthropic-ratelimit-output-tokens-remaining": "8000",
+        "anthropic-ratelimit-output-tokens-reset": "2025-12-22T12:48:32Z",
+        "anthropic-ratelimit-requests-limit": "50",
+        "anthropic-ratelimit-requests-remaining": "49",
+        "anthropic-ratelimit-requests-reset": "2025-12-22T12:48:21Z",
+        "anthropic-ratelimit-tokens-limit": "38000",
+        "anthropic-ratelimit-tokens-remaining": "38000",
+        "anthropic-ratelimit-tokens-reset": "2025-12-22T12:48:22Z",
+        "request-id": "req_011CWMkZFzGcEwHaYkrxgk7K",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "anthropic-organization-id": "08fda4bb-e065-4f0d-9a32-63c9ddbe88b7",
+        "Server": "cloudflare",
+        "x-envoy-upstream-service-time": "9408",
+        "cf-cache-status": "DYNAMIC",
+        "X-Robots-Tag": "none",
+        "CF-RAY": "9b1fbba01e31f9a2-LHR"
+    },
+    "data": "{\"model\":\"claude-sonnet-4-5-20250929\",\"id\":\"msg_01BzT8gKa4ZkQ3P8PYLVYY4x\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user is asking about the weight of the moon. I need to be careful here about the distinction between mass and weight.\\n\\nWeight is a force that depends on the gravitational field an object is in (Weight = mass \u00d7 gravitational acceleration). So technically, the moon doesn't have a single \\\"weight\\\" - it would have different weights depending on what gravitational field it's in.\\n\\nHowever, I think the user is likely asking about the moon's **mass**, which is an intrinsic property.\\n\\nThe mass of the Moon is approximately:\\n- 7.342 \u00d7 10^22 kg\\n- Or about 73.42 billion trillion kilograms\\n- Or about 7.342 \u00d7 10^19 metric tons\\n\\nThis is about 1.2% of Earth's mass (Earth's mass is about 5.972 \u00d7 10^24 kg).\\n\\nI should clarify the mass vs weight distinction but also give them the useful information they're looking for.\",\"signature\":\"EtkHCkYIChgCKkAWikCfpZALkovOOP8VPgOQoBaKOJVvz5KT+83PJv9pF2Ql4EL33y8IV+cOE2jb5yssTX89xA8mmqHOOK7340TbEgzAr6BJrDpaJnVknTYaDHIfWGcRkhfJMYQJTCIwGjXXLFrG7qwaLzbbpYbWoFFfSgv43bAd3koVZlFkrJQ+bGD1GHw8aGfB\/NTAiv2gKsAGhsXZqhW1qV\/YpUZEHfjxaNVffQqpQObFrWI8B4ivKlFCfle2smHvRMhRth2VmFp4jgs93r065yXHwR5SYTYCWwRSlf61oFUY3+f3oAmEEzNrzm4s+XWZP7DEULfScuRLWi46DUZJ4pbWb4Dd2n4mOZbIippnU1KmhNT3zZKYcuTxXdGvmbib7wAhsnHOh3HLCnVY47p1rETYe8z5\/HXaS5odcnrxyUwA1rUUbKg6LOFmmHx6wPpDcUrN1+cYvsBd3b\/rkjuvq2pVvdv0dOWLzfQf4bS4olqHHjZOdRWRI4WDXniA1nK6Gp\/wCdv8DJlnEHoDma6Y1ltoshs16Re\/JZRH31pcie2Xa5ZpmjUrTy0BdHZWHFhOfWcwT+DrUUFBKf1taUzk66TDfX2\/ew9C9PL5wnFoZQ4blLGPPFDDG5KkQ5YcBpXKJsKMrEWGyYb3X4NiDy+5K+Tetq5nrVgTi1HxPaxjmDtZvMtEph7yPG1kch8DYJKqLz+Jg8ED41AuRT8cEVS7UB8jYP7bxuvsq4dZSAttCAwJQZ3TRs1rBO1bTWXIMobxdcdhzDeUNLKok3cc08tn6pVkmKXp8VIxs3fpim3naBUrZSUdGs1wjrdXIUcCNPWn7m55BzSDsU5\/dxqb\/Bh7EvV6kFk2vCGUjhzTCP219Uvj5lxgVQ0v0KwsC6oUlCYTngyu3q80AuVwpdJJh4U8o7jpkF\/M6r4h\/FDaRgLefUljOtfxC9iJMPh9rcxe3v8cAjd1Lz1mJJAys3lG65SBlgjexyBzWPjP4qhzLiJDG7md0XlhbgfKAniOOB8Iw7NqgjlrgIF+7VywcsO\/sPQxXXiGcRYppgAzRb5kHe9Xh5+P2CiAVtX2t2bzkiMjhqLOmKotWhhGeyrVwum47VLjifzNued4NFpfrfg35YWonuOKvg3nhrvQhnLvb5qyFHWcl\/3Tru9pbEgGvpbhyYyQ1hbCz2xNgma4M21SlNO796+POzCLPk7K0bOvcFWoxrw59h8IT7K5SGgfuZuTQMW9sd2czz+x6aZbAdUorMZoO\/6VN\/PlOdfqdzBsfsVOA7iS\/klTvpMsHqLi9eXA8T2+c+0PYz3MsK4m2hgB\"},{\"type\":\"text\",\"text\":\"The **mass** of the Moon is approximately **7.342 \u00d7 10\u00b2\u00b2 kilograms** (73.42 billion trillion kg).\\n\\nIt's worth noting that \\\"weight\\\" technically refers to the force of gravity on an object, which varies depending on location. Since the Moon is in space, we typically refer to its **mass** instead, which is constant.\\n\\nFor perspective:\\n- The Moon's mass is about **1.2%** of Earth's mass\\n- If you could somehow \\\"weigh\\\" the Moon on Earth (using Earth's gravity), it would weigh about 7.342 \u00d7 10\u00b2\u00b2 newtons\\n\\nIs there anything specific about the Moon's mass or gravity you'd like to know more about?\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":44,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":381,\"service_tier\":\"standard\"}}",
+    "context": []
+}

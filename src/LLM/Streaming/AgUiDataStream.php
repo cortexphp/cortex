@@ -5,23 +5,39 @@ declare(strict_types=1);
 namespace Cortex\LLM\Streaming;
 
 use Closure;
-use Illuminate\Support\Js;
+use Generator;
+use Cortex\AGUI\Events\Custom;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\AGUI\Events\RunError;
+use Cortex\LLM\Enums\MessageRole;
+use Cortex\AGUI\Events\RunStarted;
+use Cortex\AGUI\Events\RunFinished;
+use Cortex\AGUI\Events\StepStarted;
+use Cortex\AGUI\Events\ToolCallEnd;
+use Cortex\AGUI\Events\ReasoningEnd;
+use Cortex\AGUI\Events\StepFinished;
+use Cortex\AGUI\Events\ToolCallArgs;
+use Cortex\AGUI\Events\ToolCallStart;
 use Cortex\LLM\Data\ChatStreamResult;
+use Cortex\AGUI\Events\ReasoningStart;
+use Cortex\AGUI\Events\TextMessageEnd;
+use Cortex\AGUI\Events\ToolCallResult;
+use Cortex\AGUI\Events\TextMessageStart;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\LLM\Contracts\StreamingProtocol;
+use Cortex\AGUI\Events\TextMessageContent;
+use Cortex\AGUI\Events\ReasoningMessageEnd;
+use Cortex\AGUI\Contracts\Event as AgUiEvent;
+use Cortex\AGUI\Events\ReasoningMessageStart;
+use Cortex\AGUI\Events\ReasoningMessageContent;
+use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
 /**
  * AG-UI (Agent User Interaction Protocol) streaming implementation.
  *
  * @see https://docs.ag-ui.com/concepts/events.md
  */
-class AgUiDataStream implements StreamingProtocol
+class AgUiDataStream implements StreamingProtocolDriver
 {
-    private bool $messageStarted = false;
-
-    private bool $runStarted = false;
-
     private ?string $currentMessageId = null;
 
     private ?string $runId = null;
@@ -30,272 +46,146 @@ class AgUiDataStream implements StreamingProtocol
 
     public function streamResponse(ChatStreamResult $result): Closure
     {
-        return function () use ($result): void {
+        return function () use ($result): Generator {
             foreach ($result as $chunk) {
                 if (connection_aborted() !== 0) {
                     break;
                 }
 
-                $events = $this->mapChunkToEvents($chunk);
+                $event = $this->mapChunkToEvent($chunk);
 
-                foreach ($events as $event) {
-                    $payload = Js::encode($event);
-
-                    echo 'event: message' . "\n";
-                    echo 'data: ' . $payload . "\n\n";
-
-                    if (ob_get_level() > 0) {
-                        ob_flush();
+                if ($event !== null) {
+                    if (is_array($event)) {
+                        foreach ($event as $e) {
+                            yield $this->getEventLine($e, $chunk);
+                        }
+                    } else {
+                        yield $this->getEventLine($event, $chunk);
                     }
-
-                    flush();
                 }
             }
-
-            // Send final events if needed
-            if ($this->messageStarted) {
-                $this->sendEvent([
-                    'type' => 'TextMessageEnd',
-                    'messageId' => $this->currentMessageId,
-                    'timestamp' => now()->toIso8601String(),
-                ]);
-            }
-
-            if ($this->runStarted) {
-                $this->sendEvent([
-                    'type' => 'RunFinished',
-                    'runId' => $this->runId,
-                    'threadId' => $this->threadId,
-                    'timestamp' => now()->toIso8601String(),
-                ]);
-            }
-
-            if (ob_get_level() > 0) {
-                ob_flush();
-            }
-
-            flush();
         };
     }
 
-    public function mapChunkToPayload(ChatGenerationChunk $chunk): array
+    public function headers(): array
     {
-        // For compatibility with the interface, return the first event
-        $events = $this->mapChunkToEvents($chunk);
-
-        return $events[0] ?? [];
+        return [];
     }
 
     /**
-     * Map a ChatGenerationChunk to one or more AG-UI events.
-     *
-     * @return array<int, array<string, mixed>>
+     * Map a ChatGenerationChunk to an AG-UI event.
      */
-    protected function mapChunkToEvents(ChatGenerationChunk $chunk): array
+    protected function mapChunkToEvent(ChatGenerationChunk $chunk): AgUiEvent|array|null
     {
-        $events = [];
-        $timestamp = $chunk->createdAt->format('c');
+        $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id ?? '';
 
-        // Handle lifecycle events
-        if ($chunk->type === ChunkType::MessageStart) {
-            // Start run if not started
-            if (! $this->runStarted) {
-                // Use chunk ID as basis for run and thread IDs
-                $this->runId = 'run_' . $chunk->id;
-                $this->threadId = 'thread_' . $chunk->id;
+        return match ($chunk->type) {
+            ChunkType::RunStart => new RunStarted(
+                threadId: $this->threadId = $chunk->metadata['thread_id'],
+                runId: $this->runId = $chunk->metadata['run_id'],
+            ),
 
-                $events[] = [
-                    'type' => 'RunStarted',
-                    'runId' => $this->runId,
-                    'threadId' => $this->threadId,
-                    'timestamp' => $timestamp,
-                ];
-                $this->runStarted = true;
-            }
+            ChunkType::RunEnd => new RunFinished(
+                threadId: $this->threadId,
+                runId: $this->runId,
+            ),
 
-            // Start text message
-            $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id;
-            $events[] = [
-                'type' => 'TextMessageStart',
-                'messageId' => $this->currentMessageId,
-                'role' => 'assistant',
-                'timestamp' => $timestamp,
-            ];
-            $this->messageStarted = true;
-        }
+            ChunkType::TextStart => new TextMessageStart(
+                messageId: $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id ?? '',
+            ),
 
-        // Handle text content
-        if ($chunk->type === ChunkType::TextDelta && $chunk->message->content !== null && $chunk->message->content !== '') {
-            $events[] = [
-                'type' => 'TextMessageContent',
-                'messageId' => $this->currentMessageId ?? ($chunk->message->metadata?->id ?? $chunk->id),
-                'delta' => $chunk->message->content,
-                'timestamp' => $timestamp,
-            ];
-        }
+            ChunkType::TextDelta => in_array($chunk->message->text(), [null, ''], true)
+                ? null
+                : new TextMessageContent(
+                    messageId: $this->currentMessageId,
+                    delta: $chunk->message->text(),
+                ),
 
-        // Handle text end
-        if ($chunk->type === ChunkType::TextEnd) {
-            $events[] = [
-                'type' => 'TextMessageEnd',
-                'messageId' => $this->currentMessageId ?? ($chunk->message->metadata?->id ?? $chunk->id),
-                'timestamp' => $timestamp,
-            ];
-            $this->messageStarted = false;
-        }
+            ChunkType::TextEnd => new TextMessageEnd(
+                messageId: $this->currentMessageId,
+            ),
 
-        // Handle reasoning content (using draft reasoning events)
-        if ($chunk->type === ChunkType::ReasoningStart) {
-            $reasoningId = $chunk->message->metadata?->id ?? $chunk->id;
-            $events[] = [
-                'type' => 'ReasoningStart',
-                'messageId' => $reasoningId,
-                'timestamp' => $timestamp,
-            ];
-        }
+            ChunkType::ReasoningStart => [
+                new ReasoningStart(
+                    messageId: $this->currentMessageId,
+                ),
+                new ReasoningMessageStart(
+                    messageId: $this->currentMessageId,
+                ),
+            ],
 
-        if ($chunk->type === ChunkType::ReasoningDelta && $chunk->message->content !== null && $chunk->message->content !== '') {
-            $events[] = [
-                'type' => 'ReasoningMessageContent',
-                'messageId' => $chunk->message->metadata?->id ?? $chunk->id,
-                'delta' => $chunk->message->content,
-                'timestamp' => $timestamp,
-            ];
-        }
+            ChunkType::ReasoningDelta => in_array($chunk->message->reasoning(), [null, ''], true)
+                ? null
+                : new ReasoningMessageContent(
+                    messageId: $this->currentMessageId,
+                    delta: $chunk->message->reasoning(),
+                ),
 
-        if ($chunk->type === ChunkType::ReasoningEnd) {
-            $events[] = [
-                'type' => 'ReasoningEnd',
-                'messageId' => $chunk->message->metadata?->id ?? $chunk->id,
-                'timestamp' => $timestamp,
-            ];
-        }
+            ChunkType::ReasoningEnd => [
+                new ReasoningMessageEnd(
+                    messageId: $this->currentMessageId,
+                ),
+                new ReasoningEnd(
+                    messageId: $this->currentMessageId,
+                ),
+            ],
 
-        // Handle tool calls
-        if ($chunk->type === ChunkType::ToolInputStart && $chunk->message->toolCalls !== null) {
-            foreach ($chunk->message->toolCalls as $toolCall) {
-                $events[] = [
-                    'type' => 'ToolCallStart',
-                    'toolCallId' => $toolCall->id,
-                    'toolName' => $toolCall->function->name,
-                    'timestamp' => $timestamp,
-                ];
-            }
-        }
+            ChunkType::ToolInputStart => $chunk->message->toolCalls !== null
+                ? new ToolCallStart(
+                    toolCallId: $chunk->message->toolCalls->first()->id,
+                    toolCallName: $chunk->message->toolCalls->first()->function->name,
+                    parentMessageId: $this->currentMessageId,
+                )
+                : null,
 
-        if ($chunk->type === ChunkType::ToolInputDelta && $chunk->message->toolCalls !== null) {
-            foreach ($chunk->message->toolCalls as $toolCall) {
-                $events[] = [
-                    'type' => 'ToolCallContent',
-                    'toolCallId' => $toolCall->id,
-                    'delta' => json_encode($toolCall->function->arguments),
-                    'timestamp' => $timestamp,
-                ];
-            }
-        }
+            ChunkType::ToolInputDelta => $chunk->message->toolCalls !== null
+                ? new ToolCallArgs(
+                    toolCallId: $chunk->message->toolCalls->first()->id,
+                    delta: json_encode($chunk->message->toolCalls->first()->function->arguments),
+                )
+                : null,
 
-        if ($chunk->type === ChunkType::ToolInputEnd && $chunk->message->toolCalls !== null) {
-            foreach ($chunk->message->toolCalls as $toolCall) {
-                $events[] = [
-                    'type' => 'ToolCallEnd',
-                    'toolCallId' => $toolCall->id,
-                    'timestamp' => $timestamp,
-                ];
-            }
-        }
+            ChunkType::ToolInputEnd => $chunk->message->toolCalls !== null
+                ? new ToolCallEnd(
+                    toolCallId: $chunk->message->toolCalls->first()->id,
+                )
+                : null,
 
-        // Handle tool output
-        if ($chunk->type === ChunkType::ToolOutputEnd && $chunk->message->toolCalls !== null) {
-            foreach ($chunk->message->toolCalls as $toolCall) {
-                $events[] = [
-                    'type' => 'ToolCallResult',
-                    'toolCallId' => $toolCall->id,
-                    'result' => $toolCall->result ?? null,
-                    'timestamp' => $timestamp,
-                ];
-            }
-        }
+            ChunkType::ToolOutputEnd => $chunk->message->role === MessageRole::Tool
+                ? new ToolCallResult(
+                    messageId: $this->currentMessageId,
+                    toolCallId: $chunk->message->id,
+                    content: $chunk->message->text() ?? '',
+                )
+                : null,
 
-        // Handle step events
-        if ($chunk->type === ChunkType::StepStart) {
-            $events[] = [
-                'type' => 'StepStarted',
-                'stepName' => 'step_' . $chunk->id,
-                'timestamp' => $timestamp,
-            ];
-        }
+            ChunkType::StepStart => new StepStarted(
+                stepName: 'step_' . ($chunk->id ?? ''),
+            ),
 
-        if ($chunk->type === ChunkType::StepEnd) {
-            $events[] = [
-                'type' => 'StepFinished',
-                'stepName' => 'step_' . $chunk->id,
-                'timestamp' => $timestamp,
-            ];
-        }
+            ChunkType::StepEnd => new StepFinished(
+                stepName: 'step_' . ($chunk->id ?? ''),
+            ),
 
-        // Handle errors
-        if ($chunk->type === ChunkType::Error) {
-            $events[] = [
-                'type' => 'RunError',
-                'message' => $chunk->message->content ?? 'An error occurred',
-                'timestamp' => $timestamp,
-            ];
-            $this->runStarted = false;
-            $this->messageStarted = false;
-        }
+            ChunkType::Error => new RunError(
+                message: $chunk->exception?->getMessage() ?? 'An error occurred',
+                code: $chunk->exception !== null
+                    ? (string) $chunk->exception->getCode()
+                    : null,
+            ),
 
-        // Handle final chunk
-        if ($chunk->isFinal && $chunk->type === ChunkType::MessageEnd) {
-            // End message if it was started
-            if ($this->messageStarted) {
-                $events[] = [
-                    'type' => 'TextMessageEnd',
-                    'messageId' => $this->currentMessageId ?? ($chunk->message->metadata?->id ?? $chunk->id),
-                    'timestamp' => $timestamp,
-                ];
-                $this->messageStarted = false;
-            }
-
-            // End run
-            if ($this->runStarted) {
-                $event = [
-                    'type' => 'RunFinished',
-                    'runId' => $this->runId,
-                    'threadId' => $this->threadId,
-                    'timestamp' => $timestamp,
-                ];
-
-                // Add usage as result if available
-                if ($chunk->usage !== null) {
-                    $event['result'] = [
-                        'usage' => $chunk->usage->toArray(),
-                    ];
-                }
-
-                $events[] = $event;
-                $this->runStarted = false;
-            }
-        }
-
-        return $events;
+            default => new Custom(
+                name: $chunk->type->value,
+            ),
+        };
     }
 
-    /**
-     * Send a single event to the output stream.
-     *
-     * @param  array<string, mixed>  $event
-     */
-    protected function sendEvent(array $event): void
+    protected function getEventLine(AgUiEvent $event, ChatGenerationChunk $chunk): string
     {
-        $payload = Js::encode($event);
+        $payload = $event->withRawEvent($chunk->toArray())
+            ->withTimestamp($chunk->createdAt)
+            ->toArray();
 
-        echo 'event: message' . "\n";
-        echo 'data: ' . $payload . "\n\n";
-
-        if (ob_get_level() > 0) {
-            ob_flush();
-        }
-
-        flush();
+        return 'event: message' . "\n" . 'data: ' . json_encode($payload, JSON_THROW_ON_ERROR) . "\n\n";
     }
 }

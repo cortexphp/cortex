@@ -40,4 +40,9 @@ class TextPromptTemplate extends AbstractPromptTemplate
             ->merge(array_keys($this->initialVariables))
             ->unique();
     }
+
+    public function getInputSchema(): ObjectSchema
+    {
+        return $this->inputSchema ?? $this->defaultInputSchema();
+    }
 }

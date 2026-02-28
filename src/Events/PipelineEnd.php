@@ -16,4 +16,14 @@ readonly class PipelineEnd implements PipelineEvent
         public RuntimeConfig $config,
         public mixed $result,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'pipeline.end';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

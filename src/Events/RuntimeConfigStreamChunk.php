@@ -14,4 +14,14 @@ readonly class RuntimeConfigStreamChunk implements RuntimeConfigEvent
         public RuntimeConfig $config,
         public ChatGenerationChunk $chunk,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'runtime_config.stream_chunk';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

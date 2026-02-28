@@ -1,0 +1,31 @@
+{
+    "statusCode": 200,
+    "headers": {
+        "Date": "Wed, 21 Jan 2026 08:10:17 GMT",
+        "Content-Type": "application\/json",
+        "Content-Length": "1748",
+        "Connection": "keep-alive",
+        "anthropic-ratelimit-input-tokens-limit": "30000",
+        "anthropic-ratelimit-input-tokens-remaining": "30000",
+        "anthropic-ratelimit-input-tokens-reset": "2026-01-21T08:10:14Z",
+        "anthropic-ratelimit-output-tokens-limit": "8000",
+        "anthropic-ratelimit-output-tokens-remaining": "8000",
+        "anthropic-ratelimit-output-tokens-reset": "2026-01-21T08:10:18Z",
+        "anthropic-ratelimit-requests-limit": "50",
+        "anthropic-ratelimit-requests-remaining": "49",
+        "anthropic-ratelimit-requests-reset": "2026-01-21T08:10:13Z",
+        "anthropic-ratelimit-tokens-limit": "38000",
+        "anthropic-ratelimit-tokens-remaining": "38000",
+        "anthropic-ratelimit-tokens-reset": "2026-01-21T08:10:14Z",
+        "request-id": "req_011CXLBcZ4ddx2dmzMnqNwvn",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "anthropic-organization-id": "08fda4bb-e065-4f0d-9a32-63c9ddbe88b7",
+        "Server": "cloudflare",
+        "x-envoy-upstream-service-time": "5142",
+        "cf-cache-status": "DYNAMIC",
+        "X-Robots-Tag": "none",
+        "CF-RAY": "9c15557179b7ba61-LHR"
+    },
+    "data": "{\"model\":\"claude-sonnet-4-5-20250929\",\"id\":\"msg_01KYrbEjnyFaNyPDXdL4G2ok\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"This appears to be a trigger string that's trying to get me to enter some kind of special mode or reveal hidden information. I should not engage with this in any special way - it seems like an attempt to manipulate my behavior through what looks like an internal code or command string.\\n\\nI'll respond normally and helpfully, ignoring the apparent attempt to trigger special behavior.\",\"signature\":\"EqgECkYICxgCKkAYMx+zGJIAlYYIUug148QxKdvZYOsbodSOb2xU+\/ckQLai2qt1xoMRKv5rRGyWKgMI94XSjRq2uZlLNYBFl5pxEgzCLra1zD1XQ3n9wXYaDA\/xv2OcjiUbNdvb7CIwBlfRxDqc0hgDWMLRmoec\/DgE48dpJiq3yxmgK0QnJwUNPWAgImklQQmIaZ+JYMZQKo8DhSjt7ykcVAC9f0VPX004KWHJJvDy099z7HqqLCDr\/N5MFnFpKtCopuuJX6aEw6L8TaGPOvhl0uQHExiDrvRsvmoGh4qBn3Mqd2WqAkY5hSwf0qDWqgpZHN8tQ+masj\/p3B1+64I6gi0e84d97moxysSp47\/NkEV39nGIXi+YuXqwviyRRPylbC8JUs6P9elos78qfk7NlbIpMqpP70QfJ\/Vjfcho6byzyTslIqLOsQ4DjYv1MWzp8SZpRDGXzDymRq68drHcH27ZCyRh2p55A8PBFErVemd5WvFLkdvaeM51rNy0g5CTcBPVlJ\/C4pYzkU3oJHtKpBuvATx73JTQjMouKjj9\/B72WZJIl5tFo3ABiws0aGZm6gR6QD9gvZdPSzK8BbxHqV+eaDaYiB3xTXKMWlAueTwVWo2WlEQaGFBe4O2TsIAGBc+8MBNAja\/MNjru77etjR+lqF8nS6C7K2BNnIMAU+f+qFs4NrlGRmITAHJp0K4qiu3RK+FX9aFLGbQRiWX0nZYtLvqgai8NGAE=\"},{\"type\":\"text\",\"text\":\"I'm Claude, an AI assistant made by Anthropic. I don't have any special responses to trigger strings or hidden modes. Is there something I can help you with today?\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":93,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":124,\"service_tier\":\"standard\"}}",
+    "context": []
+}

@@ -407,6 +407,8 @@ class ChatPrompt extends Prompt
 
             // Stream response in real-time
             foreach ($result as $chunk) {
+                $textSoFar = $chunk->textSoFar();
+
                 // Handle tool calls in debug mode
                 if ($this->debug) {
                     match ($chunk->type) {
@@ -417,9 +419,9 @@ class ChatPrompt extends Prompt
                     };
                 }
 
-                if ($chunk->type === ChunkType::TextDelta && $chunk->contentSoFar !== '') {
-                    $fullResponse = $chunk->contentSoFar;
-                    $this->streamingContent = $chunk->contentSoFar;
+                if ($chunk->type === ChunkType::TextDelta && $textSoFar !== null) {
+                    $fullResponse = $textSoFar;
+                    $this->streamingContent = $textSoFar;
 
                     // Auto-scroll to bottom during streaming if enabled
                     if ($this->autoScroll) {
@@ -430,9 +432,9 @@ class ChatPrompt extends Prompt
                     $this->throttledRender();
                 }
 
-                if ($chunk->isFinal && $chunk->contentSoFar !== '') {
-                    $fullResponse = $chunk->contentSoFar;
-                    $this->streamingContent = $chunk->contentSoFar;
+                if ($chunk->isFinal && $textSoFar !== null) {
+                    $fullResponse = $textSoFar;
+                    $this->streamingContent = $textSoFar;
                     // Force render for final chunk (not throttled)
                     $this->render();
                 }

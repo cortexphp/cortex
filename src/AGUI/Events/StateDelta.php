@@ -4,20 +4,30 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
+use Illuminate\Contracts\Support\Arrayable;
 
-final class StateDelta extends AbstractEvent
+/**
+ * @implements Arrayable<string, mixed>
+ */
+final class StateDelta extends AbstractEvent implements Arrayable
 {
+    public EventType $type = EventType::StateDelta;
+
     /**
      * @param array<array-key, mixed> $delta
      */
     public function __construct(
-        ?DateTimeImmutable $timestamp = null,
-        mixed $rawEvent = null,
         public array $delta = [],
-    ) {
-        parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::StateDelta;
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->buildArray([
+            'delta' => $this->delta,
+        ]);
     }
 }

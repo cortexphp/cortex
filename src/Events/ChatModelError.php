@@ -18,4 +18,14 @@ readonly class ChatModelError implements ChatModelEvent
         public array $parameters,
         public Throwable $exception,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'chat_model.error';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

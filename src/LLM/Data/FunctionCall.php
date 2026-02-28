@@ -17,6 +17,7 @@ readonly class FunctionCall implements Arrayable
     public function __construct(
         public string $name,
         public array $arguments,
+        public ?string $delta = null,
     ) {}
 
     public function toArray(): array
@@ -24,6 +25,7 @@ readonly class FunctionCall implements Arrayable
         return [
             'name' => $this->name,
             'arguments' => $this->arguments,
+            'delta' => $this->delta,
         ];
     }
 }

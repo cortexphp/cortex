@@ -21,6 +21,7 @@ use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\OutputParsers\JsonOutputParser;
 use Cortex\Exceptions\OutputParserException;
 use Cortex\LLM\Data\Messages\AssistantMessage;
+use Cortex\LLM\Data\Messages\Content\TextContent;
 use OpenAI\Responses\Chat\CreateStreamedResponseChoice;
 
 /** @mixin \Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat */
@@ -36,7 +37,8 @@ trait MapsStreamResponse
     protected function mapStreamResponse(StreamResponse $response): ChatStreamResult
     {
         return new ChatStreamResult(function () use ($response): Generator {
-            $contentSoFar = '';
+            $contentSoFar = [];
+            $currentTextContent = null;
             $toolCallsSoFar = [];
             $isActiveText = false;
             $finishReason = null;
@@ -68,8 +70,39 @@ trait MapsStreamResponse
                         $usage,
                     );
 
-                    // Now update content and tool call tracking
-                    $contentSoFar .= $choice->delta->content;
+                    // Hack to push the delta from TextStart to TextDelta
+                    if ($chunkType === ChunkType::TextStart) {
+                        $this->streamBuffer?->push(new ChatGenerationChunk(
+                            type: ChunkType::TextDelta,
+                            id: $chunk->id,
+                            message: new AssistantMessage(
+                                content: $choice->delta->content,
+                                metadata: new ResponseMetadata(
+                                    id: $chunk->id,
+                                    model: $this->model,
+                                    provider: $this->modelProvider,
+                                    finishReason: $finishReason,
+                                    usage: $usage,
+                                ),
+                                id: $chunk->id,
+                            ),
+                            createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
+                            finishReason: $finishReason,
+                            usage: $usage,
+                            contentSoFar: [],
+                            isFinal: false,
+                            rawChunk: $this->includeRaw ? $chunk->toArray() : null,
+                        ));
+                    }
+
+                    // Handle text content - initialize or append
+                    if ($choice->delta->content !== null) {
+                        if ($currentTextContent === null) {
+                            $currentTextContent = new TextContent($choice->delta->content);
+                        } else {
+                            $currentTextContent = $currentTextContent->append($choice->delta->content);
+                        }
+                    }
 
                     // Track tool calls across chunks
                     foreach ($choice->delta->toolCalls as $toolCall) {
@@ -125,6 +158,7 @@ trait MapsStreamResponse
                                     new FunctionCall(
                                         $toolCall['function']['name'],
                                         $arguments,
+                                        $toolCall['function']['arguments'],
                                     ),
                                 );
                             })
@@ -158,11 +192,25 @@ trait MapsStreamResponse
                     }
                 }
 
+                // Finalize text content if this is the end
+                if ($usage !== null && $currentTextContent !== null) {
+                    $contentSoFar[] = $currentTextContent;
+                    $currentTextContent = null;
+                }
+
+                // Build current contentSoFar array including partial content being built
+                // Clone TextContent to avoid mutating references in previous chunks
+                $currentContentSoFar = [...$contentSoFar];
+
+                if ($currentTextContent !== null) {
+                    $currentContentSoFar[] = new TextContent($currentTextContent->text);
+                }
+
                 $chatGenerationChunk = new ChatGenerationChunk(
                     type: $chunkType,
                     id: $chunk->id,
                     message: new AssistantMessage(
-                        content: $choice->delta->content ?? null,
+                        content: $chunk->choices !== [] ? ($chunk->choices[0]->delta->content ?? null) : null,
                         toolCalls: $accumulatedToolCallsSoFar ?? null,
                         metadata: new ResponseMetadata(
                             id: $chunk->id,
@@ -175,7 +223,7 @@ trait MapsStreamResponse
                     createdAt: DateTimeImmutable::createFromFormat('U', (string) $chunk->created),
                     finishReason: $usage !== null ? $finishReason : null,
                     usage: $usage,
-                    contentSoFar: $contentSoFar,
+                    contentSoFar: $currentContentSoFar,
                     isFinal: $usage !== null,
                     rawChunk: $this->includeRaw ? $chunk->toArray() : null,
                 );

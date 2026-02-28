@@ -42,7 +42,7 @@ class EnumOutputParser extends AbstractOutputParser
         }
 
         $textOutput = match (true) {
-            $output instanceof ChatGenerationChunk => $output->contentSoFar,
+            $output instanceof ChatGenerationChunk => $output->textSoFar(),
             $output instanceof ChatGeneration => $output->message->text() ?? '',
             default => $output,
         };

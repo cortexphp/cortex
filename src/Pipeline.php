@@ -36,11 +36,6 @@ class Pipeline implements Pipeable
      */
     protected array $stages = [];
 
-    /**
-     * The runtime context for this pipeline execution.
-     */
-    // protected ?RuntimeConfig $config = null;
-
     protected bool $streaming = false;
 
     /**

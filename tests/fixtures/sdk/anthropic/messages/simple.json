@@ -1,0 +1,32 @@
+{
+    "statusCode": 200,
+    "headers": {
+        "Date": "Fri, 19 Dec 2025 00:47:35 GMT",
+        "Content-Type": "application\/json",
+        "Content-Length": "514",
+        "Connection": "keep-alive",
+        "CF-Cache-Status": "DYNAMIC",
+        "Server": "cloudflare",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        "X-Robots-Tag": "none",
+        "anthropic-organization-id": "08fda4bb-e065-4f0d-9a32-63c9ddbe88b7",
+        "anthropic-ratelimit-input-tokens-limit": "30000",
+        "anthropic-ratelimit-input-tokens-remaining": "30000",
+        "anthropic-ratelimit-input-tokens-reset": "2025-12-19T00:47:35Z",
+        "anthropic-ratelimit-output-tokens-limit": "8000",
+        "anthropic-ratelimit-output-tokens-remaining": "8000",
+        "anthropic-ratelimit-output-tokens-reset": "2025-12-19T00:47:35Z",
+        "anthropic-ratelimit-requests-limit": "50",
+        "anthropic-ratelimit-requests-remaining": "49",
+        "anthropic-ratelimit-requests-reset": "2025-12-19T00:47:34Z",
+        "anthropic-ratelimit-tokens-limit": "38000",
+        "anthropic-ratelimit-tokens-remaining": "38000",
+        "anthropic-ratelimit-tokens-reset": "2025-12-19T00:47:35Z",
+        "request-id": "req_011CWF8Ab57uCzWdAtayWWzu",
+        "x-envoy-upstream-service-time": "2143",
+        "Vary": "accept-encoding",
+        "CF-RAY": "9b02e3aa283db556-LHR"
+    },
+    "data": "{\"model\":\"claude-sonnet-4-5-20250929\",\"id\":\"msg_017C2RiwNrPSEsQDy5BYtLaU\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Hello! I'm doing well, thank you for asking. How are you doing today? Is there anything I can help you with?\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":13,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":30,\"service_tier\":\"standard\"}}",
+    "context": []
+}

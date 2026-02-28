@@ -43,23 +43,22 @@ readonly class AssistantMessage implements Message
     public function text(): ?string
     {
         if (is_array($this->content)) {
+            $texts = [];
+
             foreach ($this->content as $content) {
                 if ($content instanceof TextContent) {
-                    return $content->text;
+                    $texts[] = $content->text;
                 }
             }
+
+            return $texts !== []
+                ? implode(PHP_EOL, $texts)
+                : null;
         }
 
         return is_string($this->content)
             ? $this->content
             : null;
-    }
-
-    public function isTextEmpty(): bool
-    {
-        $text = $this->text();
-
-        return $text === null || $text === '';
     }
 
     /**
@@ -68,14 +67,37 @@ readonly class AssistantMessage implements Message
     public function reasoning(): ?string
     {
         if (is_array($this->content)) {
+            $reasonings = [];
+
             foreach ($this->content as $content) {
                 if ($content instanceof ReasoningContent) {
-                    return $content->reasoning;
+                    $reasonings[] = $content->reasoning;
                 }
             }
+
+            return $reasonings !== []
+                ? implode(PHP_EOL, $reasonings)
+                : null;
         }
 
         return null;
+    }
+
+    public function isTextEmpty(): bool
+    {
+        return in_array($this->text(), [null, ''], true);
+    }
+
+    public function isReasoningEmpty(): bool
+    {
+        return in_array($this->reasoning(), [null, ''], true);
+    }
+
+    public function isToolInputEmpty(): bool
+    {
+        $toolCall = $this->toolCalls?->first();
+
+        return in_array($toolCall->function->arguments ?? null, [null, ''], true);
     }
 
     /**

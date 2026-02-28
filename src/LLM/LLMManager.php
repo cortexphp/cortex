@@ -6,15 +6,17 @@ namespace Cortex\LLM;
 
 use OpenAI;
 use Override;
-use Anthropic;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Cortex\LLM\Contracts\LLM;
 use InvalidArgumentException;
 use Cortex\LLM\Enums\LLMDriver;
 use Illuminate\Support\Manager;
+use Illuminate\Cache\Repository;
+use Cortex\SDK\Anthropic\Anthropic;
 use OpenAI\Contracts\ClientContract;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\SDK\OpenAI\OpenAI as OpenAISDK;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\Support\IlluminateEventDispatcherBridge;
@@ -71,6 +73,10 @@ class LLMManager extends Manager
             ? $driver->value
             : $driver;
 
+        if ($driver === 'cache') {
+            throw new InvalidArgumentException('Invalid driver - cache keyword is reserved for internal use.');
+        }
+
         if (isset($this->customCreators[$driver])) {
             return $this->callCustomCreator($config);
         }
@@ -111,8 +117,31 @@ class LLMManager extends Manager
      */
     public function createOpenAIResponsesDriver(array $config, string $name): OpenAIResponses
     {
+        $cacheEnabled = (bool) Arr::get($config, 'options.cache_enabled', false);
+        $cacheStore = $cacheEnabled
+            ? $this->getCacheStore()
+            : null;
+
+        $client = new OpenAISDK(
+            apiKey: Arr::get($config, 'options.api_key') ?? '',
+            baseUri: Arr::get($config, 'options.base_uri'),
+            organization: Arr::get($config, 'options.organization'),
+            project: Arr::get($config, 'options.project'),
+            cacheStore: $cacheStore,
+            cacheExpiryInSeconds: Arr::get($config, 'options.cache_ttl', 3600),
+            connectTimeout: Arr::get($config, 'options.connect_timeout', 10),
+            requestTimeout: Arr::get($config, 'options.request_timeout', 300),
+        );
+
+        // $driver = new OpenAIResponses(
+        //     $this->buildOpenAIClient($config),
+        //     $config['default_model'],
+        //     $this->getModelProviderFromConfig($config, $name),
+        //     $this->config->get('cortex.model_info.ignore_features', false),
+        // );
+
         $driver = new OpenAIResponses(
-            $this->buildOpenAIClient($config),
+            $client,
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
             $this->config->get('cortex.model_info.ignore_features', false),
@@ -131,28 +160,27 @@ class LLMManager extends Manager
      */
     public function createAnthropicDriver(array $config, string $name): AnthropicChat
     {
-        $client = Anthropic::factory()
-            ->withApiKey(Arr::get($config, 'options.api_key') ?? '')
-            ->withHttpHeader('anthropic-version', Arr::get($config, 'options.version', '2023-06-01'));
+        $cacheEnabled = (bool) Arr::get($config, 'options.cache_enabled', false);
+        $cacheStore = $cacheEnabled
+            ? $this->getCacheStore()
+            : null;
 
-        foreach (Arr::get($config, 'options.headers', []) as $key => $value) {
-            $client->withHttpHeader($key, $value);
-        }
-
-        foreach (Arr::get($config, 'options.query_params', []) as $key => $value) {
-            $client->withQueryParam($key, $value);
-        }
-
-        if ($baseUri = Arr::get($config, 'options.base_uri')) {
-            $client->withBaseUri($baseUri);
-        }
+        $client = new Anthropic(
+            apiKey: Arr::get($config, 'options.api_key') ?? '',
+            baseUri: Arr::get($config, 'options.base_uri'),
+            version: Arr::get($config, 'options.version'),
+            cacheStore: $cacheStore,
+            cacheExpiryInSeconds: Arr::get($config, 'options.cache_ttl', 3600),
+            connectTimeout: Arr::get($config, 'options.connect_timeout', 10),
+            requestTimeout: Arr::get($config, 'options.request_timeout', 300),
+        );
 
         if (! isset($config['default_model'])) {
             throw new InvalidArgumentException('default_model is required.');
         }
 
         $driver = new AnthropicChat(
-            $client->make(),
+            $client,
             $config['default_model'],
             $this->getModelProviderFromConfig($config, $name),
             $this->config->get('cortex.model_info.ignore_features', false),
@@ -162,6 +190,8 @@ class LLMManager extends Manager
             array_filter(Arr::get($config, 'default_parameters', []), fn(mixed $value): bool => $value !== null),
         );
         $driver->setEventDispatcher(new IlluminateEventDispatcherBridge($this->container->make('events')));
+
+        $driver->withCaching($cacheEnabled);
 
         return $driver;
     }
@@ -212,5 +242,10 @@ class LLMManager extends Manager
         }
 
         return $modelProvider;
+    }
+
+    protected function getCacheStore(): ?Repository
+    {
+        return $this->container->make('cache')->store($this->config->get('cortex.llm.cache.store'));
     }
 }

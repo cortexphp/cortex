@@ -69,15 +69,15 @@ class Cortex
     }
 
     /**
-     * Get an agent instance from the registry by name.
+     * Get an agent instance from the registry by id.
      *
-     * @return ($name is null ? \Cortex\Agents\Prebuilt\GenericAgentBuilder : \Cortex\Agents\Agent)
+     * @return ($id is null ? \Cortex\Agents\Prebuilt\GenericAgentBuilder : \Cortex\Agents\Agent)
      */
-    public static function agent(?string $name = null): Agent|GenericAgentBuilder
+    public static function agent(?string $id = null): Agent|GenericAgentBuilder
     {
-        return $name === null
+        return $id === null
             ? new GenericAgentBuilder()
-            : AgentRegistry::get($name);
+            : AgentRegistry::get($id);
     }
 
     /**

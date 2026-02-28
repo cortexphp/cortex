@@ -4,18 +4,29 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
+use Illuminate\Contracts\Support\Arrayable;
 
-final class Raw extends AbstractEvent
+/**
+ * @implements Arrayable<string, mixed>
+ */
+final class Raw extends AbstractEvent implements Arrayable
 {
+    public EventType $type = EventType::Raw;
+
     public function __construct(
-        ?DateTimeImmutable $timestamp = null,
-        mixed $rawEvent = null,
         public mixed $event = null,
         public ?string $source = null,
-    ) {
-        parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::Raw;
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->buildArray([
+            'event' => $this->event,
+            'source' => $this->source,
+        ]);
     }
 }

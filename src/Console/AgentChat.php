@@ -60,13 +60,13 @@ class AgentChat extends Command
         } catch (InvalidArgumentException) {
             promptsError(sprintf("Agent '%s' not found in registry.", $agentName));
 
-            $availableAgents = AgentRegistry::names();
+            $availableAgents = AgentRegistry::ids();
 
             if (! empty($availableAgents)) {
                 info('Available agents:');
                 table(
-                    headers: ['Name'],
-                    rows: array_map(fn(string $name): array => [$name], $availableAgents),
+                    headers: ['Id'],
+                    rows: array_map(fn(string $id): array => [$id], $availableAgents),
                 );
             }
 

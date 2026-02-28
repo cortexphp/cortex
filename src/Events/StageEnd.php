@@ -19,4 +19,18 @@ readonly class StageEnd implements StageEvent
         public RuntimeConfig $config,
         public mixed $result,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'stage.end';
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'run_id' => $this->config->runId,
+            'thread_id' => $this->config->threadId,
+            'stage' => $this->stage::class,
+        ];
+    }
 }

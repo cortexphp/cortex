@@ -44,7 +44,7 @@ test('it can build a chat prompt template', function (): void {
     expect($result->first())->toBeInstanceOf(UserMessage::class);
     expect($result->first()->text())->toBe('What is the capital of France?');
 
-    $agentBuilder = $prompt->agentBuilder();
+    $agentBuilder = $prompt->agent();
 
     expect($agentBuilder)->toBeInstanceOf(GenericAgentBuilder::class)
         ->and($agentBuilder->prompt())->toBe($prompt);

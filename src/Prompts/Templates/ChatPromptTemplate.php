@@ -34,16 +34,15 @@ class ChatPromptTemplate extends AbstractPromptTemplate
         public bool $strict = true,
     ) {
         $this->messages = Utils::toMessageCollection($messages);
-
-        if ($this->messages->isEmpty()) {
-            throw new PromptException('Messages cannot be empty.');
-        }
-
         $this->inputSchema ??= $this->defaultInputSchema();
     }
 
     public function format(?array $variables = null): MessageCollection
     {
+        if ($this->messages->isEmpty()) {
+            throw new PromptException('Messages cannot be empty.');
+        }
+
         $variables = array_merge($this->initialVariables, $variables ?? []);
 
         if ($this->strict && $variables !== []) {
@@ -101,10 +100,15 @@ class ChatPromptTemplate extends AbstractPromptTemplate
             ->properties(...$properties);
     }
 
+    public function getInputSchema(): ObjectSchema
+    {
+        return $this->inputSchema ?? $this->defaultInputSchema();
+    }
+
     /**
      * Convenience method to build a generic agent builder from the prompt template.
      */
-    public function agentBuilder(): GenericAgentBuilder
+    public function agent(): GenericAgentBuilder
     {
         return new GenericAgentBuilder()->withPrompt($this);
     }

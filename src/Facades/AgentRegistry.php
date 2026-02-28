@@ -7,10 +7,10 @@ namespace Cortex\Facades;
 use Illuminate\Support\Facades\Facade;
 
 /**
- * @method static \Cortex\Agents\Agent get(string $name)
+ * @method static \Cortex\Agents\Agent get(string $id)
  * @method static void register(\Cortex\Agents\Agent|class-string<\Cortex\Agents\AbstractAgentBuilder> $agent, ?string $nameOverride = null)
- * @method static bool has(string $name)
- * @method static array<int, string> names()
+ * @method static bool has(string $id)
+ * @method static array<int, string> ids()
  *
  * @see \Cortex\Agents\Registry
  */

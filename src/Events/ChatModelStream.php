@@ -14,4 +14,14 @@ readonly class ChatModelStream implements ChatModelEvent
         public LLM $llm,
         public ChatGenerationChunk $chunk,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'chat_model.stream';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

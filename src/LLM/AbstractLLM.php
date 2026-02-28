@@ -6,6 +6,7 @@ namespace Cortex\LLM;
 
 use Closure;
 use Generator;
+use Throwable;
 use BackedEnum;
 use Cortex\Pipeline;
 use Cortex\Support\Utils;
@@ -16,6 +17,7 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ToolConfig;
+use Cortex\LLM\Enums\ChunkType;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
@@ -62,6 +64,10 @@ abstract class AbstractLLM implements LLM
      */
     protected array $parameters = [];
 
+    protected ?int $maxTokens = null;
+
+    protected ?float $temperature = null;
+
     protected ?ToolConfig $toolConfig = null;
 
     protected ?StructuredOutputConfig $structuredOutputConfig = null;
@@ -103,6 +109,13 @@ abstract class AbstractLLM implements LLM
         }
     }
 
+    public function stream(
+        MessageCollection|Message|array|string $messages,
+        array $additionalParameters = [],
+    ): ChatStreamResult {
+        return $this->withStreaming(true)->invoke($messages, $additionalParameters);
+    }
+
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         $this->shouldParseOutput($config->context->shouldParseOutput());
@@ -136,14 +149,18 @@ abstract class AbstractLLM implements LLM
         // Otherwise, we return the message as is.
         return $result instanceof ChatStreamResult
             ? new ChatStreamResult(function () use ($result, $config, $next) {
-                foreach ($result as $chunk) {
-                    try {
-                        $chunk = $next($chunk, $config);
+                try {
+                    foreach ($result as $chunk) {
+                        try {
+                            $chunk = $next($chunk, $config);
 
-                        yield from $this->flattenAndYield($chunk, $config, dispatchEvents: true);
-                    } catch (OutputParserException) {
-                        // Ignore any parsing errors and continue
+                            yield from $this->flattenAndYield($chunk, $config, dispatchEvents: true);
+                        } catch (OutputParserException) {
+                            // Ignore any parsing errors and continue
+                        }
                     }
+                } catch (Throwable $e) {
+                    yield from $this->yieldErrorChunk($e, $config);
                 }
             })
             : $next($result, $config);
@@ -154,8 +171,12 @@ abstract class AbstractLLM implements LLM
         if ($content instanceof ChatStreamResult) {
             // When flattening a nested stream, don't dispatch events here
             // The inner stream's AbstractLLM already dispatched them
-            foreach ($content as $chunk) {
-                yield from $this->flattenAndYield($chunk, $config, dispatchEvents: false);
+            try {
+                foreach ($content as $chunk) {
+                    yield from $this->flattenAndYield($chunk, $config, dispatchEvents: false);
+                }
+            } catch (Throwable $e) {
+                yield from $this->yieldErrorChunk($e, $config);
             }
         } else {
             $shouldDispatchEvent = $dispatchEvents && $content instanceof ChatGenerationChunk;
@@ -181,6 +202,31 @@ abstract class AbstractLLM implements LLM
                 );
             }
         }
+    }
+
+    /**
+     * Yield an error chunk and re-throw the exception.
+     *
+     * This ensures errors during streaming are output to the stream protocol (e.g., Vercel AI SDK)
+     * instead of being caught by Laravel's exception handler and output as HTML.
+     */
+    protected function yieldErrorChunk(Throwable $e, RuntimeConfig $config): Generator
+    {
+        $config->setException($e);
+
+        $errorChunk = new ChatGenerationChunk(
+            type: ChunkType::Error,
+            exception: $e,
+        );
+
+        $config->dispatchEvent(
+            event: new RuntimeConfigStreamChunk($config, $errorChunk),
+            dispatchToGlobalDispatcher: false,
+        );
+
+        yield $errorChunk;
+
+        throw $e;
     }
 
     public function output(OutputParser $parser): Pipeline
@@ -303,14 +349,14 @@ abstract class AbstractLLM implements LLM
 
     public function withTemperature(?float $temperature): static
     {
-        $this->parameters['temperature'] = $temperature;
+        $this->temperature = $temperature;
 
         return $this;
     }
 
     public function withMaxTokens(?int $maxTokens): static
     {
-        $this->parameters['max_tokens'] = $maxTokens;
+        $this->maxTokens = $maxTokens;
 
         return $this;
     }
@@ -354,6 +400,16 @@ abstract class AbstractLLM implements LLM
     public function getParameters(): array
     {
         return $this->parameters;
+    }
+
+    public function getTemperature(): ?float
+    {
+        return $this->temperature;
+    }
+
+    public function getMaxTokens(): ?int
+    {
+        return $this->maxTokens;
     }
 
     public function isStreaming(): bool
@@ -401,6 +457,16 @@ abstract class AbstractLLM implements LLM
     public function getOutputParserError(): ?string
     {
         return $this->outputParserError;
+    }
+
+    public function getStructuredOutputConfig(): ?StructuredOutputConfig
+    {
+        return $this->structuredOutputConfig;
+    }
+
+    public function getStructuredOutputMode(): StructuredOutputMode
+    {
+        return $this->structuredOutputMode;
     }
 
     /**
@@ -522,10 +588,8 @@ abstract class AbstractLLM implements LLM
     ): ChatGeneration|ChatGenerationChunk {
         if ($this->shouldParseOutput && $this->outputParser !== null) {
             try {
-                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserStart));
                 $this->dispatchEvent(new OutputParserStart($this->outputParser, $generationOrChunk));
                 $parsedOutput = $this->outputParser->parse($generationOrChunk);
-                // $this->streamBuffer?->push(new ChatGenerationChunk(type: ChunkType::OutputParserEnd));
                 $this->dispatchEvent(new OutputParserEnd($this->outputParser, $parsedOutput));
 
                 $generationOrChunk = $generationOrChunk->cloneWithParsedOutput($parsedOutput);

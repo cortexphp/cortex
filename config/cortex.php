@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Cortex\LLM\Enums\LLMDriver;
+use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\Agents\Prebuilt\WeatherAgent;
-use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
 use Cortex\ModelInfo\Providers\LiteLLMModelInfoProvider;
 use Cortex\ModelInfo\Providers\LMStudioModelInfoProvider;
@@ -23,8 +23,14 @@ return [
     'llm' => [
         'default' => env('CORTEX_DEFAULT_LLM', 'openai'),
 
+        'cache' => [
+            'enabled' => env('CORTEX_LLM_CACHE_ENABLED', false),
+            'store' => env('CORTEX_LLM_CACHE_STORE'),
+            'ttl' => env('CORTEX_LLM_CACHE_TTL', 3600),
+        ],
+
         'openai' => [
-            'driver' => LLMDriver::OpenAIChat,
+            'driver' => LLMDriver::OpenAIResponses,
             'options' => [
                 'api_key' => env('OPENAI_API_KEY', ''),
                 'base_uri' => env('OPENAI_BASE_URI'),
@@ -33,23 +39,7 @@ return [
             'default_model' => 'gpt-4.1-mini',
             'default_parameters' => [
                 'temperature' => null,
-                'max_tokens' => 1024,
-                'top_p' => null,
-            ],
-        ],
-
-        'openai_responses' => [
-            'driver' => LLMDriver::OpenAIResponses,
-            'model_provider' => ModelProvider::OpenAI,
-            'options' => [
-                'api_key' => env('OPENAI_API_KEY', ''),
-                'base_uri' => env('OPENAI_BASE_URI'),
-                'organization' => env('OPENAI_ORGANIZATION'),
-            ],
-            'default_model' => 'gpt-5-mini',
-            'default_parameters' => [
-                'temperature' => null,
-                'max_tokens' => null,
+                'max_output_tokens' => 1024,
                 'top_p' => null,
             ],
         ],
@@ -68,6 +58,35 @@ return [
             ],
         ],
 
+        'ollama' => [
+            'driver' => LLMDriver::OpenAIChat,
+            // 'driver' => LLMDriver::Anthropic,
+            'options' => [
+                'api_key' => 'ollama',
+                'base_uri' => env('OLLAMA_BASE_URI', 'http://localhost:11434/v1'),
+            ],
+            'default_model' => 'gpt-oss:20b',
+            'default_parameters' => [
+                'temperature' => null,
+                'max_tokens' => 1024,
+                'top_p' => null,
+            ],
+        ],
+
+        'lmstudio' => [
+            'driver' => LLMDriver::OpenAIResponses,
+            'options' => [
+                'api_key' => 'lmstudio',
+                'base_uri' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234/v1'),
+            ],
+            'default_model' => 'openai/gpt-oss-20b',
+            'default_parameters' => [
+                'temperature' => null,
+                'max_tokens' => 1024,
+                'top_p' => null,
+            ],
+        ],
+
         'groq' => [
             'driver' => LLMDriver::OpenAIChat,
             'options' => [
@@ -75,34 +94,6 @@ return [
                 'base_uri' => env('GROQ_BASE_URI', 'https://api.groq.com/openai/v1'),
             ],
             'default_model' => 'llama-3.1-8b-instant',
-            'default_parameters' => [
-                'temperature' => null,
-                'max_tokens' => null,
-                'top_p' => null,
-            ],
-        ],
-
-        'ollama' => [
-            'driver' => LLMDriver::OpenAIChat,
-            'options' => [
-                'api_key' => 'ollama',
-                'base_uri' => env('OLLAMA_BASE_URI', 'http://localhost:11434/v1'),
-            ],
-            'default_model' => 'gemma3:12b',
-            'default_parameters' => [
-                'temperature' => null,
-                'max_tokens' => null,
-                'top_p' => null,
-            ],
-        ],
-
-        'lmstudio' => [
-            'driver' => LLMDriver::OpenAIChat,
-            'options' => [
-                'api_key' => 'lmstudio',
-                'base_uri' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234/v1'),
-            ],
-            'default_model' => 'qwen2.5-14b-instruct-mlx',
             'default_parameters' => [
                 'temperature' => null,
                 'max_tokens' => null,
@@ -365,4 +356,16 @@ return [
     'agents' => [
         WeatherAgent::class,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Default Streaming Protocol
+    |--------------------------------------------------------------------------
+    |
+    | The default streaming protocol to use for streaming responses.
+    |
+    | Supported protocols: "raw", "agui", "vercel", "text"
+    |
+    */
+    'default_streaming_protocol' => StreamingProtocol::Vercel,
 ];

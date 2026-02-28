@@ -4,19 +4,31 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
+use Illuminate\Contracts\Support\Arrayable;
 
-final class TextMessageChunk extends AbstractEvent
+/**
+ * @implements Arrayable<string, mixed>
+ */
+final class TextMessageChunk extends AbstractEvent implements Arrayable
 {
+    public EventType $type = EventType::TextMessageChunk;
+
     public function __construct(
-        ?DateTimeImmutable $timestamp = null,
-        mixed $rawEvent = null,
         public ?string $messageId = null,
         public ?string $role = null,
         public ?string $delta = null,
-    ) {
-        parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::TextMessageChunk;
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->buildArray([
+            'messageId' => $this->messageId,
+            'role' => $this->role,
+            'delta' => $this->delta,
+        ]);
     }
 }

@@ -13,4 +13,14 @@ readonly class OutputParserStart implements OutputParserEvent
         public OutputParser $outputParser,
         public mixed $payload,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'output_parser.start';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

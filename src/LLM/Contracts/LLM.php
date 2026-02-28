@@ -14,6 +14,7 @@ use Cortex\ModelInfo\Enums\ModelFeature;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\ModelInfo\Enums\ModelProvider;
 use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Data\Messages\MessageCollection;
 
 interface LLM extends Pipeable
@@ -30,6 +31,19 @@ interface LLM extends Pipeable
         MessageCollection|Message|array|string $messages,
         array $additionalParameters = [],
     ): ChatResult|ChatStreamResult;
+
+    /**
+     * Convenience method to stream the LLM response.
+     *
+     * @param \Cortex\LLM\Data\Messages\MessageCollection|\Cortex\LLM\Contracts\Message|array<int, \Cortex\LLM\Contracts\Message>|string $messages
+     * @param array<string, mixed> $additionalParameters
+     *
+     * @return \Cortex\LLM\Data\ChatStreamResult<\Cortex\LLM\Data\ChatGenerationChunk>
+     */
+    public function stream(
+        MessageCollection|Message|array|string $messages,
+        array $additionalParameters = [],
+    ): ChatStreamResult;
 
     /**
      * Specify the tools to use for the LLM.
@@ -150,6 +164,33 @@ interface LLM extends Pipeable
      * Get the model info for the LLM.
      */
     public function getModelInfo(): ?ModelInfo;
+
+    /**
+     * Get the parameters for the LLM.
+     *
+     * @return array<string, mixed>
+     */
+    public function getParameters(): array;
+
+    /**
+     * Get the temperature for the LLM.
+     */
+    public function getTemperature(): ?float;
+
+    /**
+     * Get the max tokens for the LLM.
+     */
+    public function getMaxTokens(): ?int;
+
+    /**
+     * Get the structured output config for the LLM.
+     */
+    public function getStructuredOutputConfig(): ?StructuredOutputConfig;
+
+    /**
+     * Get the structured output mode for the LLM.
+     */
+    public function getStructuredOutputMode(): StructuredOutputMode;
 
     /**
      * Set whether the raw provider response should be included in the result, if available.

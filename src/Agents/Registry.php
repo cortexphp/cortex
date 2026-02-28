@@ -20,7 +20,7 @@ final class Registry
      *
      * @param \Cortex\Agents\Agent|class-string<\Cortex\Agents\AbstractAgentBuilder> $agent
      */
-    public function register(Agent|string $agent, ?string $nameOverride = null): void
+    public function register(Agent|string $agent, ?string $idOverride = null): void
     {
         if (is_string($agent)) {
             if (! class_exists($agent)) {
@@ -40,30 +40,30 @@ final class Registry
                 );
             }
 
-            $name = $agent::name();
+            $id = $agent::id();
         } else {
-            $name = $agent->getName();
+            $id = $agent->getId();
         }
 
-        $this->agents[$nameOverride ?? $name] = $agent;
+        $this->agents[$idOverride ?? $id] = $agent;
     }
 
     /**
-     * Get an agent instance by name.
+     * Get an agent instance by id.
      *
      * @param array<string, mixed> $parameters
      *
      * @throws \InvalidArgumentException
      */
-    public function get(string $name, array $parameters = []): Agent
+    public function get(string $id, array $parameters = []): Agent
     {
-        if (! isset($this->agents[$name])) {
+        if (! isset($this->agents[$id])) {
             throw new InvalidArgumentException(
-                sprintf('Agent [%s] not found.', $name),
+                sprintf('Agent [%s] not found.', $id),
             );
         }
 
-        $agent = $this->agents[$name];
+        $agent = $this->agents[$id];
 
         if ($agent instanceof Agent) {
             return $agent;
@@ -76,18 +76,38 @@ final class Registry
     /**
      * Check if an agent is registered.
      */
-    public function has(string $name): bool
+    public function has(string $id): bool
     {
-        return isset($this->agents[$name]);
+        return isset($this->agents[$id]);
     }
 
     /**
-     * Get all registered agent names.
+     * Get all registered agent ids.
      *
      * @return array<int, string>
      */
-    public function names(): array
+    public function ids(): array
     {
         return array_keys($this->agents);
+    }
+
+    /**
+     * @return array<int, array{id: string, name: string, description: string}>
+     */
+    public function toArray(): array
+    {
+        return collect($this->agents)
+            ->map(function (string|Agent $agent): Agent {
+                return $agent instanceof Agent ? $agent : $agent::make();
+            })
+            ->map(function (Agent $agent): array {
+                return [
+                    'id' => $agent->getId(),
+                    'name' => $agent->getName(),
+                    'description' => $agent->getDescription(),
+                ];
+            })
+            ->values()
+            ->toArray();
     }
 }

@@ -16,4 +16,18 @@ readonly class AgentStreamChunk implements AgentEvent
         public ChatGenerationChunk $chunk,
         public ?RuntimeConfig $config = null,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'agent.stream_chunk';
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'agent' => $this->agent->getId(),
+            // 'chunk' => $this->chunk->toArray(),
+            // 'config' => $this->config->toArray(),
+        ];
+    }
 }

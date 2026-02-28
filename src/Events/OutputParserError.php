@@ -15,4 +15,14 @@ readonly class OutputParserError implements OutputParserEvent
         public mixed $payload,
         public Throwable $exception,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'output_parser.error';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

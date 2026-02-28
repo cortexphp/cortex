@@ -20,4 +20,14 @@ readonly class StageError implements StageEvent
         public RuntimeConfig $config,
         public Throwable $exception,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'stage.error';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

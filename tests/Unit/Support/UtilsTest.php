@@ -20,6 +20,7 @@ use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\LLM\Drivers\Anthropic\AnthropicChat;
 use Cortex\LLM\Data\Messages\MessagePlaceholder;
+use Cortex\LLM\Drivers\OpenAI\Responses\OpenAIResponses;
 
 describe('Utils', function (): void {
     describe('isLLMShortcut()', function (): void {
@@ -92,7 +93,7 @@ describe('Utils', function (): void {
         })->with([
             'openai/gpt-5' => [
                 'input' => 'openai/gpt-5',
-                'instance' => OpenAIChat::class,
+                'instance' => OpenAIResponses::class,
                 'provider' => ModelProvider::OpenAI,
                 'model' => 'gpt-5',
             ],
@@ -125,7 +126,7 @@ describe('Utils', function (): void {
         test('it can convert provider string without model', function (): void {
             $llm = Utils::llm('openai')->ignoreFeatures();
 
-            expect($llm)->toBeInstanceOf(OpenAIChat::class);
+            expect($llm)->toBeInstanceOf(OpenAIResponses::class);
         });
 
         test('it returns LLM instance if already an LLM instance', function (): void {

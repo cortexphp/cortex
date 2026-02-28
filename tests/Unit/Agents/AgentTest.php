@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Cortex\Tests\Unit\Agents;
 
 use Cortex\Cortex;
+use RuntimeException;
 use Cortex\Agents\Agent;
 use Cortex\LLM\Data\Usage;
 use Cortex\Events\AgentEnd;
+use Illuminate\Support\Str;
 use Cortex\Agents\Data\Step;
 use Cortex\Events\AgentStart;
 use Cortex\JsonSchema\Schema;
@@ -15,7 +17,9 @@ use OpenAI\Testing\ClientFake;
 use Cortex\Events\AgentStepEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
+use Cortex\Pipeline\RuntimeConfig;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ToolCallCollection;
 use Cortex\LLM\Data\ChatGenerationChunk;
@@ -48,7 +52,7 @@ test('it can invoke an agent with input', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Comedian',
+        id: 'Comedian',
         prompt: 'You are a comedian. Tell me a joke about {topic}.',
         llm: $llm,
         output: [
@@ -101,7 +105,7 @@ test('it can invoke and stream with string or UserMessage', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -183,7 +187,7 @@ test('it can invoke an agent with tool calls', function (): void {
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -261,7 +265,7 @@ test('it tracks agent steps in RuntimeConfig', function (): void {
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -344,7 +348,7 @@ test('it tracks steps correctly when agent completes without tool calls', functi
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
         maxSteps: 3,
@@ -391,7 +395,7 @@ test('it dispatches AgentStart event when agent is invoked', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -432,7 +436,7 @@ test('it dispatches AgentEnd event when agent completes', function (): void {
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -474,7 +478,7 @@ test('it dispatches both AgentStart and AgentEnd events in correct order', funct
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -548,7 +552,7 @@ test('it dispatches AgentStart and AgentEnd events with tool calls', function ()
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -584,7 +588,7 @@ test('it interleaves step start and end chunks with LLM stream chunks', function
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -642,9 +646,9 @@ test('it interleaves step start and end chunks with LLM stream chunks', function
     $finalChunk = array_find($llmChunks, fn($chunk): bool => $chunk instanceof ChatGenerationChunk && $chunk->isFinal);
 
     expect($finalChunk)->not->toBeNull('Should have a final chunk')
-        ->and($finalChunk->contentSoFar)->toContain('Hello!')
-        ->and($finalChunk->contentSoFar)->toContain('program')
-        ->and($finalChunk->contentSoFar)->toContain('assist you today');
+        ->and($finalChunk->textSoFar())->toContain('Hello!')
+        ->and($finalChunk->textSoFar())->toContain('program')
+        ->and($finalChunk->textSoFar())->toContain('assist you today');
 });
 
 test('it dispatches AgentStart and AgentEnd events only once when streaming', function (): void {
@@ -653,7 +657,7 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming', fu
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -708,7 +712,7 @@ test('it dispatches AgentStart and AgentEnd events only once when streaming with
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -768,7 +772,7 @@ test('it dispatches AgentStart, AgentEnd, AgentStepStart, and AgentStepEnd event
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -836,7 +840,7 @@ test('it dispatches step events in correct order relative to chunks when streami
     ], 'gpt-4o');
 
     $agent = new Agent(
-        name: 'Helper',
+        id: 'Helper',
         prompt: 'You are a helpful assistant.',
         llm: $llm,
     );
@@ -906,7 +910,7 @@ test('it emits tool_output_end chunk after tool_input_end but before step_end wh
     $llm->addFeature(ModelFeature::ToolCalling);
 
     $agent = new Agent(
-        name: 'Calculator',
+        id: 'Calculator',
         prompt: 'You are a helpful calculator assistant. Use the multiply tool to calculate the answer.',
         llm: $llm,
         tools: [$multiplyTool],
@@ -978,7 +982,7 @@ test('agent memory is initialized with prompt messages and avoids duplication in
     ], 'gpt-4o-mini');
 
     $agent = new Agent(
-        name: 'Test Agent',
+        id: 'Test Agent',
         prompt: Cortex::prompt([
             new SystemMessage('You are a helpful assistant.'),
             new UserMessage('What is the weather in {location}?'),
@@ -1067,4 +1071,398 @@ test('agent memory is initialized with prompt messages and avoids duplication in
     expect($messageHistory)->toHaveCount(3, 'Message history should contain all messages')
         ->and($messageHistory[2]->role()->value)->toBe('assistant')
         ->and($messageHistory[2]->content())->toBe('Hello there!');
+});
+
+test('thread id from RuntimeConfig is passed through to memory instance', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        id: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    // Create a RuntimeConfig with a specific thread ID
+    $customThreadId = 'test-thread-' . Str::uuid7()->toString();
+    $runtimeConfig = new RuntimeConfig(threadId: $customThreadId);
+
+    // Invoke the agent with the custom RuntimeConfig
+    $agent->invoke(
+        input: [
+            'query' => 'Hello',
+        ],
+        config: $runtimeConfig,
+    );
+
+    // Verify the memory instance has the correct thread ID
+    $memory = $agent->getMemory();
+    expect($memory->getThreadId())->toBe($customThreadId, 'Memory should have the thread ID from RuntimeConfig');
+
+    // Verify the RuntimeConfig also maintains the same thread ID
+    expect($agent->getRuntimeConfig()->threadId)->toBe($customThreadId, 'RuntimeConfig should maintain the thread ID');
+});
+
+test('thread id is generated when not provided in RuntimeConfig', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Hello!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        id: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    // Invoke without providing a RuntimeConfig (or with one without a threadId)
+    $agent->invoke(input: [
+        'query' => 'Hello',
+    ]);
+
+    // Verify the memory instance has a thread ID (should be auto-generated)
+    $memory = $agent->getMemory();
+    $threadId = $memory->getThreadId();
+
+    expect($threadId)->not->toBeEmpty('Memory should have a generated thread ID')
+        ->and($threadId)->toBeString();
+
+    // Verify the RuntimeConfig has the same thread ID
+    $runtimeConfig = $agent->getRuntimeConfig();
+    expect($runtimeConfig->threadId)->toBe($threadId, 'RuntimeConfig should have the same thread ID as memory');
+});
+
+test('thread id persists across multiple invocations with same RuntimeConfig', function (): void {
+    $llm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'First response',
+                    ],
+                ],
+            ],
+        ]),
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Second response',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $agent = new Agent(
+        id: 'Helper',
+        prompt: 'You are a helpful assistant.',
+        llm: $llm,
+    );
+
+    // Create a RuntimeConfig with a specific thread ID
+    $customThreadId = 'persistent-thread-' . Str::uuid7()->toString();
+    $runtimeConfig = new RuntimeConfig(threadId: $customThreadId);
+
+    // First invocation
+    $agent->invoke(
+        input: [
+            'query' => 'First message',
+        ],
+        config: $runtimeConfig,
+    );
+
+    $threadIdAfterFirst = $agent->getMemory()->getThreadId();
+    expect($threadIdAfterFirst)->toBe($customThreadId, 'Thread ID should match after first invocation');
+
+    // Second invocation with the same RuntimeConfig
+    $agent->invoke(
+        input: [
+            'query' => 'Second message',
+        ],
+        config: $runtimeConfig,
+    );
+
+    $threadIdAfterSecond = $agent->getMemory()->getThreadId();
+    expect($threadIdAfterSecond)->toBe($customThreadId, 'Thread ID should persist across invocations')
+        ->and($threadIdAfterSecond)->toBe($threadIdAfterFirst, 'Thread ID should remain the same')
+        ->and($runtimeConfig->threadId)->toBe($customThreadId, 'RuntimeConfig thread ID should remain unchanged');
+});
+
+test('it can use an agent as a tool with asTool method', function (): void {
+    // Create LLM for the sub-agent (translator)
+    $translatorLlm = OpenAIChat::fake([
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'Bonjour le monde!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    // Create a sub-agent that will be used as a tool
+    $translatorAgent = new Agent(
+        id: 'translator',
+        prompt: 'Translate the following text to {target_language}: {text}',
+        llm: $translatorLlm,
+    );
+
+    // Wrap the agent as a tool
+    $translatorTool = $translatorAgent->asTool(
+        name: 'translate',
+        description: 'Translate text to another language.',
+    );
+
+    // Create LLM for the main agent
+    $mainLlm = OpenAIChat::fake([
+        // First response: Main agent decides to call the translator tool
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => '',
+                        'tool_calls' => [
+                            [
+                                'id' => 'call_translate_123',
+                                'type' => 'function',
+                                'function' => [
+                                    'name' => 'translate',
+                                    'arguments' => '{"target_language":"French","text":"Hello world!"}',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
+        // Second response: Main agent responds with the translation result
+        ChatCreateResponse::fake([
+            'model' => 'gpt-4o',
+            'choices' => [
+                [
+                    'message' => [
+                        'role' => 'assistant',
+                        'content' => 'The translation of "Hello world!" to French is: Bonjour le monde!',
+                    ],
+                ],
+            ],
+        ]),
+    ], 'gpt-4o');
+
+    $mainLlm->addFeature(ModelFeature::ToolCalling);
+
+    // Create the main agent that uses the translator as a tool
+    $mainAgent = new Agent(
+        id: 'Assistant',
+        prompt: 'You are a helpful assistant that can translate text using the translate tool.',
+        llm: $mainLlm,
+        tools: [$translatorTool],
+    );
+
+    $result = $mainAgent->invoke(input: [
+        'query' => 'Please translate "Hello world!" to French.',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatResult::class)
+        ->and($result->content())->toBe('The translation of "Hello world!" to French is: Bonjour le monde!');
+
+    // Verify the translator agent was invoked (check its memory has messages)
+    $translatorMemory = $translatorAgent->getMemory()->getMessages();
+    expect($translatorMemory)->toHaveCount(2, 'Translator agent should have user message and assistant response')
+        ->and($translatorMemory[0]->content())->toContain('Hello world!')
+        ->and($translatorMemory[0]->content())->toContain('French')
+        ->and($translatorMemory[1]->content())->toBe('Bonjour le monde!');
+
+    // Verify the main agent tracked the tool call in its steps
+    $runtimeConfig = $mainAgent->getRuntimeConfig();
+    $steps = $runtimeConfig->context->getSteps();
+    expect($steps)->toHaveCount(2, 'Main agent should have 2 steps (tool call + final response)');
+
+    $step1 = $steps[0];
+    expect($step1->hasToolCalls())->toBeTrue('Step 1 should have tool calls')
+        ->and($step1->toolCalls[0]->function->name)->toBe('translate');
+
+    // Check custom schema capability
+    $translatorTool = $translatorAgent->asTool(
+        name: 'translate',
+        description: 'Translate text to another language.',
+        schema: Schema::object()
+            ->properties(
+                Schema::string('target_language')->required(),
+                Schema::string('text')->required(),
+            ),
+    );
+
+    $schema = $translatorTool->schema()->toArray();
+
+    expect($schema)->toBe([
+        'type' => 'object',
+        '$schema' => 'https://json-schema.org/draft/2020-12/schema',
+        'properties' => [
+            'target_language' => [
+                'type' => 'string',
+            ],
+            'text' => [
+                'type' => 'string',
+            ],
+        ],
+        'required' => ['target_language', 'text'],
+    ]);
+});
+
+test('it emits error chunk with exception when exception is thrown during streaming', function (): void {
+    // Create a tool that throws an exception (named 'multiply' to match the fixture)
+    $failingTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): never {
+            throw new RuntimeException('Tool execution failed');
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool (streaming with tool calls)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream-tool-calls.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        id: 'TestAgent',
+        prompt: 'You are a helpful assistant. Use the multiply tool when asked.',
+        llm: $llm,
+        tools: [$failingTool],
+    );
+
+    $result = $agent->stream(input: [
+        'query' => 'What is 3 times 4?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Collect all chunks and look for error chunk
+    $chunks = [];
+    $errorChunk = null;
+    $exceptionThrown = false;
+
+    try {
+        foreach ($result as $chunk) {
+            $chunks[] = $chunk;
+
+            if ($chunk->type === ChunkType::Error) {
+                $errorChunk = $chunk;
+            }
+        }
+    } catch (RuntimeException $e) {
+        $exceptionThrown = true;
+        expect($e->getMessage())->toBe('Tool execution failed');
+    }
+
+    // The exception should be thrown (this is current behavior)
+    // But we want to verify that an error chunk with the exception is also emitted
+    expect($exceptionThrown)->toBeTrue('Exception should be thrown when tool fails');
+
+    // Verify that an error chunk was emitted before the exception was thrown
+    expect($errorChunk)->not->toBeNull('Error chunk should be emitted when exception occurs during streaming');
+
+    if ($errorChunk !== null) {
+        expect($errorChunk->type)->toBe(ChunkType::Error);
+        expect($errorChunk->exception)->not->toBeNull('Error chunk should have the exception attached');
+        expect($errorChunk->exception)->toBeInstanceOf(RuntimeException::class);
+        expect($errorChunk->exception->getMessage())->toBe('Tool execution failed');
+    }
+});
+
+test('it dispatches AgentStepError event when exception is thrown during streaming', function (): void {
+    // Create a tool that throws an exception
+    $failingTool = tool(
+        'multiply',
+        'Multiply two numbers together',
+        function (int $x, int $y): never {
+            throw new RuntimeException('Tool execution failed');
+        },
+    );
+
+    $llm = OpenAIChat::fake([
+        // First response: LLM decides to call the tool (streaming with tool calls)
+        ChatCreateStreamedResponse::fake(fopen(__DIR__ . '/../../fixtures/openai/chat-stream-tool-calls.txt', 'r')),
+    ], 'gpt-4o');
+
+    $llm->addFeature(ModelFeature::ToolCalling);
+
+    $agent = new Agent(
+        id: 'TestAgent',
+        prompt: 'You are a helpful assistant. Use the multiply tool when asked.',
+        llm: $llm,
+        tools: [$failingTool],
+    );
+
+    $stepErrorCalled = false;
+    $stepErrorEvent = null;
+
+    $agent->onStepError(function (AgentStepError $event) use (&$stepErrorCalled, &$stepErrorEvent): void {
+        $stepErrorCalled = true;
+        $stepErrorEvent = $event;
+    });
+
+    $result = $agent->stream(input: [
+        'query' => 'What is 3 times 4?',
+    ]);
+
+    expect($result)->toBeInstanceOf(ChatStreamResult::class);
+
+    // Collect chunks
+    $exceptionThrown = false;
+
+    try {
+        foreach ($result as $chunk) {
+            // Just consume the stream
+        }
+    } catch (RuntimeException $e) {
+        $exceptionThrown = true;
+        expect($e->getMessage())->toBe('Tool execution failed');
+    }
+
+    // The exception should be thrown
+    expect($exceptionThrown)->toBeTrue('Exception should be thrown when tool fails');
+
+    // Verify that the AgentStepError event was dispatched
+    expect($stepErrorCalled)->toBeTrue('AgentStepError event should be dispatched when exception occurs during streaming');
+
+    if ($stepErrorEvent !== null) {
+        expect($stepErrorEvent->exception)->not->toBeNull('AgentStepError event should have the exception');
+        expect($stepErrorEvent->exception)->toBeInstanceOf(RuntimeException::class);
+        expect($stepErrorEvent->exception->getMessage())->toBe('Tool execution failed');
+    }
 });

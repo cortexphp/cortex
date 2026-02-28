@@ -5,124 +5,146 @@ declare(strict_types=1);
 namespace Cortex\LLM\Streaming;
 
 use Closure;
-use Illuminate\Support\Js;
+use Generator;
+use ArrayObject;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\LLM\Enums\FinishReason;
 use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\LLM\Data\ChatGenerationChunk;
-use Cortex\LLM\Contracts\StreamingProtocol;
+use Cortex\LLM\Contracts\StreamingProtocolDriver;
 
-class VercelDataStream implements StreamingProtocol
+class VercelDataStream implements StreamingProtocolDriver
 {
+    protected ?string $currentMessageId = null;
+
+    protected ?string $finishReason = null;
+
     public function streamResponse(ChatStreamResult $result): Closure
     {
-        return function () use ($result): void {
-            foreach ($result as $chunk) {
+        return function () use ($result): Generator {
+            foreach ($result->withoutEmptyDeltas() as $chunk) {
                 if (connection_aborted() !== 0) {
                     break;
                 }
 
-                $payload = Js::encode($this->mapChunkToPayload($chunk));
+                $event = $this->mapChunkToEvent($chunk);
 
-                echo 'data: ' . $payload;
-                echo "\n\n";
-
-                if (ob_get_level() > 0) {
-                    ob_flush();
+                if ($event !== null) {
+                    yield 'data: ' . json_encode($event, JSON_THROW_ON_ERROR) . "\n\n";
                 }
-
-                flush();
             }
 
-            echo '[DONE]';
-
-            if (ob_get_level() > 0) {
-                ob_flush();
-            }
-
-            flush();
+            yield 'data: [DONE]' . "\n\n";
         };
     }
 
-    public function mapChunkToPayload(ChatGenerationChunk $chunk): array
+    public function headers(): array
     {
-        $payload = [
-            'type' => $this->mapChunkTypeToVercelType($chunk->type),
+        return [
+            'x-vercel-ai-ui-message-stream' => 'v1',
         ];
-
-        // Add messageId for message start events (per Vercel protocol)
-        if ($chunk->type === ChunkType::MessageStart) {
-            $payload['messageId'] = $chunk->id;
-        }
-
-        // Add unique ID for text/reasoning blocks
-        if (in_array($chunk->type, [
-            ChunkType::TextStart,
-            ChunkType::TextDelta,
-            ChunkType::TextEnd,
-            ChunkType::ReasoningStart,
-            ChunkType::ReasoningDelta,
-            ChunkType::ReasoningEnd,
-        ], true)) {
-            // Use message ID as the block identifier
-            $payload['id'] = $chunk->message->metadata?->id ?? $chunk->id;
-        }
-
-        // Add delta content for incremental updates
-        if (in_array($chunk->type, [ChunkType::TextDelta, ChunkType::ReasoningDelta], true)) {
-            $payload['delta'] = $chunk->message->content;
-        }
-
-        // Add full message content for other types
-        if (! isset($payload['delta']) && $chunk->message->content !== null) {
-            $payload['content'] = $chunk->message->content;
-        }
-
-        // Add tool calls if present
-        if ($chunk->message->toolCalls !== null && $chunk->message->toolCalls->isNotEmpty()) {
-            $payload['toolCalls'] = $chunk->message->toolCalls->toArray();
-        }
-
-        // Add usage information if available
-        if ($chunk->usage !== null) {
-            $payload['usage'] = $chunk->usage->toArray();
-        }
-
-        // Add finish reason if final chunk
-        if ($chunk->isFinal && $chunk->finishReason !== null) {
-            $payload['finishReason'] = $chunk->finishReason->value;
-        }
-
-        return $payload;
     }
 
-    protected function mapChunkTypeToVercelType(ChunkType $type): string
+    /**
+     * Map a ChatGenerationChunk to an AG-UI event.
+     */
+    protected function mapChunkToEvent(ChatGenerationChunk $chunk): ?array
     {
-        return match ($type) {
-            ChunkType::MessageStart => 'start',
-            ChunkType::MessageEnd => 'finish',
+        $this->currentMessageId = $chunk->message->metadata?->id ?? $chunk->id ?? '';
 
-            ChunkType::TextStart => 'text-start',
-            ChunkType::TextDelta => 'text-delta',
-            ChunkType::TextEnd => 'text-end',
+        if ($chunk->finishReason !== null) {
+            $this->finishReason = $this->mapFinishReason($chunk->finishReason);
+        }
 
-            ChunkType::ReasoningStart => 'reasoning-start',
-            ChunkType::ReasoningDelta => 'reasoning-delta',
-            ChunkType::ReasoningEnd => 'reasoning-end',
+        return match ($chunk->type) {
+            ChunkType::RunStart => [
+                'type' => 'start',
+            ],
 
-            ChunkType::SourceDocument => 'source-document',
-            ChunkType::File => 'file',
+            ChunkType::RunEnd => array_filter([
+                'type' => 'finish',
+                'finishReason' => $this->finishReason,
+            ]),
 
-            ChunkType::ToolInputStart => 'tool-input-start',
-            ChunkType::ToolInputDelta => 'tool-input-delta',
-            ChunkType::ToolInputEnd => 'tool-input-available',
-            ChunkType::ToolOutputEnd => 'tool-output-available',
+            ChunkType::StepStart => [
+                'type' => 'start-step',
+            ],
 
-            ChunkType::StepStart => 'start-step',
-            ChunkType::StepEnd => 'finish-step',
+            ChunkType::StepEnd => [
+                'type' => 'finish-step',
+            ],
 
-            ChunkType::Error => 'error',
+            ChunkType::TextStart => [
+                'type' => 'text-start',
+                'id' => $this->currentMessageId,
+            ],
 
-            default => $type->value,
+            ChunkType::TextDelta => [
+                'type' => 'text-delta',
+                'id' => $this->currentMessageId,
+                'delta' => $chunk->message->text(),
+            ],
+
+            ChunkType::TextEnd => [
+                'type' => 'text-end',
+                'id' => $this->currentMessageId,
+            ],
+
+            ChunkType::ReasoningStart => [
+                'type' => 'reasoning-start',
+                'id' => $this->currentMessageId,
+            ],
+
+            ChunkType::ReasoningDelta => [
+                'type' => 'reasoning-delta',
+                'id' => $this->currentMessageId,
+                'delta' => $chunk->message->reasoning(),
+            ],
+
+            ChunkType::ReasoningEnd => [
+                'type' => 'reasoning-end',
+                'id' => $this->currentMessageId,
+            ],
+
+            ChunkType::ToolInputStart => [
+                'type' => 'tool-input-start',
+                'toolCallId' => $chunk->message->toolCalls->first()?->id,
+                'toolName' => $chunk->message->toolCalls->first()?->function->name,
+            ],
+
+            ChunkType::ToolInputDelta => [
+                'type' => 'tool-input-delta',
+                'toolCallId' => $chunk->message->toolCalls->first()?->id,
+                'inputTextDelta' => $chunk->message->toolCalls->first()?->function->delta ?? '',
+            ],
+
+            ChunkType::ToolInputEnd => [
+                'type' => 'tool-input-available',
+                'toolCallId' => $chunk->message->toolCalls->first()?->id,
+                'toolName' => $chunk->message->toolCalls->first()?->function->name,
+                'input' => new ArrayObject($chunk->message->toolCalls->first()?->function->arguments ?? []),
+            ],
+
+            ChunkType::ToolOutputEnd => [
+                'type' => 'tool-output-available',
+                'toolCallId' => $chunk->message->id,
+                'output' => $chunk->message->text() ?? '',
+            ],
+
+            ChunkType::Error => [
+                'type' => 'error',
+                'errorText' => $chunk->exception?->getMessage() ?? 'An error occurred',
+            ],
+
+            default => null,
+        };
+    }
+
+    protected function mapFinishReason(FinishReason $finishReason): string
+    {
+        return match ($finishReason) {
+            FinishReason::ToolCalls => 'tool-calls',
+            default => $finishReason->value,
         };
     }
 }

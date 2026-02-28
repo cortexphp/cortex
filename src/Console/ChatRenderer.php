@@ -54,7 +54,7 @@ class ChatRenderer extends Renderer
 
     protected function drawHeader(ChatPrompt $prompt): void
     {
-        $agentName = $prompt->agent?->getName() ?? 'Unknown';
+        $agentName = $prompt->agent?->getId() ?? 'Unknown';
         $width = Prompt::terminal()->cols();
 
         $this->line(str_repeat('═', $width));

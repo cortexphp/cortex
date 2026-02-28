@@ -11,14 +11,24 @@ use Cortex\LLM\Contracts\LLM;
 use Cortex\Agents\AbstractAgentBuilder;
 use Cortex\LLM\Data\Messages\SystemMessage;
 use Cortex\Prompts\Builders\ChatPromptBuilder;
-use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
+use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 
 class WeatherAgent extends AbstractAgentBuilder
 {
-    public static function name(): string
+    public static function id(): string
     {
         return 'weather';
+    }
+
+    public function name(): ?string
+    {
+        return 'Weather Assistant';
+    }
+
+    public function description(): ?string
+    {
+        return 'A helpful weather assistant that provides accurate weather information and can help planning activities based on the weather.';
     }
 
     public function prompt(): ChatPromptTemplate|ChatPromptBuilder|string
@@ -35,8 +45,9 @@ class WeatherAgent extends AbstractAgentBuilder
                     - Keep responses concise but informative
                     - If the user asks for activities and provides the weather forecast, suggest activities based on the weather forecast.
                     - If the user asks for activities, respond in the format they request.
+                    - Respond in sentences, you don't need to show the weather data, since it's handled with the tool output.
 
-                    Use the get_weather tool to fetch current weather data.
+                    Use the `get_weather` tool to fetch current weather data.
                     INSTRUCTIONS,
             ),
         ]);
@@ -44,16 +55,16 @@ class WeatherAgent extends AbstractAgentBuilder
 
     public function llm(): LLM|string|null
     {
-        // return Cortex::llm('ollama', 'gpt-oss:20b')->ignoreFeatures();
-        // return Cortex::llm('openai', 'gpt-4.1-mini')->ignoreFeatures();
         return Cortex::llm('lmstudio', 'openai/gpt-oss-20b')->ignoreFeatures();
+        // return Cortex::llm('anthropic', 'claude-haiku-4-5')->ignoreFeatures();
+        // return Cortex::llm('openai', 'gpt-5-mini')->ignoreFeatures();
     }
 
     #[Override]
     public function tools(): array|ToolKit
     {
         return [
-            OpenMeteoWeatherTool::class,
+            GetCurrentWeatherTool::class,
         ];
     }
 }

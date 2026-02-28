@@ -4,17 +4,27 @@ declare(strict_types=1);
 
 namespace Cortex\AGUI\Events;
 
-use DateTimeImmutable;
 use Cortex\AGUI\Enums\EventType;
+use Illuminate\Contracts\Support\Arrayable;
 
-final class ToolCallEnd extends AbstractEvent
+/**
+ * @implements Arrayable<string, mixed>
+ */
+final class ToolCallEnd extends AbstractEvent implements Arrayable
 {
+    public EventType $type = EventType::ToolCallEnd;
+
     public function __construct(
-        ?DateTimeImmutable $timestamp = null,
-        mixed $rawEvent = null,
         public string $toolCallId = '',
-    ) {
-        parent::__construct($timestamp, $rawEvent);
-        $this->type = EventType::ToolCallEnd;
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->buildArray([
+            'toolCallId' => $this->toolCallId,
+        ]);
     }
 }

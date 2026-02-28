@@ -15,4 +15,14 @@ readonly class PipelineStart implements PipelineEvent
         public mixed $payload,
         public RuntimeConfig $config,
     ) {}
+
+    public function eventId(): string
+    {
+        return 'pipeline.start';
+    }
+
+    public function toArray(): array
+    {
+        return [];
+    }
 }

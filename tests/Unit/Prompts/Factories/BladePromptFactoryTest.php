@@ -9,9 +9,9 @@ use Cortex\Prompts\BladePromptContext;
 use Cortex\Prompts\Compilers\BladeCompiler;
 use Cortex\LLM\Drivers\OpenAI\Chat\OpenAIChat;
 use Cortex\LLM\Data\Messages\MessageCollection;
-use Cortex\Tools\Prebuilt\OpenMeteoWeatherTool;
 use Cortex\Prompts\Factories\BladePromptFactory;
 use Cortex\Prompts\Templates\ChatPromptTemplate;
+use Cortex\Tools\Prebuilt\GetCurrentWeatherTool;
 use Illuminate\Foundation\Testing\Concerns\InteractsWithViews;
 use OpenAI\Responses\Chat\CreateResponse as ChatCreateResponse;
 
@@ -247,5 +247,5 @@ test('it captures tools configuration from blade prompt', function (): void {
 
     expect($template->metadata)->not->toBeNull();
     expect($template->metadata->tools)->toHaveCount(2);
-    expect($template->metadata->tools)->toContain(OpenMeteoWeatherTool::class);
+    expect($template->metadata->tools)->toContain(GetCurrentWeatherTool::class);
 });

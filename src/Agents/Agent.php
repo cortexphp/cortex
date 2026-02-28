@@ -10,6 +10,7 @@ use Cortex\Support\Utils;
 use Cortex\LLM\Data\Usage;
 use Cortex\Prompts\Prompt;
 use Cortex\Events\AgentEnd;
+use Cortex\Tools\AgentTool;
 use Illuminate\Support\Str;
 use Cortex\Contracts\ToolKit;
 use Cortex\Events\AgentStart;
@@ -38,7 +39,6 @@ use Cortex\Exceptions\GenericException;
 use Cortex\Memory\Stores\InMemoryStore;
 use Cortex\LLM\Data\ChatGenerationChunk;
 use Cortex\Agents\Stages\HandleToolCalls;
-use Cortex\Agents\Stages\TrackAgentStart;
 use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\Messages\UserMessage;
 use Cortex\LLM\Enums\StructuredOutputMode;
@@ -83,11 +83,13 @@ class Agent implements Pipeable
      * @param array<int, \Cortex\LLM\Contracts\Tool|\Closure|string>|\Cortex\Contracts\ToolKit $tools
      * @param array<string, mixed> $initialPromptVariables
      * @param array<int, BeforePromptMiddleware|BeforeModelMiddleware|AfterModelMiddleware> $middleware
+     * @param array<string, mixed> $metadata
      */
     public function __construct(
-        protected string $name,
+        protected string $id,
         ChatPromptTemplate|ChatPromptBuilder|string|null $prompt = null,
         LLMContract|string|null $llm = null,
+        protected ?string $name = null,
         protected ?string $description = null,
         protected array|ToolKit $tools = [],
         protected ToolChoice|string $toolChoice = ToolChoice::Auto,
@@ -99,9 +101,10 @@ class Agent implements Pipeable
         protected bool $strict = true,
         protected ?RuntimeConfig $runtimeConfig = null,
         protected array $middleware = [],
+        protected array $metadata = [],
     ) {
         $this->prompt = self::buildPromptTemplate($prompt, $strict, $initialPromptVariables);
-        $this->memory = self::buildMemory($this->prompt, $this->memoryStore);
+        $this->memory = self::buildMemory($this->prompt, $runtimeConfig?->threadId, $this->memoryStore);
         $this->middleware = [...$this->defaultMiddleware(), ...$this->middleware];
 
         // Reset the prompt to only the message placeholders, since the initial
@@ -111,7 +114,7 @@ class Agent implements Pipeable
         $this->output = self::buildOutput($output);
         $this->llm = self::buildLLM(
             $this->prompt,
-            $this->name,
+            $this->id,
             $llm,
             $this->tools,
             $this->toolChoice,
@@ -125,18 +128,16 @@ class Agent implements Pipeable
     /**
      * @param array<int, \Cortex\LLM\Contracts\Message> $messages
      * @param array<string, mixed> $input
+     *
+     * @return ($streaming is true ? \Cortex\LLM\Data\ChatStreamResult : \Cortex\LLM\Data\ChatResult)
      */
     public function invoke(
         MessageCollection|UserMessage|array|string $messages = [],
         array $input = [],
         ?RuntimeConfig $config = null,
-    ): ChatResult {
-        return $this->invokePipeline(
-            messages: $messages,
-            input: $input,
-            config: $config,
-            streaming: false,
-        );
+        bool $streaming = false,
+    ): ChatResult|ChatStreamResult {
+        return $this->__invoke($messages, $input, $config, $streaming);
     }
 
     /**
@@ -150,12 +151,7 @@ class Agent implements Pipeable
         array $input = [],
         ?RuntimeConfig $config = null,
     ): ChatStreamResult {
-        return $this->invokePipeline(
-            messages: $messages,
-            input: $input,
-            config: $config,
-            streaming: true,
-        );
+        return $this->__invoke($messages, $input, $config, true);
     }
 
     /**
@@ -198,7 +194,28 @@ class Agent implements Pipeable
         return $next($this->invoke($messages, $input, $config), $config);
     }
 
-    public function getName(): string
+    /**
+     * Wrap the agent as a tool, which can be used by another agent.
+     */
+    public function asTool(
+        ?string $name = null,
+        ?string $description = null,
+        ?ObjectSchema $schema = null,
+    ): AgentTool {
+        return new AgentTool(
+            $this,
+            $name ?? $this->id,
+            $description ?? $this->description,
+            $schema ?? $this->getInputSchema(),
+        );
+    }
+
+    public function getId(): string
+    {
+        return $this->id;
+    }
+
+    public function getName(): ?string
     {
         return $this->name;
     }
@@ -266,6 +283,34 @@ class Agent implements Pipeable
     }
 
     /**
+     * Get the output schema for the agent.
+     */
+    public function getOutputSchema(): ?ObjectSchema
+    {
+        if ($this->output === null) {
+            return null;
+        }
+
+        $schema = $this->output instanceof ObjectSchema
+            ? $this->output
+            : Schema::from($this->output);
+
+        if (! $schema instanceof ObjectSchema) {
+            throw new GenericException(sprintf('Output schema for agent [%s] is not an object schema', $this->id));
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Get the input schema for the agent.
+     */
+    public function getInputSchema(): ObjectSchema
+    {
+        return $this->prompt->getInputSchema();
+    }
+
+    /**
      * Register a listener for the start of the agent.
      */
     public function onStart(Closure $listener): self
@@ -320,7 +365,7 @@ class Agent implements Pipeable
     {
         $this->llm = self::buildLLM(
             $this->prompt,
-            $this->name,
+            $this->id,
             $llm,
             $this->tools,
             $this->toolChoice,
@@ -352,17 +397,28 @@ class Agent implements Pipeable
         return $this;
     }
 
+    /**
+     * Check if the agent has structured output.
+     */
+    public function hasStructuredOutput(): bool
+    {
+        return $this->output !== null;
+    }
+
+    /**
+     * Check if the agent has prompt variables.
+     */
+    public function hasPromptVariables(): bool
+    {
+        return $this->prompt->variables()->isNotEmpty();
+    }
+
     protected function buildPipeline(): Pipeline
     {
-        $tools = Utils::toToolCollection($this->getTools());
         $executionStages = $this->executionStages();
+        $tools = Utils::toToolCollection($this->getTools());
 
-        $pipeline = new Pipeline(
-            new TrackAgentStart($this),
-            ...$executionStages,
-        );
-
-        return $pipeline->when(
+        return new Pipeline(...$executionStages)->when(
             $tools->isNotEmpty(),
             fn(Pipeline $pipeline): Pipeline => $pipeline->pipe(
                 new HandleToolCalls($tools, $this->memory, $executionStages, $this->maxSteps),
@@ -405,6 +461,10 @@ class Agent implements Pipeable
         $config ??= $this->runtimeConfig ?? new RuntimeConfig();
         $this->withRuntimeConfig($config);
 
+        foreach ($config->tools as $tool) {
+            $this->llm->addTool($tool);
+        }
+
         if ($streaming) {
             $config->onStreamChunk(function (RuntimeConfigStreamChunk $event): void {
                 $this->withRuntimeConfig($event->config);
@@ -428,6 +488,7 @@ class Agent implements Pipeable
         $messages = Utils::toMessageCollection($messages);
 
         $this->memory
+            ->setThreadId($config->threadId)
             ->setMessages($this->memory->getMessages()->merge($messages))
             ->setVariables([
                 ...$this->initialPromptVariables,
@@ -442,19 +503,42 @@ class Agent implements Pipeable
         $result = $this->pipeline
             ->enableStreaming($streaming)
             ->onStart(function (PipelineStart $event): void {
+                $event->config->pushChunkWhenStreaming(
+                    new ChatGenerationChunk(
+                        ChunkType::RunStart,
+                        metadata: [
+                            'run_id' => $event->config->runId,
+                            'thread_id' => $event->config->threadId,
+                        ],
+                    ),
+                    fn() => $this->dispatchEvent(new AgentStart($this, $event->config)),
+                );
                 $this->withRuntimeConfig($event->config);
             })
             ->onEnd(function (PipelineEnd $event): void {
                 $this->withRuntimeConfig($event->config);
                 $event->config->pushChunkWhenStreaming(
-                    new ChatGenerationChunk(ChunkType::RunEnd),
+                    new ChatGenerationChunk(
+                        ChunkType::RunEnd,
+                        metadata: [
+                            'run_id' => $event->config->runId,
+                            'thread_id' => $event->config->threadId,
+                        ],
+                    ),
                     fn() => $this->dispatchEvent(new AgentEnd($this, $event->config)),
                 );
             })
             ->onError(function (PipelineError $event): void {
                 $this->withRuntimeConfig($event->config);
                 $event->config->pushChunkWhenStreaming(
-                    new ChatGenerationChunk(ChunkType::Error),
+                    new ChatGenerationChunk(
+                        ChunkType::Error,
+                        exception: $event->exception,
+                        metadata: [
+                            'run_id' => $event->config->runId,
+                            'thread_id' => $event->config->threadId,
+                        ],
+                    ),
                     fn() => $this->dispatchEvent(new AgentStepError($this, $event->exception, $event->config)),
                 );
             })
@@ -498,9 +582,12 @@ class Agent implements Pipeable
     /**
      * Build the memory instance for the agent.
      */
-    protected static function buildMemory(ChatPromptTemplate $prompt, ?Store $memoryStore = null): ChatMemoryContract
-    {
-        $memoryStore ??= new InMemoryStore(Str::uuid7()->toString());
+    protected static function buildMemory(
+        ChatPromptTemplate $prompt,
+        ?string $threadId = null,
+        ?Store $memoryStore = null,
+    ): ChatMemoryContract {
+        $memoryStore ??= new InMemoryStore($threadId ?? Str::uuid7()->toString());
         $memoryStore->setMessages($prompt->messages->withoutPlaceholders());
 
         return new ChatMemory($memoryStore);
@@ -558,7 +645,7 @@ class Agent implements Pipeable
             try {
                 collect($output)->ensure(JsonSchema::class);
             } catch (UnexpectedValueException $e) {
-                throw new GenericException('Invalid output schema: ' . $e->getMessage(), previous: $e);
+                throw new GenericException('Invalid output schema: ' . $e->getMessage(), $e->getCode(), previous: $e);
             }
 
             return Schema::object()->properties(...$output);

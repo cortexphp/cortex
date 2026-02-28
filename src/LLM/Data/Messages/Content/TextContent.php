@@ -27,4 +27,15 @@ final class TextContent extends AbstractContent
 
         return new self($this->getCompiler()->compile($this->text, $variables));
     }
+
+    public function append(string $text): self
+    {
+        if ($this->text === null) {
+            return new self($text);
+        }
+
+        $this->text .= $text;
+
+        return $this;
+    }
 }
