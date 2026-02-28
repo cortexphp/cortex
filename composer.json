@@ -23,7 +23,7 @@
         "guzzlehttp/psr7": "^2.8",
         "illuminate/collections": "^12.49",
         "laravel/prompts": "^0.3.8",
-        "openai-php/client": "^0.18",
+        "openai-php/client": "^0.19",
         "php-mcp/client": "^1.0",
         "psr-discovery/cache-implementations": "^1.2",
         "psr-discovery/event-dispatcher-implementations": "^1.1",
