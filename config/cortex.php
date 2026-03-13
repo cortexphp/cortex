@@ -59,8 +59,7 @@ return [
         ],
 
         'ollama' => [
-            'driver' => LLMDriver::OpenAIChat,
-            // 'driver' => LLMDriver::Anthropic,
+            'driver' => LLMDriver::OpenAIResponses,
             'options' => [
                 'api_key' => 'ollama',
                 'base_uri' => env('OLLAMA_BASE_URI', 'http://localhost:11434/v1'),
@@ -79,7 +78,7 @@ return [
                 'api_key' => 'lmstudio',
                 'base_uri' => env('LMSTUDIO_BASE_URI', 'http://localhost:1234/v1'),
             ],
-            'default_model' => 'openai/gpt-oss-20b',
+            'default_model' => 'qwen3.5-9b-mlx',
             'default_parameters' => [
                 'temperature' => null,
                 'max_tokens' => 1024,

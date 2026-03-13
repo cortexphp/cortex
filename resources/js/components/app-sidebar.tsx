@@ -37,7 +37,7 @@ const footerNavItems: NavItem[] = [
     },
     {
         title: "Documentation",
-        href: "https://docs.cortexphp.com",
+        href: "https://docs.cortexphp.com/cortex",
         icon: BookOpen,
     },
 ];

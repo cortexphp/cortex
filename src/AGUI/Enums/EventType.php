@@ -49,22 +49,25 @@ enum EventType: string
     case ToolCallResult = 'TOOL_CALL_RESULT';
 
     /** Marks the start of reasoning. */
-    case ReasoningStart = 'THINKING_START';
+    case ReasoningStart = 'REASONING_START';
 
     /** Marks the end of reasoning. */
-    case ReasoningEnd = 'THINKING_END';
+    case ReasoningEnd = 'REASONING_END';
 
     /** Signals the start of a reasoning message. */
-    case ReasoningMessageStart = 'THINKING_TEXT_MESSAGE_START';
+    case ReasoningMessageStart = 'REASONING_MESSAGE_START';
 
     /** Represents a chunk of content in a streaming reasoning message. */
-    case ReasoningMessageContent = 'THINKING_TEXT_MESSAGE_CONTENT';
+    case ReasoningMessageContent = 'REASONING_MESSAGE_CONTENT';
 
     /** Signals the end of a reasoning message. */
-    case ReasoningMessageEnd = 'THINKING_TEXT_MESSAGE_END';
+    case ReasoningMessageEnd = 'REASONING_MESSAGE_END';
 
     /** A convenience event to auto start/close reasoning messages. */
-    case ReasoningMessageChunk = 'THINKING_TEXT_MESSAGE_CHUNK';
+    case ReasoningMessageChunk = 'REASONING_MESSAGE_CHUNK';
+
+    /** Attaches encrypted chain-of-thought reasoning to a message or tool call. */
+    case ReasoningEncryptedValue = 'REASONING_ENCRYPTED_VALUE';
 
     /** Provides a complete snapshot of an agent’s state. */
     case StateSnapshot = 'STATE_SNAPSHOT';

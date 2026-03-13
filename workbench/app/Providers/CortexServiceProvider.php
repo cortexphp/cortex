@@ -132,7 +132,7 @@ class CortexServiceProvider extends ServiceProvider
             name: 'Generic Assistant',
             description: 'A helpful assistant that can answer questions.',
             prompt: 'You are a helpful assistant.',
-            llm: 'lmstudio/openai/gpt-oss-20b',
+            llm: 'lmstudio/qwen3.5-9b-mlx',
             // llm: 'ollama/gpt-oss:20b',
             tools: [
                 // $translationAgent->asTool('translate', 'Translate text from one language to another.'),
@@ -168,8 +168,8 @@ class CortexServiceProvider extends ServiceProvider
             description: 'A helpful assistant that can think and reason about the user\'s question.',
             prompt: 'You are a helpful assistant.',
             // llm: Cortex::llm('anthropic/claude-3-7-sonnet-20250219')
-            llm: Cortex::llm('lmstudio/openai/gpt-oss-20b')
-            // llm: Cortex::llm('ollama/gpt-oss:20b')
+            // llm: Cortex::llm('lmstudio/qwen3.5-9b-mlx')
+            llm: Cortex::llm('ollama/qwen3.5:9b')
                 ->withMaxTokens(2048)
                 ->withParameters([
                     'thinking' => [
@@ -200,7 +200,7 @@ class CortexServiceProvider extends ServiceProvider
         $skillsAgent = new SkillsAgent()
             ->withSkillsDirectory(package_path('tests/fixtures/skills'))
             // ->withLLM(Cortex::llm('anthropic/claude-haiku-4-5')->ignoreFeatures())
-            ->withLLM(Cortex::llm('ollama/glm-4.6:cloud')->ignoreFeatures())
+            ->withLLM(Cortex::llm('ollama/qwen3.5:9b')->ignoreFeatures())
             ->build();
 
         Cortex::registerAgent($skillsAgent);

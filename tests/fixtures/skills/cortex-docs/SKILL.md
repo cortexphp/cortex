@@ -1,6 +1,6 @@
 ---
-name: Cortex
-description: Documentation and capabilities reference for Cortex
+name: Cortex JSON Schema
+description: Documentation and capabilities reference for Cortex JSON Schema PHP package.
 ---
 
 ## Capabilities
