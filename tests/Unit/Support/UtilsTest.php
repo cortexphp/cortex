@@ -99,7 +99,7 @@ describe('Utils', function (): void {
             ],
             'ollama/gemma3:12b' => [
                 'input' => 'ollama/gemma3:12b',
-                'instance' => OpenAIChat::class,
+                'instance' => OpenAIResponses::class,
                 'provider' => ModelProvider::Ollama,
                 'model' => 'gemma3:12b',
             ],
