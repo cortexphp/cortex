@@ -35,8 +35,8 @@ use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Support\Events\InternalEventDispatcher;
 use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
-use Cortex\Support\Events\Subscribers\OpenTelemetrySubscriber;
 use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
+use Cortex\Support\Events\Subscribers\Otel\OpenTelemetrySubscriber;
 
 function makeChatResult(int $promptTokens = 100, ?int $completionTokens = 50): ChatResult
 {
