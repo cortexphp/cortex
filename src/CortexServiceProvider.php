@@ -27,7 +27,6 @@ use OpenTelemetry\SDK\Common\Util\ShutdownHandler;
 use OpenTelemetry\SDK\Trace\TracerProviderBuilder;
 use OpenTelemetry\SDK\Resource\ResourceInfoFactory;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
-use OpenTelemetry\SemConv\Attributes\ServiceAttributes;
 use OpenTelemetry\Contrib\Otlp\OtlpHttpTransportFactory;
 use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
 use Cortex\Support\Events\Subscribers\Otel\OpenTelemetrySubscriber;
@@ -213,7 +212,7 @@ class CortexServiceProvider extends PackageServiceProvider
 
         $resource = ResourceInfoFactory::emptyResource()->merge(
             ResourceInfo::create(Attributes::create([
-                ServiceAttributes::SERVICE_NAME => $serviceName,
+                'service.name' => $serviceName,
             ])),
         );
 
