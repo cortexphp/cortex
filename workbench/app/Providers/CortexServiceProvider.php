@@ -132,8 +132,8 @@ class CortexServiceProvider extends ServiceProvider
             name: 'Generic Assistant',
             description: 'A helpful assistant that can answer questions.',
             prompt: 'You are a helpful assistant.',
-            llm: 'lmstudio/qwen3.5-9b-mlx',
-            // llm: 'ollama/gpt-oss:20b',
+            // llm: 'lmstudio/qwen3.5-9b-mlx',
+            llm: 'ollama/qwen3.5:9b',
             tools: [
                 // $translationAgent->asTool('translate', 'Translate text from one language to another.'),
                 // $storyIdeaGenerator->asTool('generate_story_idea', 'Generate a story idea about a given topic.'),

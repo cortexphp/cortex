@@ -5,25 +5,32 @@ declare(strict_types=1);
 namespace Cortex;
 
 use Throwable;
-use Monolog\Logger;
 use Cortex\LLM\LLMManager;
 use Cortex\Agents\Registry;
 use Cortex\Console\AgentChat;
 use Cortex\LLM\Contracts\LLM;
 use Cortex\Mcp\McpServerManager;
-use Monolog\Handler\StreamHandler;
-use Monolog\Formatter\LineFormatter;
 use Illuminate\Support\Facades\Blade;
 use Cortex\ModelInfo\ModelInfoFactory;
 use Spatie\LaravelPackageTools\Package;
 use Cortex\Embeddings\EmbeddingsManager;
 use Cortex\Prompts\PromptFactoryManager;
+use OpenTelemetry\Contrib\Otlp\Protocols;
 use Cortex\Embeddings\Contracts\Embeddings;
 use Cortex\Prompts\Contracts\PromptFactory;
+use OpenTelemetry\Contrib\Otlp\SpanExporter;
+use OpenTelemetry\SDK\Resource\ResourceInfo;
 use Illuminate\Contracts\Container\Container;
 use Cortex\Support\Events\InternalEventDispatcher;
+use OpenTelemetry\SDK\Common\Attribute\Attributes;
+use OpenTelemetry\SDK\Common\Util\ShutdownHandler;
+use OpenTelemetry\SDK\Trace\TracerProviderBuilder;
+use OpenTelemetry\SDK\Resource\ResourceInfoFactory;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
-use Cortex\Support\Events\Subscribers\LoggingSubscriber;
+use OpenTelemetry\SemConv\Attributes\ServiceAttributes;
+use OpenTelemetry\Contrib\Otlp\OtlpHttpTransportFactory;
+use Cortex\Support\Events\Subscribers\OpenTelemetrySubscriber;
+use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
 
 class CortexServiceProvider extends PackageServiceProvider
 {
@@ -55,6 +62,7 @@ class CortexServiceProvider extends PackageServiceProvider
         $this->registerBladeDirectives();
 
         $this->setupLogging();
+        $this->setupTracing();
     }
 
     protected function registerBladeDirectives(): void
@@ -163,12 +171,64 @@ class CortexServiceProvider extends PackageServiceProvider
         }
 
         // TODO: This will be configurable.
-        $logger = new Logger('cortex');
-        $handler = new StreamHandler('php://stdout');
-        $handler->setFormatter(new LineFormatter());
+        // $logger = new Logger('cortex');
+        // $handler = new StreamHandler('php://stdout');
+        // $handler->setFormatter(new LineFormatter());
 
-        $logger->pushHandler($handler);
+        // $logger->pushHandler($handler);
 
-        InternalEventDispatcher::instance()->subscribe(new LoggingSubscriber($logger));
+        // InternalEventDispatcher::instance()->subscribe(new LoggingSubscriber($logger));
+    }
+
+    protected function setupTracing(): void
+    {
+        if ($this->app->runningUnitTests()) {
+            return;
+        }
+
+        if (! config('cortex.tracing.enabled', false)) {
+            return;
+        }
+
+        $endpoint = (string) config('cortex.tracing.exporter.endpoint', 'http://localhost:4318/v1/traces');
+        $protocol = (string) config('cortex.tracing.exporter.protocol', Protocols::HTTP_PROTOBUF);
+        $serviceName = (string) config('cortex.tracing.service_name', 'cortex');
+        $rawHeaders = config('cortex.tracing.exporter.headers', '');
+        $headers = [];
+
+        foreach (explode(',', $rawHeaders) as $header) {
+            $header = trim($header);
+            if ($header === '') {
+                continue;
+            }
+            $parts = explode('=', $header, 2);
+            if (count($parts) === 2) {
+                [$key, $value] = $parts;
+                $headers[trim($key)] = trim($value, " \t\n\r\0\x0B\"'");
+            }
+        }
+
+        $resource = ResourceInfoFactory::emptyResource()->merge(
+            ResourceInfo::create(Attributes::create([
+                ServiceAttributes::SERVICE_NAME => $serviceName,
+            ])),
+        );
+
+        $transport = new OtlpHttpTransportFactory()->create(
+            $endpoint,
+            Protocols::contentType($protocol),
+            $headers,
+        );
+
+        $exporter = new SpanExporter($transport);
+
+        $tracerProvider = new TracerProviderBuilder()
+            ->addSpanProcessor(new SimpleSpanProcessor($exporter))
+            ->setResource($resource)
+            ->build();
+
+        ShutdownHandler::register($tracerProvider->shutdown(...));
+
+        InternalEventDispatcher::instance()->subscribe(new OpenTelemetrySubscriber($tracerProvider));
     }
 }
