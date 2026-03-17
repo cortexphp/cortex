@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Cortex\Agents\Prebuilt\WeatherAgent;
 use Cortex\LLM\Enums\LLMDriver;
 use Cortex\LLM\Enums\StreamingProtocol;
+use Cortex\Agents\Prebuilt\WeatherAgent;
+use OpenTelemetry\Contrib\Otlp\Protocols;
+use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
 use Cortex\ModelInfo\Providers\LiteLLMModelInfoProvider;
 use Cortex\ModelInfo\Providers\LMStudioModelInfoProvider;
-use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
-use OpenTelemetry\Contrib\Otlp\Protocols;
 
 return [
     /*

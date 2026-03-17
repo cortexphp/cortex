@@ -6,21 +6,21 @@ namespace Cortex\Support\Events\Subscribers;
 
 use Cortex\Events\AgentEnd;
 use Cortex\Events\AgentStart;
+use Cortex\Events\ToolCallEnd;
+use Cortex\LLM\Contracts\Tool;
 use Cortex\Events\AgentStepEnd;
+use Cortex\Events\ChatModelEnd;
+use Cortex\LLM\Data\ChatResult;
+use Cortex\Events\ToolCallStart;
 use Cortex\Events\AgentStepError;
 use Cortex\Events\AgentStepStart;
-use Cortex\Events\ChatModelEnd;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\Events\ChatModelStreamEnd;
-use Cortex\Events\ToolCallEnd;
-use Cortex\Events\ToolCallStart;
-use Cortex\LLM\Contracts\Tool;
-use Cortex\LLM\Data\ChatResult;
-use Cortex\Support\Events\InternalEventDispatcher;
-use Cortex\Support\Events\InternalEventSubscriber;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
+use Cortex\Support\Events\InternalEventDispatcher;
+use Cortex\Support\Events\InternalEventSubscriber;
 use OpenTelemetry\API\Trace\TracerProviderInterface;
 
 final class OpenTelemetrySubscriber implements InternalEventSubscriber
@@ -48,8 +48,6 @@ final class OpenTelemetrySubscriber implements InternalEventSubscriber
     private const string GEN_AI_TOOL_CALL_ID = 'gen_ai.tool.call.id';
 
     private const string GEN_AI_TOOL_NAME = 'gen_ai.tool.name';
-
-    private const string GEN_AI_TOOL_DESCRIPTION = 'gen_ai.tool.description';
 
     private const string GEN_AI_TOOL_CALL_RESULT = 'gen_ai.tool.call.result';
 
@@ -113,7 +111,7 @@ final class OpenTelemetrySubscriber implements InternalEventSubscriber
             $runId = $event->config?->runId ?? 'default';
             $agentName = $event->agent->getName();
 
-            $spanName = $agentName !== null ? 'invoke_agent '.$agentName : 'invoke_agent';
+            $spanName = $agentName !== null ? 'invoke_agent ' . $agentName : 'invoke_agent';
 
             $span = $tracer->spanBuilder($spanName)
                 ->setSpanKind(SpanKind::KIND_INTERNAL)
@@ -223,7 +221,7 @@ final class OpenTelemetrySubscriber implements InternalEventSubscriber
             $provider = $event->llm->getModelProvider()->value;
             $toolDefinitions = $event->llm->getToolConfig()?->tools;
 
-            $span = $tracer->spanBuilder('chat '.$model)
+            $span = $tracer->spanBuilder('chat ' . $model)
                 ->setSpanKind(SpanKind::KIND_CLIENT)
                 ->startSpan();
 
@@ -236,7 +234,7 @@ final class OpenTelemetrySubscriber implements InternalEventSubscriber
             if ($toolDefinitions !== null) {
                 $span->setAttribute(
                     self::GEN_AI_TOOL_DEFINITIONS,
-                    json_encode(array_map(fn(Tool $tool): array => $tool->format(), $toolDefinitions))
+                    json_encode(array_map(fn(Tool $tool): array => $tool->format(), $toolDefinitions)),
                 );
             }
 
@@ -325,7 +323,7 @@ final class OpenTelemetrySubscriber implements InternalEventSubscriber
             $toolCallId = $event->toolCall->id;
             $toolName = $event->toolCall->function->name;
 
-            $span = $tracer->spanBuilder('execute_tool '.$toolName)
+            $span = $tracer->spanBuilder('execute_tool ' . $toolName)
                 ->setSpanKind(SpanKind::KIND_INTERNAL)
                 ->startSpan();
 

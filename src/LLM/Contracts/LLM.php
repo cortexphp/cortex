@@ -6,17 +6,17 @@ namespace Cortex\LLM\Contracts;
 
 use Closure;
 use Cortex\Contracts\Pipeable;
-use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\LLM\Data\ChatResult;
-use Cortex\LLM\Data\ChatStreamResult;
-use Cortex\LLM\Data\Messages\MessageCollection;
-use Cortex\LLM\Data\StructuredOutputConfig;
 use Cortex\LLM\Data\ToolConfig;
-use Cortex\LLM\Enums\StructuredOutputMode;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\ModelInfo\Data\ModelInfo;
+use Cortex\LLM\Data\ChatStreamResult;
 use Cortex\ModelInfo\Enums\ModelFeature;
+use Cortex\JsonSchema\Types\ObjectSchema;
 use Cortex\ModelInfo\Enums\ModelProvider;
+use Cortex\LLM\Enums\StructuredOutputMode;
+use Cortex\LLM\Data\StructuredOutputConfig;
+use Cortex\LLM\Data\Messages\MessageCollection;
 
 interface LLM extends Pipeable
 {

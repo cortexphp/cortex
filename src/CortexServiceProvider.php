@@ -198,10 +198,13 @@ class CortexServiceProvider extends PackageServiceProvider
 
         foreach (explode(',', $rawHeaders) as $header) {
             $header = trim($header);
+
             if ($header === '') {
                 continue;
             }
+
             $parts = explode('=', $header, 2);
+
             if (count($parts) === 2) {
                 [$key, $value] = $parts;
                 $headers[trim($key)] = trim($value, " \t\n\r\0\x0B\"'");

@@ -124,11 +124,11 @@ describe('OpenTelemetrySubscriber', function (): void {
         });
 
         test('it uses agent name in span name when available', function (): void {
-            $agent = new \Cortex\Agents\Agent(
+            $agent = new Agent(
                 id: 'named-agent',
-                name: 'My Agent',
                 prompt: 'You are a test agent.',
                 llm: makeFakeLlm(),
+                name: 'My Agent',
             );
             $config = makeConfig();
 
