@@ -383,7 +383,7 @@ return [
     |
     */
     'tracing' => [
-        'enabled' => env('CORTEX_TRACING_ENABLED', true),
+        'enabled' => env('CORTEX_TRACING_ENABLED', false),
 
         'exporter' => [
             /**
