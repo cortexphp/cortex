@@ -29,7 +29,6 @@ final class Registry
                 );
             }
 
-            // @phpstan-ignore function.alreadyNarrowedType
             if (! is_subclass_of($agent, AbstractAgentBuilder::class)) {
                 throw new InvalidArgumentException(
                     sprintf(

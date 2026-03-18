@@ -23,7 +23,7 @@ trait TracksAgentSpans
     private function registerAgentListeners(InternalEventDispatcher $dispatcher, TracerInterface $tracer): void
     {
         $dispatcher->listen(AgentStart::class, function (AgentStart $event) use ($tracer): void {
-            $runId = $event->config?->runId ?? 'default';
+            $runId = $event->config->runId ?? 'default';
             $agentName = $event->agent->getName();
 
             $spanName = $agentName !== null ? 'invoke_agent ' . $agentName : 'invoke_agent';
@@ -60,7 +60,7 @@ trait TracksAgentSpans
         });
 
         $dispatcher->listen(AgentEnd::class, function (AgentEnd $event): void {
-            $runId = $event->config?->runId ?? 'default';
+            $runId = $event->config->runId ?? 'default';
 
             if (! isset($this->agentSpans[$runId])) {
                 return;

@@ -25,7 +25,7 @@ trait TracksStepSpans
     private function registerStepListeners(InternalEventDispatcher $dispatcher, TracerInterface $tracer): void
     {
         $dispatcher->listen(AgentStepStart::class, function (AgentStepStart $event) use ($tracer): void {
-            $runId = $event->config?->runId ?? 'default';
+            $runId = $event->config->runId ?? 'default';
 
             $span = $tracer->spanBuilder('agent.step')
                 ->setSpanKind(SpanKind::KIND_INTERNAL)
@@ -44,7 +44,7 @@ trait TracksStepSpans
         });
 
         $dispatcher->listen(AgentStepEnd::class, function (AgentStepEnd $event): void {
-            $runId = $event->config?->runId ?? 'default';
+            $runId = $event->config->runId ?? 'default';
 
             if (! isset($this->stepSpans[$runId])) {
                 return;
@@ -59,7 +59,7 @@ trait TracksStepSpans
         });
 
         $dispatcher->listen(AgentStepError::class, function (AgentStepError $event): void {
-            $runId = $event->config?->runId ?? 'default';
+            $runId = $event->config->runId ?? 'default';
 
             if (! isset($this->stepSpans[$runId])) {
                 return;
