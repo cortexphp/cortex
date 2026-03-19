@@ -11,8 +11,9 @@ use Cortex\Events\MiddlewareError;
 use Cortex\Events\MiddlewareStart;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\Support\Traits\CanPipe;
+use Cortex\Support\Traits\DispatchesEvents;
+use Cortex\Events\Contracts\MiddlewareEvent;
 use Cortex\Agents\Contracts\BeforeModelMiddleware;
-use Cortex\Support\Events\InternalEventDispatcher;
 
 /**
  * Wrapper that delegates to beforeModel() if it exists, otherwise handlePipeable().
@@ -21,6 +22,7 @@ use Cortex\Support\Events\InternalEventDispatcher;
 class BeforeModelWrapper implements BeforeModelMiddleware
 {
     use CanPipe;
+    use DispatchesEvents;
 
     public function __construct(
         protected BeforeModelMiddleware $middleware,
@@ -28,17 +30,17 @@ class BeforeModelWrapper implements BeforeModelMiddleware
 
     public function handlePipeable(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
-        InternalEventDispatcher::instance()->dispatch(new MiddlewareStart($this->middleware, $config, 'beforeModel'));
+        $this->dispatchEvent(new MiddlewareStart($this->middleware, $config, 'beforeModel'));
 
         try {
             $result = $this->middleware->beforeModel($payload, $config, $next);
         } catch (Throwable $e) {
-            InternalEventDispatcher::instance()->dispatch(new MiddlewareError($this->middleware, $config, 'beforeModel', $e));
+            $this->dispatchEvent(new MiddlewareError($this->middleware, $config, 'beforeModel', $e));
 
             throw $e;
         }
 
-        InternalEventDispatcher::instance()->dispatch(new MiddlewareEnd($this->middleware, $config, 'beforeModel'));
+        $this->dispatchEvent(new MiddlewareEnd($this->middleware, $config, 'beforeModel'));
 
         return $result;
     }
@@ -46,5 +48,10 @@ class BeforeModelWrapper implements BeforeModelMiddleware
     public function beforeModel(mixed $payload, RuntimeConfig $config, Closure $next): mixed
     {
         return $this->handlePipeable($payload, $config, $next);
+    }
+
+    protected function eventBelongsToThisInstance(object $event): bool
+    {
+        return $event instanceof MiddlewareEvent && $event->middleware === $this->middleware;
     }
 }
