@@ -387,7 +387,7 @@ return [
 
         'exporter' => [
             /**
-             * The OTLP endpoint to export spans to.
+             * The full OTLP traces endpoint URL.
              * For HTTP/protobuf (default): http://localhost:4318/v1/traces
              * For gRPC: http://localhost:4317
              */

@@ -133,7 +133,8 @@ class CortexServiceProvider extends ServiceProvider
             description: 'A helpful assistant that can answer questions.',
             prompt: 'You are a helpful assistant.',
             // llm: 'lmstudio/qwen3.5-9b-mlx',
-            llm: 'ollama/qwen3.5:9b',
+            // llm: 'ollama/qwen3.5:9b',
+            llm: 'lmstudio/openai/gpt-oss-20b',
             tools: [
                 // $translationAgent->asTool('translate', 'Translate text from one language to another.'),
                 // $storyIdeaGenerator->asTool('generate_story_idea', 'Generate a story idea about a given topic.'),

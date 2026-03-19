@@ -17,6 +17,7 @@ use Cortex\Events\AgentStepEnd;
 use Cortex\Events\ChatModelEnd;
 use Cortex\LLM\Data\ChatResult;
 use Cortex\LLM\Enums\ChunkType;
+use Cortex\Events\MiddlewareEnd;
 use Cortex\Events\ToolCallStart;
 use Cortex\LLM\Drivers\FakeChat;
 use Cortex\Events\AgentStepError;
@@ -24,6 +25,8 @@ use Cortex\Events\AgentStepStart;
 use Cortex\Events\ChatModelError;
 use Cortex\Events\ChatModelStart;
 use Cortex\LLM\Data\FunctionCall;
+use Cortex\Events\MiddlewareError;
+use Cortex\Events\MiddlewareStart;
 use Cortex\Pipeline\RuntimeConfig;
 use Cortex\LLM\Data\ChatGeneration;
 use Cortex\Events\ChatModelStreamEnd;
@@ -33,7 +36,9 @@ use Cortex\LLM\Data\Messages\ToolMessage;
 use OpenTelemetry\SDK\Trace\TracerProvider;
 use Cortex\LLM\Data\Messages\AssistantMessage;
 use Cortex\LLM\Data\Messages\MessageCollection;
+use Cortex\Agents\Middleware\AbstractMiddleware;
 use Cortex\Support\Events\InternalEventDispatcher;
+use Cortex\Agents\Contracts\BeforePromptMiddleware;
 use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
 use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
 use Cortex\Support\Events\Subscribers\Otel\OpenTelemetrySubscriber;
@@ -435,6 +440,76 @@ describe('OpenTelemetrySubscriber', function (): void {
 
             expect($toolSpan->getName())->toBe('execute_tool search')
                 ->and($toolSpan->getParentSpanId())->toBe($stepSpan->getSpanId());
+        });
+    });
+
+    describe('middleware spans', function (): void {
+        test('it creates a middleware span on start and end', function (): void {
+            $config = makeConfig();
+            $middleware = new class () extends AbstractMiddleware implements BeforePromptMiddleware {};
+
+            $this->dispatcher->dispatch(new MiddlewareStart($middleware, $config, 'beforePrompt'));
+            $this->dispatcher->dispatch(new MiddlewareEnd($middleware, $config, 'beforePrompt'));
+
+            $spans = $this->storage->getArrayCopy();
+
+            expect($spans)->toHaveCount(1);
+
+            $span = $spans[0];
+            expect($span->getName())->toStartWith('beforePrompt ')
+                ->and($span->getAttributes()->get('cortex.middleware.class'))->toBe($middleware::class)
+                ->and($span->getAttributes()->get('cortex.middleware.hook'))->toBe('beforePrompt')
+                ->and($span->getAttributes()->get('cortex.run_id'))->toBe('run-123')
+                ->and($span->hasEnded())->toBeTrue();
+        });
+
+        test('it records exception and sets error status on middleware error', function (): void {
+            $config = makeConfig();
+            $middleware = new class () extends AbstractMiddleware implements BeforePromptMiddleware {};
+            $exception = new RuntimeException('Middleware failed');
+
+            $this->dispatcher->dispatch(new MiddlewareStart($middleware, $config, 'beforePrompt'));
+            $this->dispatcher->dispatch(new MiddlewareError($middleware, $config, 'beforePrompt', $exception));
+
+            $spans = $this->storage->getArrayCopy();
+
+            expect($spans)->toHaveCount(1);
+
+            $span = $spans[0];
+            expect($span->getStatus()->getCode())->toBe(StatusCode::STATUS_ERROR)
+                ->and($span->getStatus()->getDescription())->toBe('Middleware failed')
+                ->and($span->getEvents())->toHaveCount(1)
+                ->and($span->getEvents()[0]->getName())->toBe('exception');
+        });
+
+        test('middleware span is a child of step span', function (): void {
+            $agent = makeAgent();
+            $config = makeConfig();
+            $middleware = new class () extends AbstractMiddleware implements BeforePromptMiddleware {};
+
+            $this->dispatcher->dispatch(new AgentStart($agent, $config));
+            $this->dispatcher->dispatch(new AgentStepStart($agent, $config));
+            $this->dispatcher->dispatch(new MiddlewareStart($middleware, $config, 'beforePrompt'));
+            $this->dispatcher->dispatch(new MiddlewareEnd($middleware, $config, 'beforePrompt'));
+            $this->dispatcher->dispatch(new AgentStepEnd($agent, $config));
+            $this->dispatcher->dispatch(new AgentEnd($agent, $config));
+
+            $spans = $this->storage->getArrayCopy();
+            expect($spans)->toHaveCount(3);
+
+            $middlewareSpan = $spans[0];
+            $stepSpan = $spans[1];
+
+            expect($middlewareSpan->getParentSpanId())->toBe($stepSpan->getSpanId());
+        });
+
+        test('it does not end a span if no matching start was dispatched', function (): void {
+            $config = makeConfig();
+            $middleware = new class () extends AbstractMiddleware implements BeforePromptMiddleware {};
+
+            $this->dispatcher->dispatch(new MiddlewareEnd($middleware, $config, 'beforePrompt'));
+
+            expect($this->storage->getArrayCopy())->toHaveCount(0);
         });
     });
 

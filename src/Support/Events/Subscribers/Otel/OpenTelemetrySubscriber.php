@@ -12,13 +12,15 @@ use Cortex\Support\Events\Subscribers\Otel\Concerns\TracksStepSpans;
 use Cortex\Support\Events\Subscribers\Otel\Concerns\TracksToolSpans;
 use Cortex\Support\Events\Subscribers\Otel\Concerns\TracksAgentSpans;
 use Cortex\Support\Events\Subscribers\Otel\Concerns\SerializesMessages;
+use Cortex\Support\Events\Subscribers\Otel\Concerns\TracksMiddlewareSpans;
 
 final class OpenTelemetrySubscriber implements InternalEventSubscriber
 {
-    use TracksLlmSpans;
-    use TracksStepSpans;
-    use TracksToolSpans;
     use TracksAgentSpans;
+    use TracksStepSpans;
+    use TracksMiddlewareSpans;
+    use TracksLlmSpans;
+    use TracksToolSpans;
     use SerializesMessages;
 
     private const string TRACER_NAME = 'cortex';
@@ -33,6 +35,7 @@ final class OpenTelemetrySubscriber implements InternalEventSubscriber
 
         $this->registerAgentListeners($dispatcher, $tracer);
         $this->registerStepListeners($dispatcher, $tracer);
+        $this->registerMiddlewareListeners($dispatcher, $tracer);
         $this->registerLlmListeners($dispatcher, $tracer);
         $this->registerToolListeners($dispatcher, $tracer);
     }
