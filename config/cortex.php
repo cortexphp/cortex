@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Cortex\LLM\Enums\LLMDriver;
 use Cortex\LLM\Enums\StreamingProtocol;
 use Cortex\Agents\Prebuilt\WeatherAgent;
+use OpenTelemetry\Contrib\Otlp\Protocols;
 use Cortex\ModelInfo\Providers\OllamaModelInfoProvider;
 use Cortex\ModelInfo\Providers\LiteLLMModelInfoProvider;
 use Cortex\ModelInfo\Providers\LMStudioModelInfoProvider;
@@ -367,4 +368,45 @@ return [
     |
     */
     'default_streaming_protocol' => StreamingProtocol::Vercel,
+
+    /*
+    |--------------------------------------------------------------------------
+    | OpenTelemetry Tracing
+    |--------------------------------------------------------------------------
+    |
+    | Configure OpenTelemetry tracing to export spans for agent runs, LLM calls,
+    | tool executions, and agent steps to any OTLP-compatible backend
+    | (e.g. Jaeger, Grafana Tempo, Honeycomb, Datadog).
+    |
+    | Set CORTEX_TRACING_ENABLED=true and point OTEL_EXPORTER_OTLP_ENDPOINT
+    | at your collector or backend to get started.
+    |
+    */
+    'tracing' => [
+        'enabled' => env('CORTEX_TRACING_ENABLED', false),
+
+        'exporter' => [
+            /**
+             * The full OTLP traces endpoint URL.
+             * For HTTP/protobuf (default): http://localhost:4318/v1/traces
+             * For gRPC: http://localhost:4317
+             */
+            'endpoint' => env('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://localhost:4318/v1/traces'),
+
+            /**
+             * Supported: "http/protobuf", "http/json"
+             */
+            'protocol' => env('OTEL_EXPORTER_OTLP_PROTOCOL', Protocols::HTTP_PROTOBUF),
+
+            /**
+             * The headers to send with the request. Comma separated list of key=value pairs.
+             */
+            'headers' => env('OTEL_EXPORTER_OTLP_HEADERS', ''),
+        ],
+
+        /**
+         * The service name reported to the tracing backend.
+         */
+        'service_name' => env('OTEL_SERVICE_NAME', 'cortex'),
+    ],
 ];

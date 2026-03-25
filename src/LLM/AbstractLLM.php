@@ -412,6 +412,11 @@ abstract class AbstractLLM implements LLM
         return $this->maxTokens;
     }
 
+    public function getToolConfig(): ?ToolConfig
+    {
+        return $this->toolConfig;
+    }
+
     public function isStreaming(): bool
     {
         return $this->streaming;

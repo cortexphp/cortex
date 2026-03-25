@@ -7,6 +7,7 @@ namespace Cortex\LLM\Contracts;
 use Closure;
 use Cortex\Contracts\Pipeable;
 use Cortex\LLM\Data\ChatResult;
+use Cortex\LLM\Data\ToolConfig;
 use Cortex\LLM\Enums\ToolChoice;
 use Cortex\ModelInfo\Data\ModelInfo;
 use Cortex\LLM\Data\ChatStreamResult;
@@ -191,6 +192,11 @@ interface LLM extends Pipeable
      * Get the structured output mode for the LLM.
      */
     public function getStructuredOutputMode(): StructuredOutputMode;
+
+    /**
+     * Get the tool config for the LLM.
+     */
+    public function getToolConfig(): ?ToolConfig;
 
     /**
      * Set whether the raw provider response should be included in the result, if available.
