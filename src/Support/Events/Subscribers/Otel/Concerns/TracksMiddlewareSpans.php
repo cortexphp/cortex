@@ -9,7 +9,6 @@ use Cortex\Events\MiddlewareError;
 use Cortex\Events\MiddlewareStart;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
-use OpenTelemetry\API\Trace\SpanInterface;
 use OpenTelemetry\API\Trace\TracerInterface;
 use Cortex\Support\Events\InternalEventDispatcher;
 
@@ -19,7 +18,7 @@ trait TracksMiddlewareSpans
      * Active middleware spans keyed by "{runId}:{middlewareClass}:{hook}".
      * Not activated (no scope) — middleware may be nested within streaming contexts.
      *
-     * @var array<string, SpanInterface>
+     * @var array<string, \OpenTelemetry\API\Trace\SpanInterface>
      */
     private array $middlewareSpans = [];
 
@@ -69,8 +68,8 @@ trait TracksMiddlewareSpans
         });
     }
 
-    private function middlewareKey(string $class, string $hook, ?string $runId): string
+    private function middlewareKey(string $class, string $hook, string $runId): string
     {
-        return ($runId ?? 'default') . ':' . $class . ':' . $hook;
+        return $runId . ':' . $class . ':' . $hook;
     }
 }

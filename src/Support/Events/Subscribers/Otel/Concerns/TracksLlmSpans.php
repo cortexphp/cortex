@@ -12,7 +12,6 @@ use Cortex\Events\ChatModelStart;
 use Cortex\Events\ChatModelStreamEnd;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
-use OpenTelemetry\API\Trace\SpanInterface;
 use OpenTelemetry\API\Trace\TracerInterface;
 use Cortex\LLM\Data\Messages\MessageCollection;
 use Cortex\Support\Events\InternalEventDispatcher;
@@ -26,7 +25,7 @@ trait TracksLlmSpans
      * generator that may be consumed after the current scope has already been cleaned up.
      * The span still inherits the correct parent (step span) via context at creation time.
      *
-     * @var array<string, SpanInterface>
+     * @var array<string, \OpenTelemetry\API\Trace\SpanInterface>
      */
     private array $llmSpans = [];
 
