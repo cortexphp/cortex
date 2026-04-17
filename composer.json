@@ -40,7 +40,7 @@
     "require-dev": {
         "beyondcode/laravel-dump-server": "^2.1",
         "guzzlehttp/guzzle": "^7.9",
-        "hkulekci/qdrant": "^0.5.8",
+        "hkulekci/qdrant": "^1.0.0",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/wayfinder": "^0.1.13",
         "league/event": "^3.0",
