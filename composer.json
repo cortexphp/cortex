@@ -27,7 +27,7 @@
         "open-telemetry/exporter-otlp": "^1.4",
         "open-telemetry/sdk": "^1.13",
         "open-telemetry/sem-conv": "^1.38",
-        "openai-php/client": "^0.18",
+        "openai-php/client": "^0.19",
         "php-mcp/client": "^1.0",
         "psr-discovery/cache-implementations": "^1.2",
         "psr-discovery/event-dispatcher-implementations": "^1.1",
