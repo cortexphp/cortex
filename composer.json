@@ -41,7 +41,7 @@
         "beyondcode/laravel-dump-server": "^2.1",
         "guzzlehttp/guzzle": "^7.9",
         "hkulekci/qdrant": "^0.5.8",
-        "inertiajs/inertia-laravel": "^2.0",
+        "inertiajs/inertia-laravel": "^3.1",
         "laravel/wayfinder": "^0.1.13",
         "league/event": "^3.0",
         "mockery/mockery": "^1.6",
